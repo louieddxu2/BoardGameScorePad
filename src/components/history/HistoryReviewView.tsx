@@ -6,6 +6,7 @@ import { useToast } from '../../hooks/useToast';
 import ScoreGrid from '../session/parts/ScoreGrid';
 import TotalsBar from '../session/parts/TotalsBar';
 import ScreenshotModal from '../session/modals/ScreenshotModal';
+import ScoreDisplayModal from '../session/modals/ScoreDisplayModal';
 import HistorySettingsModal from './modals/HistorySettingsModal';
 import { useGoogleDrive } from '../../hooks/useGoogleDrive';
 import { backupHistoryRecordToCloud } from '../../hooks/sessionCloudBackup';
@@ -65,6 +66,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
 
     // Modal States
     const [showScreenshotModal, setShowScreenshotModal] = useState(false);
+    const [showScoreDisplay, setShowScoreDisplay] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [showShareMenu, setShowShareMenu] = useState(false);
     const [showPhotoGallery, setShowPhotoGallery] = useState(false);
@@ -226,6 +228,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
     const canAutoOpenToolbox = !!baseImage || template.columns.length >= 5;
     const isInputInterfaceOpen =
         showScreenshotModal ||
+        showScoreDisplay ||
         showSettingsModal ||
         showShareMenu ||
         showPhotoGallery ||
@@ -492,6 +495,15 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                 baseImage={baseImage || undefined}
                 customWinners={winners}
             />
+            <ScoreDisplayModal
+                isOpen={showScoreDisplay}
+                onClose={() => setShowScoreDisplay(false)}
+                gameName={record.gameName}
+                players={record.players}
+                columns={template.columns}
+                scoringRule={fakeSession.scoringRule}
+                recordedWinnerIds={winners}
+            />
 
             {/* History Toolbox Drawer - No backdrop, matches Session InputPanel feel */}
             <div
@@ -509,6 +521,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                         onScreenshot={() => {
                             setShowScreenshotModal(true);
                         }}
+                        onShowScores={() => setShowScoreDisplay(true)}
                         onUpdateSession={handleUpdateNote}
                         onMemoFocusChange={setIsToolboxInputFocused}
                         topContent={

@@ -26,6 +26,20 @@ describe('score display standings', () => {
     ]);
   });
 
+  it('puts recorded co-winners first even with different scores', () => {
+    const players = [player('A', 16), player('B', 10), player('C', 5), player('D', 16)];
+    const standings = getScoreDisplayStandings(players, 'HIGHEST_WINS', ['B', 'C']);
+    expect(standings.map(({ player, rank }) => [player.id, rank])).toEqual([
+      ['B', 1], ['C', 1], ['A', 2], ['D', 2],
+    ]);
+  });
+
+  it('leaves places unassigned when the record explicitly has no winner', () => {
+    const players = [player('A', 12), player('B', 2, { isForceLost: true })];
+    expect(getScoreDisplayStandings(players, 'HIGHEST_WINS', []).map(({ rank, forcedLoss }) => [rank, forcedLoss]))
+      .toEqual([[null, false], [null, true]]);
+  });
+
   it.each(['COOP', 'COOP_NO_SCORE', 'COMPETITIVE_NO_SCORE'] as const)('keeps seating order without ranks for %s', rule => {
     const players = [player('A', 1), player('B', 5)];
     expect(getScoreDisplayStandings(players, rule).map(({ player, rank }) => [player.id, rank])).toEqual([

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../i18n';
 import { ToastProvider } from '../../hooks/useToast';
@@ -18,6 +18,7 @@ vi.mock('../../hooks/usePhotoManager', () => ({
     photoInputRef: React.createRef<HTMLInputElement>(),
     galleryInputRef: React.createRef<HTMLInputElement>(),
     isCameraOpen: false,
+    openCamera: vi.fn(),
   }),
 }));
 vi.mock('../session/parts/ScoreGrid', () => ({
@@ -31,17 +32,6 @@ vi.mock('../session/parts/ScoreGrid', () => ({
   ),
 }));
 vi.mock('../session/parts/TotalsBar', () => ({ default: () => null }));
-vi.mock('../session/parts/SmartSpacer', () => ({
-  default: ({ onScreenshot, onMemoFocusChange }: {
-    onScreenshot: () => void;
-    onMemoFocusChange: (focused: boolean) => void;
-  }) => (
-    <>
-      <button onClick={onScreenshot}>Capture scores</button>
-      <textarea aria-label="Toolbox memo" onFocus={() => onMemoFocusChange(true)} onBlur={() => onMemoFocusChange(false)} />
-    </>
-  ),
-}));
 vi.mock('../session/modals/ScreenshotModal', async () => {
   const { useModalBackHandler } = await import('../../hooks/useModalBackHandler');
   return {
@@ -84,6 +74,7 @@ describe('HistoryReviewView toolbox browser history', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     _resetActiveCountForTesting();
+    localStorage.setItem('app_language', 'en');
     entries = [{ page: 'history-list' }];
     historyIndex = 0;
     vi.spyOn(window.history, 'pushState').mockImplementation(state => {
@@ -207,7 +198,7 @@ describe('HistoryReviewView toolbox browser history', () => {
   it('closes screenshot preview before the toolbox without consuming the review root', async () => {
     const { onExit } = renderReview();
     toggleToolbox();
-    fireEvent.click(screen.getByRole('button', { name: 'Capture scores' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Screenshot' }));
     act(() => { vi.advanceTimersByTime(300); });
 
     expect(entries[entries.length - 1]).toEqual({ modal: 'screenshot' });
@@ -241,7 +232,7 @@ describe('HistoryReviewView toolbox browser history', () => {
   it('blurs the toolbox memo when browser Back closes the drawer', () => {
     renderReview();
     toggleToolbox();
-    const memo = screen.getByRole('textbox', { name: 'Toolbox memo' });
+    const memo = screen.getByRole('textbox');
     act(() => memo.focus());
     expect(memo).toHaveFocus();
 
@@ -249,5 +240,68 @@ describe('HistoryReviewView toolbox browser history', () => {
 
     expect(memo).not.toHaveFocus();
     expect(toolbox()).toHaveClass('translate-y-full');
+  });
+
+  it('opens Display from the first toolbox row and mirrors the recorded result and labels', () => {
+    const record = makeRecord();
+    record.snapshotTemplate.columns[0] = {
+      ...record.snapshotTemplate.columns[0],
+      name: 'Role',
+      inputType: 'clicker',
+      showInPhoto: true,
+      renderMode: 'label_only',
+      quickActions: [{ id: 'navigator', label: 'Navigator', value: 0 }],
+    };
+    record.players = [
+      { id: 'seat-1', name: 'Ada', color: '', totalScore: 10, scores: {} },
+      { id: 'seat-2', linkedPlayerId: 'saved-bea', name: 'Bea', color: '', totalScore: 7,
+        scores: { 'column-0': { parts: [0], optionId: 'navigator' } } },
+    ];
+    record.winnerIds = ['saved-bea'];
+    const { onExit } = renderReview(record);
+    toggleToolbox();
+
+    const display = screen.getByRole('button', { name: 'Display' });
+    const row = display.parentElement!;
+    expect(row.parentElement).toBe(row.closest('[data-toolbox-scroller]')?.firstElementChild?.firstElementChild);
+    expect(within(row).getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Screenshot', 'Camera', 'Display',
+    ]);
+    fireEvent.click(display);
+
+    const dialog = screen.getByRole('dialog', { name: 'Score display' });
+    expect(dialog).toHaveAttribute('data-allow-landscape', 'true');
+    const sides = within(dialog).getAllByRole('list', { hidden: true });
+    expect(sides).toHaveLength(2);
+    for (const list of sides) {
+      const [first, second] = Array.from(list.children);
+      expect(first).toHaveAttribute('data-first-place', 'true');
+      expect(first).toHaveTextContent('Place 1Bea7Navigator');
+      expect(second).toHaveTextContent('Place 2Ada10');
+    }
+    expect(within(dialog).queryByText('Role')).not.toBeInTheDocument();
+    expect(historyIndex).toBe(3);
+
+    browserBack();
+
+    expect(screen.queryByRole('dialog', { name: 'Score display' })).not.toBeInTheDocument();
+    expect(toolbox()).toHaveClass('translate-y-0');
+    expect(historyIndex).toBe(2);
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it('uses the recorded cooperative result in the short-board toolbox', () => {
+    const record = makeRecord(1);
+    record.scoringRule = 'COOP';
+    record.players = [{ id: 'seat-1', name: 'Ada', color: '', totalScore: 12, scores: {} }];
+    renderReview(record);
+    fireEvent.click(screen.getByRole('button', { name: 'Display' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Score display' });
+    expect(within(dialog).getAllByText('Team defeat')).toHaveLength(2);
+    expect(historyIndex).toBe(2);
+    browserBack();
+    expect(toolbox()).toHaveClass('translate-y-0');
+    expect(historyIndex).toBe(1);
   });
 });

@@ -19,6 +19,7 @@ interface ScoreDisplayBoardProps {
   players: Player[];
   columns: ScoreColumn[];
   scoringRule?: ScoringRule;
+  recordedWinnerIds?: string[];
 }
 
 interface ScoreDisplayModalProps extends ScoreDisplayBoardProps {
@@ -47,12 +48,12 @@ function renderPhotoLabels(
   return labels.length > 0 && <div className="score-display-labels">{labels}</div>;
 }
 
-const ScoreDisplayBoard = memo(function ScoreDisplayBoard({ gameName, players, columns, scoringRule }: ScoreDisplayBoardProps) {
+const ScoreDisplayBoard = memo(function ScoreDisplayBoard({ gameName, players, columns, scoringRule, recordedWinnerIds }: ScoreDisplayBoardProps) {
   const { t } = useSessionTranslation();
-  const entries = getScoreDisplayStandings(players, scoringRule);
+  const entries = getScoreDisplayStandings(players, scoringRule, recordedWinnerIds);
   const { individual, shared } = getPhotoItemRows(columns, players, { labelsOnly: true });
   const teamOutcome = scoringRule === 'COOP' && players.length > 0
-    ? t(calculateWinners(players, scoringRule).length > 0 ? 'screenshot_team_win' : 'screenshot_team_loss')
+    ? t((recordedWinnerIds ?? calculateWinners(players, scoringRule)).length > 0 ? 'screenshot_team_win' : 'screenshot_team_loss')
     : null;
   const read = createColorReader();
   const columnCount = Math.max(1, players.length <= 6 ? players.length : Math.min(6, Math.ceil(players.length / 2)));
