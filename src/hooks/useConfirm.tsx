@@ -95,6 +95,9 @@ export const ConfirmationProvider: React.FC<{ children: ReactNode }> = ({ childr
   );
 };
 
+/** For hooks that also run outside the provider (e.g. isolated hook tests). */
+export const useOptionalConfirm = () => useContext(ConfirmationContext)?.confirm;
+
 export const useConfirm = () => {
   const context = useContext(ConfirmationContext);
   if (!context) {

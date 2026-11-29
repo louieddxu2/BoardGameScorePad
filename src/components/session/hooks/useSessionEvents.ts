@@ -14,6 +14,7 @@ import { useVoiceAnnouncements } from './useVoiceAnnouncements';
 import { SessionCapabilities } from '../../../features/multiplayer/sessionCapabilities';
 import { resolveManualIdentityFlag } from './playerIdentity';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
+import { useTitleRenameCascade } from './useTitleRenameCascade';
 
 interface SessionViewProps {
   session: GameSession;
@@ -21,7 +22,8 @@ interface SessionViewProps {
   savedPlayers: SavedListItem[]; // Renamed
   allSavedPlayers?: SavedListItem[];
   onUpdateSession: (session: GameSession) => void;
-  onUpdateTemplate: (template: GameTemplate) => void;
+  // SessionView resolves to the saved (possibly forked) template; read-only views return nothing.
+  onUpdateTemplate: (template: GameTemplate) => void | Promise<unknown>;
   onUpdateSavedPlayer: (name: string, uuid?: string) => void; // Renamed
   onExit: () => void;
   onResetScores: () => void;
@@ -113,6 +115,7 @@ export const useSessionEvents = (
   const titleDraftRef = useRef('');
   // Follows rendered open/close transitions; a commit clears it at once so blur/back cannot repeat it.
   const isTitleEditingRef = useRef(false);
+  const offerTitleRenameCascade = useTitleRenameCascade(props.multiplayerCapabilities?.canEditTemplate !== false);
   const renderedTitleEditingRef = useRef(false);
   if (renderedTitleEditingRef.current !== uiState.isEditingTitle) {
     renderedTitleEditingRef.current = uiState.isEditingTitle;
@@ -121,8 +124,10 @@ export const useSessionEvents = (
   const commitTitle = (newTitle: string) => {
     if (!isTitleEditingRef.current) return false;
     isTitleEditingRef.current = false;
-    if (newTitle.trim()) {
-      onUpdateTemplate({ ...template, name: newTitle.trim() });
+    const name = newTitle.trim();
+    if (name) {
+      const pendingSave = onUpdateTemplate({ ...template, name });
+      offerTitleRenameCascade(template, name, pendingSave);
     }
     setUiState(p => ({ ...p, isEditingTitle: false }));
     return true;
