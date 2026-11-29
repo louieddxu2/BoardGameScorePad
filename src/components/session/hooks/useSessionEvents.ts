@@ -8,7 +8,7 @@ import { useToast } from '../../../hooks/useToast';
 import { DATA_LIMITS } from '../../../dataLimits';
 import { bgStatsEntityService } from '../../../features/bgstats/services/bgStatsEntityService';
 import { useSessionTranslation } from '../../../i18n/session';
-import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
+import { getTopModalId, useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import { useTranslation } from '../../../i18n';
 import { useVoiceAnnouncements } from './useVoiceAnnouncements';
 import { SessionCapabilities } from '../../../features/multiplayer/sessionCapabilities';
@@ -109,9 +109,27 @@ export const useSessionEvents = (
   );
 
   // 2. Game Title Editing
-  useModalBackHandler(
+  // The header reports its draft so the back key keeps the typed name, like tapping elsewhere.
+  const titleDraftRef = useRef('');
+  // Follows rendered open/close transitions; a commit clears it at once so blur/back cannot repeat it.
+  const isTitleEditingRef = useRef(false);
+  const renderedTitleEditingRef = useRef(false);
+  if (renderedTitleEditingRef.current !== uiState.isEditingTitle) {
+    renderedTitleEditingRef.current = uiState.isEditingTitle;
+    isTitleEditingRef.current = uiState.isEditingTitle;
+  }
+  const commitTitle = (newTitle: string) => {
+    if (!isTitleEditingRef.current) return false;
+    isTitleEditingRef.current = false;
+    if (newTitle.trim()) {
+      onUpdateTemplate({ ...template, name: newTitle.trim() });
+    }
+    setUiState(p => ({ ...p, isEditingTitle: false }));
+    return true;
+  };
+  const { triggerClose: closeTitleHistory } = useModalBackHandler(
     uiState.isEditingTitle,
-    () => setUiState(p => ({ ...p, isEditingTitle: false })),
+    () => { commitTitle(titleDraftRef.current); },
     'session-title-edit'
   );
 
@@ -239,11 +257,19 @@ export const useSessionEvents = (
     setUiState(p => ({ ...p, editingCell: null, editingPlayerId: null, editingColumn: col, previewValue: 0 }));
   };
 
-  const handleTitleSubmit = (newTitle: string) => {
-    if (newTitle.trim()) {
-      onUpdateTemplate({ ...template, name: newTitle.trim() });
-    }
-    setUiState(p => ({ ...p, isEditingTitle: false }));
+  const handleTitleDraftChange = (draft: string) => { titleDraftRef.current = draft; };
+
+  /**
+   * Blur and Enter let the history entry close in the effect cleanup. Header
+   * buttons pass `beforeAction`: the entry is consumed first and the returned
+   * promise settles after that Back, so a header action that opens another
+   * history-managed panel cannot overtake it and leave a stale entry.
+   */
+  const handleTitleSubmit = (newTitle: string, { beforeAction = false }: { beforeAction?: boolean } = {}): Promise<void> => {
+    const isTitleOnTop = getTopModalId() === 'session-title-edit';
+    if (!commitTitle(newTitle)) return Promise.resolve();
+    if (!beforeAction || !isTitleOnTop) return Promise.resolve();
+    return closeTitleHistory(1, { waitForPopstate: true });
   };
 
   // [Updated] Simplified Logic: Only update if name actually changed.
@@ -458,6 +484,7 @@ export const useSessionEvents = (
     handlePlayerHeaderClick,
     handleColumnHeaderClick,
     handleTitleSubmit,
+    handleTitleDraftChange,
     handlePlayerNameSubmit,
     handleSaveColumn,
     handleAddBlankColumn,

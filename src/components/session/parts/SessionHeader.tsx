@@ -16,7 +16,9 @@ interface SessionHeaderProps {
   hasVisuals?: boolean; // New prop: Check if template has coordinate data
   hasCloudImage?: boolean; // New prop: Check if template has a cloud image ID
   onEditTitleToggle: (editing: boolean) => void;
-  onTitleSubmit: (newTitle: string) => void;
+  /** `beforeAction`: a header button ends editing; its promise settles once the title's history entry is gone. */
+  onTitleSubmit: (newTitle: string, options?: { beforeAction?: boolean }) => void | Promise<void>;
+  onTitleDraftChange?: (draft: string) => void;
   onExit: () => void;
   onShareMenuToggle: (show: boolean) => void;
   onScreenshotRequest: (mode: 'full' | 'simple') => void;
@@ -50,6 +52,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
   hasCloudImage,
   onEditTitleToggle,
   onTitleSubmit,
+  onTitleDraftChange,
   onExit,
   onShareMenuToggle,
   onScreenshotRequest,
@@ -79,7 +82,13 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
     // Only allow title editing if in Edit Mode
     if (!isEditMode || !canEditTemplate) return;
     setTempTitle(templateName);
+    onTitleDraftChange?.(templateName);
     onEditTitleToggle(true);
+  };
+
+  const handleTitleChange = (value: string) => {
+    setTempTitle(value);
+    onTitleDraftChange?.(value);
   };
 
   const handleTitleBlur = () => {
@@ -99,6 +108,16 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
     e.preventDefault();
   };
 
+  // preventBlur keeps score inputs focused, so a header button ends title editing itself:
+  // commit the typed title first, then run the button's action.
+  const afterTitleCommit = (action: () => void) => () => {
+    if (!isEditingTitle) {
+      action();
+      return;
+    }
+    void Promise.resolve(onTitleSubmit(tempTitle, { beforeAction: true })).then(action);
+  };
+
   return (
     <div className="safe-area-top-compact flex-none modal-bg-elevated px-2 pb-2 flex items-center justify-between border-b border-surface-border z-20 transition-colors">
       <div className="flex items-center gap-2 flex-1 min-w-0 mr-2">
@@ -110,7 +129,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
             // 我們不在此處呼叫 onExit()，避免同時觸發「狀態更新」與「元件卸載」導致程式崩潰。
             // 使用者看到標題儲存成功後，再按一次返回鍵即可正常退出。
             if (isEditingTitle) {
-              onTitleSubmit(tempTitle);
+              void onTitleSubmit(tempTitle, { beforeAction: true });
               return;
             }
 
@@ -126,7 +145,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
             autoFocus
             type="text"
             value={tempTitle}
-            onChange={(e) => setTempTitle(e.target.value)}
+            onChange={(e) => handleTitleChange(e.target.value)}
             onBlur={handleTitleBlur}
             onKeyDown={handleKeyDown}
             onFocus={(e) => e.target.select()}
@@ -146,7 +165,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
         {onMultiplayerClick && (
           <MultiplayerConnectionButton
             onMouseDown={preventBlur}
-            onClick={onMultiplayerClick}
+            onClick={afterTitleCommit(onMultiplayerClick)}
             role={onOpenMultiplayerRoom && multiplayerConnectionCount !== undefined ? 'host' : onOpenMultiplayerParticipantRoom ? 'player' : undefined}
             status={multiplayerConnectionStatus}
             connectionCount={multiplayerConnectionCount}
@@ -159,7 +178,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
         {canUseMediaTools && hasCloudImage && onCloudDownload && (
           <button
             onMouseDown={preventBlur}
-            onClick={onCloudDownload}
+            onClick={afterTitleCommit(onCloudDownload)}
             className="p-2 rounded-lg transition-colors border border-status-info/30 bg-status-info/10 text-status-info animate-pulse hover:bg-status-info/20"
             title={t('session_download_bg')}
           >
@@ -169,7 +188,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
 
         {canEditTemplate && <button
           onMouseDown={preventBlur}
-          onClick={onToggleEditMode}
+          onClick={afterTitleCommit(onToggleEditMode)}
           className={`p-2 rounded-lg transition-colors border ${isEditMode ? 'bg-brand-secondary border-brand-secondary text-txt-on-color shadow-ui-soft' : 'modal-bg-elevated border-surface-border text-txt-muted hover:text-txt-primary'}`}
           title={isEditMode ? t('session_lock_edit') : t('session_unlock_edit')}
         >
@@ -179,7 +198,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
         {canUseMediaTools && <div className="w-px h-6 bg-surface-border mx-1"></div>}
         {canUseMediaTools && <button
           onMouseDown={preventBlur}
-          onClick={() => onShareMenuToggle(!showShareMenu)}
+          onClick={afterTitleCommit(() => onShareMenuToggle(!showShareMenu))}
           className="p-2 hover:bg-surface-hover hover:text-brand-secondary rounded-lg text-txt-muted transition-colors"
         >
           <Share2 size={20} />

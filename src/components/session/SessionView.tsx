@@ -410,6 +410,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           });
         }}
         onTitleSubmit={eventHandlers.handleTitleSubmit}
+        onTitleDraftChange={eventHandlers.handleTitleDraftChange}
         onExit={() => {
           window.dispatchEvent(new CustomEvent('app-back-press'));
         }}
