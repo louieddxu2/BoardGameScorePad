@@ -122,3 +122,28 @@ it('restores an independent template with the saved scoring columns', async () =
   expect(onRestoreTemplate.mock.calls[0][0].id).not.toBe(record.templateId);
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
+
+it('keeps the modal open after a failed restore and ignores a second press while restoring', async () => {
+  const record = makeRecord();
+  record.snapshotTemplate = {
+    id: record.templateId, name: 'Original board', createdAt: 1,
+    columns: [{ id: 'trees', name: 'Trees', inputType: 'keypad', isScoring: true }],
+  } as unknown as HistoryRecord['snapshotTemplate'];
+  let rejectRestore: (error: Error) => void = () => {};
+  const onRestoreTemplate = vi.fn(() => new Promise<void>((_, reject) => { rejectRestore = reject; }));
+  const onClose = vi.fn();
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const view = render(<HistorySettingsModal
+    isOpen record={record} onClose={onClose} onSave={vi.fn()} onRestoreTemplate={onRestoreTemplate}
+  />);
+  const restoreButton = view.getByRole('button', { name: 'history_restore_btn' });
+
+  fireEvent.click(restoreButton);
+  fireEvent.click(restoreButton);
+  expect(onRestoreTemplate).toHaveBeenCalledOnce();
+
+  rejectRestore(new Error('db failed'));
+  await waitFor(() => expect(restoreButton).not.toBeDisabled());
+  expect(onClose).not.toHaveBeenCalled();
+  consoleError.mockRestore();
+});

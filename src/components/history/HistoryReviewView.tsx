@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { HistoryRecord, GameSession, SavedListItem } from '../../types';
+import { HistoryRecord, GameSession, SavedListItem, GameTemplate } from '../../types';
 import { ArrowLeft, Share2, Settings } from 'lucide-react';
 import { useToast } from '../../hooks/useToast';
 import ScoreGrid from '../session/parts/ScoreGrid';
@@ -362,6 +362,17 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         }
     };
 
+    const handleRestoreTemplate = async (template: GameTemplate) => {
+        try {
+            await saveTemplate(template);
+            showToast({ message: t('history_restore_success').replace('{name}', template.name), type: 'success' });
+        } catch (e) {
+            console.error("Failed to restore template", e);
+            showToast({ message: t('history_restore_failed'), type: 'error' });
+            throw e;
+        }
+    };
+
     const handleOpenGallery = () => {
         setShowShareMenu(false);
         setDirectPhotoId(null);
@@ -555,7 +566,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                 record={record}
                 onSave={handleUpdateRecord}
                 locationHistory={savedLocations}
-                onRestoreTemplate={saveTemplate}
+                onRestoreTemplate={handleRestoreTemplate}
             />
         </div>
     );

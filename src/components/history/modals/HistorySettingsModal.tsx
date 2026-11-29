@@ -44,6 +44,7 @@ type TimeField = 'startTime' | 'endTime';
 const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onClose, record, onSave, locationHistory = [], onRestoreTemplate }) => {
     const [formData, setFormData] = useState<HistoryRecord | null>(null);
     const [showRawInspector, setShowRawInspector] = useState(false);
+    const [isRestoring, setIsRestoring] = useState(false);
     // Text currently shown in a time field while it has no complete value.
     const [timeDrafts, setTimeDrafts] = useState<Partial<Record<TimeField, string>>>({});
     const { t } = useHistoryTranslation();
@@ -142,12 +143,20 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
     };
 
     const handleRestore = async () => {
-        if (!formData) return;
+        if (!formData || isRestoring) return;
         const newTemplate = createTemplateFromHistorySnapshot(formData, `${formData.gameName} ${t('history_restore_suffix')}`);
         if (!newTemplate) return;
 
-        await onRestoreTemplate(newTemplate);
-        onClose();
+        // The caller reports success or failure; on failure keep the modal open so the user can retry.
+        setIsRestoring(true);
+        try {
+            await onRestoreTemplate(newTemplate);
+            onClose();
+        } catch (error) {
+            console.error("Restore failed in Settings Modal:", error);
+        } finally {
+            setIsRestoring(false);
+        }
     };
 
     // --- Dynamic Field Renderer ---
@@ -345,7 +354,8 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         </h4>
                         <button
                             onClick={handleRestore}
-                            className="w-full py-3 bg-modal-bg-elevated hover:bg-surface-hover text-brand-secondary font-bold rounded-xl border border-modal-border flex items-center justify-center gap-2 transition-all active:scale-95 group"
+                            disabled={isRestoring}
+                            className="w-full py-3 bg-modal-bg-elevated hover:bg-surface-hover text-brand-secondary font-bold rounded-xl border border-modal-border flex items-center justify-center gap-2 transition-all active:scale-95 group disabled:opacity-50 disabled:pointer-events-none"
                         >
                             <CopyPlus size={18} className="group-hover:scale-110 transition-transform" />
                             {t('history_restore_btn')}
