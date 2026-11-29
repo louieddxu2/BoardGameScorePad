@@ -529,9 +529,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                         session={fakeSession}
                         template={template}
                         onTakePhoto={photos.openCamera}
-                        onScreenshot={() => {
-                            setShowScreenshotModal(true);
-                        }}
+                        onScreenshot={() => handleScreenshotRequest('full')}
                         onShowScores={() => setShowScoreDisplay(true)}
                         onUpdateSession={handleUpdateNote}
                         onMemoFocusChange={setIsToolboxInputFocused}

@@ -35,9 +35,9 @@ vi.mock('../session/parts/TotalsBar', () => ({ default: () => null }));
 vi.mock('../session/modals/ScreenshotModal', async () => {
   const { useModalBackHandler } = await import('../../hooks/useModalBackHandler');
   return {
-    default: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
+    default: ({ isOpen, onClose, layout }: { isOpen: boolean; onClose: () => void; layout?: unknown }) => {
       useModalBackHandler(isOpen, onClose, 'screenshot');
-      return isOpen ? <div>Screenshot preview</div> : null;
+      return isOpen ? <div>Screenshot preview<pre data-testid="screenshot-layout">{JSON.stringify(layout)}</pre></div> : null;
     },
   };
 });
@@ -215,6 +215,34 @@ describe('HistoryReviewView toolbox browser history', () => {
     expect(onExit).not.toHaveBeenCalled();
     expect(historyIndex).toBe(1);
     expect(window.history.back).not.toHaveBeenCalled();
+  });
+
+  it('measures the on-screen grid before opening the toolbox screenshot', () => {
+    renderReview(makeRecord(1));
+    const sized = (el: HTMLElement, width: number, height: number) => {
+      Object.defineProperties(el, {
+        offsetWidth: { configurable: true, value: width },
+        offsetHeight: { configurable: true, value: height },
+      });
+      return el;
+    };
+    const headerRow = sized(document.createElement('div'), 400, 48);
+    headerRow.id = 'live-player-header-row';
+    headerRow.appendChild(sized(document.createElement('div'), 132, 48));
+    const playerHeader = sized(document.createElement('div'), 96, 48);
+    playerHeader.setAttribute('data-player-header-id', 'seat-1');
+    headerRow.appendChild(playerHeader);
+    const row = sized(document.createElement('div'), 400, 64);
+    row.id = 'row-column-0';
+    document.body.append(headerRow, row);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Screenshot' }));
+
+    expect(JSON.parse(screen.getByTestId('screenshot-layout').textContent || 'null')).toEqual({
+      itemWidth: 132, playerWidths: { 'seat-1': 96 }, playerHeaderHeight: 48, rowHeights: { 'column-0': 64 },
+    });
+    headerRow.remove();
+    row.remove();
   });
 
   it('keeps the short-board default toolbox out of browser history', () => {
