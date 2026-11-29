@@ -6,6 +6,10 @@
 ## development
 - `development/testing-strategy.md`: 測試分層與執行時機
 
+## ux-inspection
+- `ux-inspection/README.md`: 操作體驗巡檢規範（收錄、整理、送評、交辦）
+- `ux-inspection/candidates.md`: 巡檢候選清單與評選紀錄
+
 ## roadmap
 - `roadmap/`: 中長期功能規劃與版本想法
 
