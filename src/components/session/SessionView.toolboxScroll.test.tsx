@@ -1029,6 +1029,21 @@ describe('SessionView toolbox scroll behavior', () => {
     expect(onRequestPlayerClaim).toHaveBeenNthCalledWith(2, 'p2');
   });
 
+  it('hides the empty-score totals hint together with the totals bar while renaming the board', () => {
+    localStorage.setItem('app_edit_mode', 'false');
+    renderSession();
+    const hint = screen.getByText('Tap to enter totals directly').closest('.absolute') as HTMLElement;
+    expect(hint.className).toContain('opacity-100');
+
+    fireEvent.click(screen.getByTitle('Unlock Edit (Switch to Edit Mode)'));
+    fireEvent.click(screen.getByText('Scroll Test'));
+    const titleInput = screen.getByDisplayValue('Scroll Test');
+    expect(hint.className).toContain('opacity-0');
+
+    fireEvent.blur(titleInput);
+    expect(hint.className).toContain('opacity-100');
+  });
+
   beforeEach(() => {
     localStorage.setItem('app_language', 'en');
   });

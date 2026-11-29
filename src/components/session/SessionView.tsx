@@ -230,6 +230,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   } = sessionState.uiState;
 
   const isPanelOpen = editingCell !== null || editingPlayerId !== null;
+  const isTotalsBarHidden = isInputFocused || isEditingTitle; // Shared by TotalsBar and its empty-score hint
 
   const isInputInterfaceOpen =
     editingCell !== null ||
@@ -494,7 +495,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
       {isScoresEmpty && (
         <div 
           className={`absolute left-0 right-0 z-40 pointer-events-none transition-all duration-300 ease-in-out ${
-            (editingCell?.colId === '__TOTAL__' || isToolboxOpen) ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+            (isTotalsBarHidden || editingCell?.colId === '__TOTAL__' || isToolboxOpen) ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
           }`}
           style={{
             bottom: `calc(${occupiedBottom} + 40px + 8px)`,
@@ -519,7 +520,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           panelHeight={occupiedBottom}
           scrollRef={sessionState.totalBarScrollRef}
           contentRef={sessionState.totalContentRef}
-          isHidden={isInputFocused || isEditingTitle} // [Modified] Also hide when editing title
+          isHidden={isTotalsBarHidden}
           template={template}
           baseImage={baseImage || undefined}
           editingCell={editingCell}
