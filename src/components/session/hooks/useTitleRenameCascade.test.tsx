@@ -75,7 +75,7 @@ const renameTitle = async (newName: string) => {
 
 const message = () => screen.queryByTestId('confirmation-message')?.textContent ?? null;
 
-describe('board title rename cascade (UX-007)', () => {
+describe('board title rename cascade (UX-007, UX-011)', () => {
   beforeEach(async () => {
     _resetActiveCountForTesting();
     localStorage.setItem('app_language', 'zh-TW');
@@ -120,25 +120,40 @@ describe('board title rename cascade (UX-007)', () => {
     expect((await db.history.toArray()).map(r => r.gameName)).toEqual(['New Name', 'New Name']);
   });
 
-  it("links the entry with 「不必」 so the recent shortcut opens this board", async () => {
-    await db.savedGames.put(savedGame('g1', 'Old Name'));
+  it("「不必」 leaves the old entry unlinked, so the next game's entry opens this board as one item (UX-011)", async () => {
+    await db.savedGames.put({ ...savedGame('g1', 'Old Name'), templateId: 'board-1' });
     await renameTitle('New Name');
 
     fireEvent.click(screen.getByText('不必'));
     await settle(150);
 
     const stored = await db.savedGames.get('g1');
-    expect(stored).toEqual({ ...savedGame('g1', 'Old Name'), templateId: 'board-1' });
+    expect(stored).toEqual(savedGame('g1', 'Old Name'));
+    expect(stored && 'templateId' in stored).toBe(false);
 
+    // Finishing the next game records it under the board's name as a new entry.
+    const next = { ...savedGame('g2', 'New Name'), lastUsed: 1000, usageCount: 1 };
     const renamed = { ...template, name: 'New Name' };
     const { result } = renderHook(() => {
-      const options = useGameOptionAggregator([renamed], [stored!]);
-      return useDashboardData({
-        userTemplates: [renamed], systemTemplates: [], pinnedIds: [], recentlyPlayedGames: options,
-        activeSessionIds: [], activeSessions: [], getSessionPreview: () => null,
-      });
+      const options = useGameOptionAggregator([renamed], [stored!, next]);
+      return {
+        options,
+        dashboard: useDashboardData({
+          userTemplates: [renamed], systemTemplates: [], pinnedIds: [], recentlyPlayedGames: options,
+          activeSessionIds: [], activeSessions: [], getSessionPreview: () => null,
+        }),
+      };
     });
-    expect(result.current.recentTemplates[0]).toMatchObject({ template: { id: 'board-1' }, needsResolution: false });
+    const named = result.current.options.filter(option => option.displayName === 'New Name');
+    expect(named).toHaveLength(1);
+    expect(named[0]).toMatchObject({ savedGameId: 'g2', templateId: 'board-1' });
+    // The old-named entry is a separate game without a board (accepted by the owner).
+    expect(result.current.options.find(option => option.savedGameId === 'g1')).toMatchObject({
+      displayName: 'Old Name', templateId: undefined,
+    });
+    const recentNew = result.current.dashboard.recentTemplates.filter(item => item.template.name === 'New Name');
+    expect(recentNew).toHaveLength(1);
+    expect(recentNew[0]).toMatchObject({ template: { id: 'board-1' }, needsResolution: false });
   });
 
   it("never renames the entry to a name used by another game; only this board's history is offered", async () => {
@@ -149,7 +164,7 @@ describe('board title rename cascade (UX-007)', () => {
     expect(message()).toBe('1 筆歷史紀錄也要一同改名稱嗎？');
     fireEvent.click(screen.getByText('不必'));
     await settle(150);
-    expect(await db.savedGames.get('g1')).toEqual({ ...savedGame('g1', 'Old Name'), templateId: 'board-1' });
+    expect(await db.savedGames.get('g1')).toEqual(savedGame('g1', 'Old Name'));
     expect(await db.savedGames.get('g2')).toEqual(savedGame('g2', 'New Name'));
     expect((await db.history.get('h1'))?.gameName).toBe('Old Name');
   });

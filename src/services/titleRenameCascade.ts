@@ -5,7 +5,7 @@ import type { GameTemplate, SavedListItem } from '../types';
  * Board-title rename cascade (UX-007, UX-009).
  *
  * A game-list entry (savedGames) only knows its board through an optional
- * templateId link; otherwise recent shortcuts find the board by BGG ID or an
+ * templateId link, kept only while the entry carries the board's name (UX-011); otherwise recent shortcuts find the board by BGG ID or an
  * exact name. These helpers find what a rename could also update and apply the
  * user's choice. History is read only through this board's templateId index.
  */
@@ -41,15 +41,24 @@ export const resolveBoardTemplateIds = async (previous: GameTemplate, saved: Gam
   return uniqueIds([previous.id, saved.id, isBuiltinSource ? sourceId : undefined]);
 };
 
-/** An unlinked entry named oldName whose BGG ID does not contradict this board. */
-const isUnlinkedOldNameEntry = (game: SavedListItem | undefined, request: TitleRenameRequest): game is SavedListItem => {
-  if (!game || game.templateId || game.name !== request.oldName) return false;
-  const gameBggId = normalizeBggId(game.bggId);
-  return !gameBggId || gameBggId === normalizeBggId(request.bggId);
-};
-
 const isLinkedToBoard = (game: SavedListItem | undefined, templateIds: string[]): game is SavedListItem =>
   !!game?.templateId && templateIds.includes(game.templateId);
+
+/** Primary-key lookups only: does a user or built-in board with this ID still exist? */
+const boardExists = async (id: string) =>
+  await db.templates.where(':id').equals(id).count() > 0 || await db.builtins.where(':id').equals(id).count() > 0;
+
+/**
+ * An entry named oldName whose BGG ID does not contradict this board and that
+ * is not linked to another existing board. A link to a deleted board is stale
+ * and counts as no link, as on the home list.
+ */
+const isFreeOldNameEntry = async (game: SavedListItem | undefined, request: TitleRenameRequest): Promise<boolean> => {
+  if (!game || game.name !== request.oldName) return false;
+  const gameBggId = normalizeBggId(game.bggId);
+  if (gameBggId && gameBggId !== normalizeBggId(request.bggId)) return false;
+  return !game.templateId || !await boardExists(game.templateId);
+};
 
 /** The game list is small; a filtered read finds the entry already linked to this board. */
 const findBoardSavedGame = async (request: TitleRenameRequest, templateIds: string[]) => {
@@ -59,7 +68,7 @@ const findBoardSavedGame = async (request: TitleRenameRequest, templateIds: stri
       ?? linked.reduce((newest, game) => (game.lastUsed > newest.lastUsed ? game : newest));
   }
   const byOldName = await db.savedGames.where('name').equals(request.oldName).first();
-  return isUnlinkedOldNameEntry(byOldName, request) ? byOldName : null;
+  return await isFreeOldNameEntry(byOldName, request) ? byOldName! : null;
 };
 
 /** The entry can be renamed unless it already has the name or another entry uses it (case-insensitive). */
@@ -85,9 +94,32 @@ export const findTitleRenameMatch = async (request: TitleRenameRequest): Promise
   return { savedGame, renameSavedGame, historyCount };
 };
 
-/** Remember which board a game-list entry belongs to (non-indexed field, no schema change). */
-export const linkSavedGameToTemplate = async (savedGameId: string, templateId: string): Promise<void> => {
-  await db.savedGames.update(savedGameId, { templateId });
+/**
+ * Keep links to this board only on entries named like the board (UX-011).
+ * An entry linked to this board under another name is unlinked (the
+ * templateId property is removed), so it becomes a separate game and the
+ * board's new name resolves by name again. An entry already named like the
+ * board keeps its link, pointing at the saved (possibly forked) board ID.
+ * Without a link ID (a simple board that is cleaned up after the game) every
+ * link to this board is removed. `entry`, this board's entry found by the
+ * lookup, also loses a stale link to a deleted board. Reads the small game
+ * list only; never reads history.
+ */
+export const settleBoardLinks = async (
+  templateIds: string[],
+  newName: string,
+  linkTemplateId: string | undefined,
+  entry?: SavedListItem | null,
+): Promise<number> => {
+  const ids = uniqueIds(templateIds);
+  const staleId = entry?.templateId && !ids.includes(entry.templateId) ? entry.id : undefined;
+  return db.savedGames
+    .filter(game => (game.id === staleId || isLinkedToBoard(game, ids))
+      && (game.name !== newName || game.templateId !== linkTemplateId))
+    .modify(game => {
+      if (linkTemplateId && game.name === newName) game.templateId = linkTemplateId;
+      else delete game.templateId;
+    });
 };
 
 export interface TitleRenameCascadeResult {
@@ -98,27 +130,34 @@ export interface TitleRenameCascadeResult {
 /**
  * "Rename all", in one transaction: rename the entry (name and link only,
  * keeping its ID, usage and relations) unless another entry took the name
- * meanwhile, and rename this board's history records that still use the old
- * name. History changes bump updatedAt so the regular Drive sync, which
- * compares updatedAt, uploads them; no per-record backup is started here.
+ * meanwhile, in which case it is not linked (and unlinked if it was), and
+ * rename this board's history records that still use the old name. A stale
+ * link to a deleted board is overwritten or removed. Without a link ID (a
+ * simple board) the entry is renamed but not linked. History changes bump
+ * updatedAt so the regular Drive sync, which compares updatedAt, uploads
+ * them; no per-record backup is started here.
  */
 export const applyTitleRenameCascade = async (
   request: TitleRenameRequest,
   savedGameId: string | null,
-  linkTemplateId: string,
+  linkTemplateId: string | undefined,
 ): Promise<TitleRenameCascadeResult> => {
   const { oldName, newName } = request;
   const templateIds = uniqueIds(request.templateIds);
-  return db.transaction('rw', db.savedGames, db.history, async () => {
+  // Board tables are only read here (stale-link check by primary key).
+  return db.transaction('rw', [db.savedGames, db.history, db.templates, db.builtins], async () => {
     const current = savedGameId ? await db.savedGames.get(savedGameId) : undefined;
-    const savedGame = isLinkedToBoard(current, templateIds) || isUnlinkedOldNameEntry(current, request) ? current : null;
+    const savedGame = isLinkedToBoard(current, templateIds) || await isFreeOldNameEntry(current, request)
+      ? current! : null;
     // Re-check inside the transaction: never merge into another entry's name.
     const renamedSavedGame = await canRenameSavedGame(savedGame, newName);
-    if (savedGame) {
-      await db.savedGames.update(savedGame.id, renamedSavedGame
+    if (savedGame && renamedSavedGame) {
+      await db.savedGames.update(savedGame.id, linkTemplateId
         ? { name: newName, templateId: linkTemplateId }
-        : { templateId: linkTemplateId });
+        : { name: newName });
     }
+    // Only the renamed entry stays linked; an entry that kept another name is unlinked.
+    await settleBoardLinks(templateIds, newName, linkTemplateId, savedGame);
     const now = Date.now();
     const renamedHistoryCount = await db.history
       .where('templateId').anyOf(templateIds)

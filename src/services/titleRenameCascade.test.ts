@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db';
 import type { HistoryRecord, SavedListItem } from '../types';
-import { applyTitleRenameCascade, findTitleRenameMatch, resolveBoardTemplateIds } from './titleRenameCascade';
+import { applyTitleRenameCascade, findTitleRenameMatch, resolveBoardTemplateIds, settleBoardLinks } from './titleRenameCascade';
 
 const game = (id: string, name: string, extra: Partial<SavedListItem> = {}): SavedListItem => ({
   id, name, lastUsed: 500, usageCount: 7, meta: { relations: { players: [{ id: 'p1' }] } }, ...extra,
@@ -16,7 +16,7 @@ const request = (extra: Partial<Parameters<typeof findTitleRenameMatch>[0]> = {}
   oldName: 'Old', newName: 'New', templateIds: ['board-1'], ...extra,
 });
 
-describe('titleRenameCascade (UX-007, UX-009)', () => {
+describe('titleRenameCascade (UX-007, UX-009, UX-011)', () => {
   beforeEach(async () => {
     await Promise.all(db.tables.map(table => table.clear()));
   });
@@ -87,7 +87,7 @@ describe('titleRenameCascade (UX-007, UX-009)', () => {
 
     expect(await applyTitleRenameCascade(request(), 'g1', 'board-1'))
       .toEqual({ renamedSavedGame: false, renamedHistoryCount: 1 });
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'Old', templateId: 'board-1' });
+    expect(await db.savedGames.get('g1')).toEqual(game('g1', 'Old'));
     expect(await db.savedGames.get('g2')).toEqual(game('g2', 'new'));
     expect((await db.history.get('h1'))?.gameName).toBe('New');
   });
@@ -100,7 +100,38 @@ describe('titleRenameCascade (UX-007, UX-009)', () => {
 
     expect(await applyTitleRenameCascade(request(), 'g1', 'board-1'))
       .toEqual({ renamedSavedGame: false, renamedHistoryCount: 0 });
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'Old', templateId: 'board-1' });
+    expect(await db.savedGames.get('g1')).toEqual(game('g1', 'Old'));
+  });
+
+  it("unlinks this board's entry when it cannot take the new name (UX-011)", async () => {
+    await db.savedGames.bulkPut([game('g1', 'Old', { templateId: 'board-1' }), game('g2', 'New')]);
+    await db.history.put(record('h1', 'board-1', 'Old'));
+
+    expect(await applyTitleRenameCascade(request(), 'g1', 'board-1'))
+      .toEqual({ renamedSavedGame: false, renamedHistoryCount: 1 });
+    const stored = await db.savedGames.get('g1');
+    expect(stored).toEqual(game('g1', 'Old'));
+    expect(stored && 'templateId' in stored).toBe(false);
+    expect((await db.history.get('h1'))?.gameName).toBe('New');
+  });
+
+  it("keeps only links on entries named like the board, removing the property otherwise (UX-011)", async () => {
+    await db.savedGames.bulkPut([
+      game('stale', 'Old', { templateId: 'board-1' }),
+      game('fork', 'New', { templateId: 'Built-in-x' }),
+      game('elsewhere', 'Elsewhere', { templateId: 'board-9' }),
+      game('plain', 'Plain'),
+    ]);
+
+    expect(await settleBoardLinks(['board-1', 'Built-in-x'], 'New', 'board-1')).toBe(2);
+
+    const stale = await db.savedGames.get('stale');
+    expect(stale && 'templateId' in stale).toBe(false);
+    expect(await db.savedGames.get('fork')).toMatchObject({ templateId: 'board-1' });
+    // Already correct: not written again.
+    expect(await settleBoardLinks(['board-1', 'Built-in-x'], 'New', 'board-1')).toBe(0);
+    expect(await db.savedGames.get('elsewhere')).toMatchObject({ templateId: 'board-9' });
+    expect(await db.savedGames.get('plain')).toEqual(game('plain', 'Plain'));
   });
 
   it("prefers the entry linked to this board over the old name", async () => {
@@ -120,6 +151,7 @@ describe('titleRenameCascade (UX-007, UX-009)', () => {
     await db.savedGames.put(game('g1', 'Old', { bggId: '123' }));
     expect(await findTitleRenameMatch(request({ bggId: '456' }))).toEqual(none);
 
+    await db.templates.put({ id: 'board-9', name: 'Other board', columns: [], createdAt: 1 });
     await db.savedGames.put(game('g1', 'Old', { templateId: 'board-9' }));
     expect(await findTitleRenameMatch(request())).toEqual(none);
     expect(await applyTitleRenameCascade(request(), 'g1', 'board-1'))
@@ -129,5 +161,25 @@ describe('titleRenameCascade (UX-007, UX-009)', () => {
     await db.savedGames.put(game('g1', 'Old', { bggId: '456' }));
     expect(await findTitleRenameMatch(request({ bggId: '456' })))
       .toMatchObject({ savedGame: { id: 'g1' }, renameSavedGame: true, historyCount: 0 });
+  });
+
+  it("treats a link to a deleted board as no link: the entry is offered and renamed", async () => {
+    await db.savedGames.put(game('g1', 'Old', { templateId: 'deleted-board' }));
+    await db.history.put(record('h1', 'board-1', 'Old'));
+
+    expect(await findTitleRenameMatch(request()))
+      .toMatchObject({ savedGame: { id: 'g1' }, renameSavedGame: true, historyCount: 1 });
+    expect(await applyTitleRenameCascade(request(), 'g1', 'board-1'))
+      .toEqual({ renamedSavedGame: true, renamedHistoryCount: 1 });
+    expect(await db.savedGames.get('g1')).toEqual({ ...game('g1', 'New'), templateId: 'board-1' });
+  });
+
+  it("removes a stale link to a deleted board when the entry is not renamed", async () => {
+    await db.savedGames.put(game('g1', 'Old', { templateId: 'deleted-board' }));
+    const match = await findTitleRenameMatch(request());
+    expect(match.savedGame?.id).toBe('g1');
+
+    expect(await settleBoardLinks(['board-1'], 'New', 'board-1', match.savedGame)).toBe(1);
+    expect(await db.savedGames.get('g1')).toEqual(game('g1', 'Old'));
   });
 });
