@@ -363,3 +363,98 @@ describe('SessionView ends title editing on a score-sheet tap (UX-008)', () => {
     expect(modalStack()).toEqual(['session-title-edit']);
   });
 });
+
+const setViewportHeight = (height: number) => {
+  act(() => {
+    (window.visualViewport as VisualViewport & { height: number }).height = height;
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
+};
+const inputPanel = () => document.querySelector('[data-session-input-panel="true"]') as HTMLElement;
+const totalsBar = () => document.getElementById('live-totals-bar') as HTMLElement;
+const expectPanelAndTotalsHidden = (hidden: boolean) => {
+  expect(inputPanel().className).toContain(hidden ? 'translate-y-full' : 'translate-y-0');
+  expect(totalsBar().className).toContain(hidden ? 'opacity-0' : 'opacity-100');
+};
+const renderShortSession = (overrides: Partial<React.ComponentProps<typeof SessionView>> = {}) => {
+  const template = makeTemplate();
+  return renderSession({ template: { ...template, columns: template.columns.slice(0, 4) }, ...overrides });
+};
+
+// Android's Back can close the keyboard without blurring the title input (UX-010).
+describe('SessionView ends title editing when the keyboard is dismissed (UX-010)', () => {
+  const originalViewportHeight = window.visualViewport!.height;
+
+  beforeEach(() => {
+    _resetActiveCountForTesting();
+    localStorage.setItem('app_edit_mode', 'true');
+    window.history.replaceState({ page: 'score-sheet' }, '');
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 800 });
+    (window.visualViewport as VisualViewport & { height: number }).height = 800;
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await settle(150);
+    _resetActiveCountForTesting();
+    localStorage.removeItem('app_edit_mode');
+    (window.visualViewport as VisualViewport & { height: number }).height = originalViewportHeight;
+    delete (document.documentElement as unknown as Record<string, unknown>).clientHeight;
+  });
+
+  it('commits the draft, ends editing and brings back the panel and totals bar', async () => {
+    const onUpdateTemplate = vi.fn();
+    renderShortSession({ onUpdateTemplate });
+    await settle();
+
+    const input = await startRename('Keyboard Closed');
+    expect(document.activeElement).toBe(input);
+    expectPanelAndTotalsHidden(true);
+
+    setViewportHeight(500);
+    expect(input.isConnected).toBe(true);
+    setViewportHeight(800);
+
+    expect(titleInput()).toBeNull();
+    expect(onUpdateTemplate.mock.calls.map(([template]) => template.name)).toEqual(['Keyboard Closed']);
+    expectPanelAndTotalsHidden(false);
+    await settle();
+    expect(modalStack()).toEqual([]);
+    expect(window.history.state).toEqual({ page: 'score-sheet' });
+  });
+
+  it('keeps editing when the keyboard was never detected open', async () => {
+    const onUpdateTemplate = vi.fn();
+    renderShortSession({ onUpdateTemplate });
+    await settle();
+
+    const input = await startRename('Still Editing');
+    setViewportHeight(780); // Below the keyboard threshold, e.g. browser chrome.
+    setViewportHeight(800);
+    await settle();
+
+    expect(input.isConnected).toBe(true);
+    expect(onUpdateTemplate).not.toHaveBeenCalled();
+    expectPanelAndTotalsHidden(true);
+    expect(modalStack()).toEqual(['session-title-edit']);
+  });
+
+  it('commits once when the same Back also closes the title history entry', async () => {
+    const onUpdateTemplate = vi.fn();
+    const onExit = vi.fn();
+    renderShortSession({ onUpdateTemplate, onExit });
+    await settle();
+
+    await startRename('Back Twice');
+    setViewportHeight(500);
+    act(() => window.history.back());
+    setViewportHeight(800);
+    await settle();
+
+    expect(titleInput()).toBeNull();
+    expect(onUpdateTemplate.mock.calls.map(([template]) => template.name)).toEqual(['Back Twice']);
+    expect(modalStack()).toEqual([]);
+    expect(window.history.state).toEqual({ page: 'score-sheet' });
+    expect(onExit).not.toHaveBeenCalled(); // The Back does not also leave the score sheet.
+  });
+});

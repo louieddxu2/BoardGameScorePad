@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react
 import { GameSession, GameTemplate, SavedListItem } from '../../../types';
 import { useKeyboardStatus } from '../../../hooks/useVisualViewportOffset';
 import { findPreviousScoreRow } from '../parts/groupScoreColumns';
+import { useKeyboardDismiss } from './useKeyboardDismiss';
 
 interface SessionViewProps {
   session: GameSession;
@@ -105,7 +106,6 @@ export const useSessionState = (props: SessionViewProps) => {
   const totalContentRef = useRef<HTMLDivElement>(null);
 
   const { offset: keyboardOffset, isKeyboardOpen } = useKeyboardStatus();
-  const wasKeyboardOpenRef = useRef(false);
   const hasAutoOpenedSimplePlayerRef = useRef(false);
 
   // Let App establish the active-session history wall before the simple-board
@@ -126,9 +126,10 @@ export const useSessionState = (props: SessionViewProps) => {
     return () => window.clearTimeout(timer);
   }, [props.session.players, props.template.columns.length]);
 
-  // Keep every player-name close path identical: blur the native input first so
-  // its existing onBlur commit runs, then leave compact mode explicitly.
-  const closeFocusedPlayerNameInput = useCallback(() => {
+  // Keep every text-entry close path identical to tapping away: blur the native
+  // input first so its own onBlur commit runs (player name, or the board title
+  // through handleTitleSubmit), then leave compact mode explicitly.
+  const closeFocusedTextEntry = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -138,23 +139,13 @@ export const useSessionState = (props: SessionViewProps) => {
   }, []);
 
   // Android's back action can dismiss the IME without dispatching input blur.
-  // Treat the keyboard-open -> keyboard-closed transition as the same close
-  // action as tapping the transparent page overlay.
-  useEffect(() => {
-    const wasKeyboardOpen = wasKeyboardOpenRef.current;
-    wasKeyboardOpenRef.current = isKeyboardOpen;
-
-    if (
-      !wasKeyboardOpen ||
-      isKeyboardOpen ||
-      !uiState.editingPlayerId ||
-      !uiState.isInputFocused
-    ) {
-      return;
-    }
-
-    closeFocusedPlayerNameInput();
-  }, [closeFocusedPlayerNameInput, isKeyboardOpen, uiState.editingPlayerId, uiState.isInputFocused]);
+  // One keyboard open -> closed detection ends whichever entry is active
+  // (UX-010): the focused player-name input or the board-title rename.
+  useKeyboardDismiss(
+    isKeyboardOpen,
+    uiState.isEditingTitle || (uiState.editingPlayerId !== null && uiState.isInputFocused),
+    closeFocusedTextEntry,
+  );
 
   // --- Effects for state transitions ---
 
@@ -280,7 +271,7 @@ export const useSessionState = (props: SessionViewProps) => {
     setUiState,
     keyboardOffset,
     isKeyboardOpen,
-    closeFocusedPlayerNameInput,
+    closeFocusedTextEntry,
     panelHeight,
     isShortList, // Export for InputPanel to know when to show placeholder
     tableContainerRef,

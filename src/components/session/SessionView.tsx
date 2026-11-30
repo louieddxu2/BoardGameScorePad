@@ -123,7 +123,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const multiplayerPreviewPlayerNumber = capabilities.role === 'player'
     ? session.players.findIndex(player => player.id === capabilities.playerId) + 1
     : null;
-  const { setUiState, keyboardOffset, isKeyboardOpen, closeFocusedPlayerNameInput } = sessionState;
+  const { setUiState, keyboardOffset, isKeyboardOpen, closeFocusedTextEntry } = sessionState;
   const stableKeyboardOffset = useLatchedViewportOffset(keyboardOffset, isToolboxInputFocused);
   const isNativeKeyboardCompensationActive = isKeyboardOpen && (
     sessionState.uiState.isInputFocused || isToolboxInputFocused
@@ -444,7 +444,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
             className="absolute inset-0 z-40 bg-transparent"
             onClick={(e) => {
               e.stopPropagation();
-              closeFocusedPlayerNameInput();
+              closeFocusedTextEntry();
             }}
           />
         )}
