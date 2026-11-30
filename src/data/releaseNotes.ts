@@ -22,6 +22,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2026-11-30',
     items: [
       { kind: 'new', zh: '小工具新增「展示」，把手機橫放在桌上，兩側都能查看分數。畫面也會顯示勾選「照片分享」的選項標籤。',
         en: 'The Display tool shows scores to both sides of the table when you set your phone down in landscape. It also shows selected option labels from fields marked Photo.' },
