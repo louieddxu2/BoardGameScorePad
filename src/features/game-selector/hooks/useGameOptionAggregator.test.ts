@@ -301,38 +301,23 @@ describe('useGameOptionAggregator recency', () => {
   });
 });
 
-describe('useGameOptionAggregator board links (UX-007)', () => {
-  it('opens the linked board after the board was renamed', () => {
+describe('useGameOptionAggregator name matching after a rename (UX-012)', () => {
+  it('ignores a board link left on an entry by the earlier link mechanism', () => {
     const templates: GameTemplate[] = [
       { id: 'renamed-board', name: 'New Name', columns: [], createdAt: 1 },
-      // Another board still using the entry's name must not take the entry over.
       { id: 'same-old-name', name: 'Old Name', columns: [], createdAt: 1 },
     ];
-    const savedGames: SavedListItem[] = [
+    const savedGames = [
       { id: 'saved-old', name: 'Old Name', lastUsed: 5000, usageCount: 2, templateId: 'renamed-board' },
-    ];
+    ] as unknown as SavedListItem[];
 
     const { result } = renderHook(() => useGameOptionAggregator(templates, savedGames));
 
     expect(result.current.find(option => option.savedGameId === 'saved-old')).toMatchObject({
-      templateId: 'renamed-board',
-      lastUsed: 5000,
+      templateId: 'same-old-name',
     });
-    expect(result.current.find(option => option.templateId === 'same-old-name')).toMatchObject({
+    expect(result.current.find(option => option.templateId === 'renamed-board')).toMatchObject({
       savedGameId: undefined,
-    });
-  });
-
-  it('ignores a link to a missing board and keeps the existing name matching', () => {
-    const templates: GameTemplate[] = [{ id: 'board-by-name', name: 'Old Name', columns: [], createdAt: 1 }];
-    const savedGames: SavedListItem[] = [
-      { id: 'saved-old', name: 'Old Name', lastUsed: 5000, usageCount: 2, templateId: 'deleted-board' },
-    ];
-
-    const { result } = renderHook(() => useGameOptionAggregator(templates, savedGames));
-
-    expect(result.current.find(option => option.savedGameId === 'saved-old')).toMatchObject({
-      templateId: 'board-by-name',
     });
   });
 });

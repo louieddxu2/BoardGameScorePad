@@ -118,12 +118,6 @@ export const useGameOptionAggregator = (
         }
     };
 
-    // Entries linked to a board after it was renamed (UX-007). Links to missing
-    // boards are ignored so name/BGG matching applies as before.
-    const templateIds = new Set(templates.map(t => t.id));
-    const linkedOptions = new Map<string, GameOption[]>();
-    const linkedTemplateIds = new Map<GameOption, string>();
-
     // --- 1. Base Layer: SavedGames (已存遊戲) ---
     savedGames.forEach(g => {
       const key = getKey(g.name);
@@ -152,11 +146,6 @@ export const useGameOptionAggregator = (
       };
       
       registerOption(key, option);
-      if (g.templateId && templateIds.has(g.templateId)) {
-        option.ambiguousName = false;
-        linkedOptions.set(g.templateId, [...(linkedOptions.get(g.templateId) ?? []), option]);
-        linkedTemplateIds.set(option, g.templateId);
-      }
     });
 
     // --- 2. Overlay Layer: Templates (模板) ---
@@ -173,19 +162,10 @@ export const useGameOptionAggregator = (
     sortedTemplates.forEach(t => {
       const key = getKey(t.name);
       
-      // Try an explicit entry link first, then BGG ID, then Name
-      const linked = linkedOptions.get(t.id) ?? [];
-      let existing: GameOption | undefined = linked[0];
-      // Every entry linked to this board opens it; the first one merges below.
-      linked.slice(1).forEach(option => {
-        option.templateId = t.id;
-        option.isPinned = pinnedIds.includes(t.id);
-      });
-      if (!existing && t.bggId) existing = bggIdMap.get(getBggKey(t.bggId));
+      // Try find existing by ID first, then Name
+      let existing: GameOption | undefined;
+      if (t.bggId) existing = bggIdMap.get(getBggKey(t.bggId));
       if (!existing) existing = findNameMatch(key, t.bggId);
-      // An entry linked to another board must not be taken over by BGG ID or name.
-      const linkedTo = existing && linkedTemplateIds.get(existing);
-      if (linkedTo && linkedTo !== t.id) existing = undefined;
 
       if (existing) {
           // Merge: 既有遊戲庫資料又有模板

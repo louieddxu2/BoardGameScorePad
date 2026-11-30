@@ -30,8 +30,8 @@ const session: GameSession = {
 };
 
 const savedGame = (id: string, name: string): SavedListItem => ({ id, name, lastUsed: 900, usageCount: 3 });
-const record = (id: string, gameName: string): HistoryRecord => ({
-  id, templateId: template.id, gameName, startTime: 1, endTime: 2, updatedAt: 2, players: [], winnerIds: [],
+const record = (id: string, gameName: string, templateId = template.id): HistoryRecord => ({
+  id, templateId, gameName, startTime: 1, endTime: 2, updatedAt: 2, players: [], winnerIds: [],
 } as unknown as HistoryRecord);
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -75,7 +75,19 @@ const renameTitle = async (newName: string) => {
 
 const message = () => screen.queryByTestId('confirmation-message')?.textContent ?? null;
 
-describe('board title rename cascade (UX-007, UX-011)', () => {
+/** The home list as built from the stored boards and game list. */
+const homeOptions = (boards: GameTemplate[], games: SavedListItem[]) => renderHook(() => {
+  const options = useGameOptionAggregator(boards, games);
+  return {
+    options,
+    dashboard: useDashboardData({
+      userTemplates: boards, systemTemplates: [], pinnedIds: [], recentlyPlayedGames: options,
+      activeSessionIds: [], activeSessions: [], getSessionPreview: () => null,
+    }),
+  };
+}).result.current;
+
+describe('board title rename cascade (UX-012)', () => {
   beforeEach(async () => {
     _resetActiveCountForTesting();
     localStorage.setItem('app_language', 'zh-TW');
@@ -106,9 +118,9 @@ describe('board title rename cascade (UX-007, UX-011)', () => {
     where.mockRestore();
   });
 
-  it('renames the game entry and this board\'s records with 「是」', async () => {
+  it('「是」 renames the entry and every record named the old name; the home item opens the board', async () => {
     await db.savedGames.put(savedGame('g1', 'Old Name'));
-    await db.history.bulkPut([record('h1', 'Old Name'), record('h2', 'Old Name')]);
+    await db.history.bulkPut([record('h1', 'Old Name'), record('h2', 'Old Name', 'builtin-x')]);
     await renameTitle('New Name');
 
     expect(screen.getByText('計分板已改名為「New Name」')).toBeInTheDocument();
@@ -116,12 +128,20 @@ describe('board title rename cascade (UX-007, UX-011)', () => {
     fireEvent.click(screen.getByText('是'));
     await settle(150);
 
-    expect(await db.savedGames.get('g1')).toEqual({ ...savedGame('g1', 'New Name'), templateId: 'board-1' });
-    expect((await db.history.toArray()).map(r => r.gameName)).toEqual(['New Name', 'New Name']);
+    const stored = await db.savedGames.get('g1');
+    expect(stored).toEqual(savedGame('g1', 'New Name'));
+    expect((await db.history.orderBy('id').toArray()).map(r => r.gameName)).toEqual(['New Name', 'New Name']);
+
+    const renamed = { ...template, name: 'New Name' };
+    const home = homeOptions([renamed], [stored!]);
+    expect(home.options.filter(option => option.displayName === 'New Name')).toEqual([
+      expect.objectContaining({ savedGameId: 'g1', templateId: 'board-1' }),
+    ]);
   });
 
-  it("「不必」 leaves the old entry unlinked, so the next game's entry opens this board as one item (UX-011)", async () => {
-    await db.savedGames.put({ ...savedGame('g1', 'Old Name'), templateId: 'board-1' });
+  it("「不必」 changes nothing else; the old-named entry is its own game", async () => {
+    await db.savedGames.put(savedGame('g1', 'Old Name'));
+    await db.history.put(record('h1', 'Old Name'));
     await renameTitle('New Name');
 
     fireEvent.click(screen.getByText('不必'));
@@ -129,43 +149,34 @@ describe('board title rename cascade (UX-007, UX-011)', () => {
 
     const stored = await db.savedGames.get('g1');
     expect(stored).toEqual(savedGame('g1', 'Old Name'));
-    expect(stored && 'templateId' in stored).toBe(false);
+    expect((await db.history.get('h1'))?.gameName).toBe('Old Name');
 
     // Finishing the next game records it under the board's name as a new entry.
     const next = { ...savedGame('g2', 'New Name'), lastUsed: 1000, usageCount: 1 };
     const renamed = { ...template, name: 'New Name' };
-    const { result } = renderHook(() => {
-      const options = useGameOptionAggregator([renamed], [stored!, next]);
-      return {
-        options,
-        dashboard: useDashboardData({
-          userTemplates: [renamed], systemTemplates: [], pinnedIds: [], recentlyPlayedGames: options,
-          activeSessionIds: [], activeSessions: [], getSessionPreview: () => null,
-        }),
-      };
-    });
-    const named = result.current.options.filter(option => option.displayName === 'New Name');
+    const home = homeOptions([renamed], [stored!, next]);
+    const named = home.options.filter(option => option.displayName === 'New Name');
     expect(named).toHaveLength(1);
     expect(named[0]).toMatchObject({ savedGameId: 'g2', templateId: 'board-1' });
     // The old-named entry is a separate game without a board (accepted by the owner).
-    expect(result.current.options.find(option => option.savedGameId === 'g1')).toMatchObject({
+    expect(home.options.find(option => option.savedGameId === 'g1')).toMatchObject({
       displayName: 'Old Name', templateId: undefined,
     });
-    const recentNew = result.current.dashboard.recentTemplates.filter(item => item.template.name === 'New Name');
+    const recentNew = home.dashboard.recentTemplates.filter(item => item.template.name === 'New Name');
     expect(recentNew).toHaveLength(1);
     expect(recentNew[0]).toMatchObject({ template: { id: 'board-1' }, needsResolution: false });
   });
 
-  it("never renames the entry to a name used by another game; only this board's history is offered", async () => {
+  it("never renames the entry to a name used by another game; history is still offered", async () => {
     await db.savedGames.bulkPut([savedGame('g1', 'Old Name'), savedGame('g2', 'New Name')]);
     await db.history.put(record('h1', 'Old Name'));
     await renameTitle('New Name');
 
     expect(message()).toBe('1 筆歷史紀錄也要一同改名稱嗎？');
-    fireEvent.click(screen.getByText('不必'));
+    fireEvent.click(screen.getByText('是'));
     await settle(150);
     expect(await db.savedGames.get('g1')).toEqual(savedGame('g1', 'Old Name'));
     expect(await db.savedGames.get('g2')).toEqual(savedGame('g2', 'New Name'));
-    expect((await db.history.get('h1'))?.gameName).toBe('Old Name');
+    expect((await db.history.get('h1'))?.gameName).toBe('New Name');
   });
 });

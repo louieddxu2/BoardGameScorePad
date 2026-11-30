@@ -11,9 +11,10 @@ import type { GameTemplate, HistoryRecord, SavedListItem } from '../../../types'
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 
 /**
- * UX-009: repeated active-session renames (A → B → A → C …). Each rename goes
- * through the real hook and confirmation dialog; the board is saved as the
- * template store would save it (a built-in board is forked on its first save).
+ * Repeated active-session renames (A → B → A → C …) with name matching
+ * (UX-009, UX-012). Each rename goes through the real hook and confirmation
+ * dialog; the board is saved as the template store would save it (a built-in
+ * board is forked into a user copy on its first save).
  */
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <LanguageProvider>
@@ -41,18 +42,23 @@ const record = (id: string, gameName: string, templateId = 'board-1'): HistoryRe
 
 const message = () => screen.queryByTestId('confirmation-message')?.textContent ?? null;
 const historyNames = async () => (await db.history.orderBy('id').toArray()).map(r => r.gameName);
+const boardName = async (id: string) => (await db.templates.get(id))?.name;
+
+const fork = (next: GameTemplate) => next.id === 'builtin-x'
+  ? { ...next, id: 'fork-1', sourceTemplateId: 'builtin-x' } : next;
 
 const setup = (initial: GameTemplate) => {
   let current = initial;
   const { result } = renderHook(() => useTitleRenameCascade(), { wrapper });
-  /** Renames the board; resolves once the dialog is shown (or none was needed). */
-  const rename = async (newName: string, save: (next: GameTemplate) => GameTemplate = next => next) => {
+  /** Saves the renamed board; resolves once the dialog is shown (or none was needed). */
+  const rename = async (newName: string, save: (next: GameTemplate) => GameTemplate = fork) => {
     const previous = current;
     current = save({ ...previous, name: newName });
+    await db.templates.put(current);
     act(() => { result.current(previous, newName, Promise.resolve({ template: current })); });
     await settle();
   };
-  const answer = async (choice: '是' | '不必') => {
+  const answer = async (choice: '是' | '不必' | 'Yes' | 'No need') => {
     fireEvent.click(screen.getByText(choice));
     await settle(150);
     expect(message()).toBeNull();
@@ -60,7 +66,7 @@ const setup = (initial: GameTemplate) => {
   return { rename, answer };
 };
 
-describe('repeated board renames (UX-009, UX-011)', () => {
+describe('repeated board renames by name (UX-009, UX-012)', () => {
   beforeEach(async () => {
     _resetActiveCountForTesting();
     localStorage.setItem('app_language', 'zh-TW');
@@ -75,156 +81,118 @@ describe('repeated board renames (UX-009, UX-011)', () => {
     localStorage.removeItem('app_language');
   });
 
-  it('A → B → A with 「是」 both times', async () => {
+  it('offers all three parts and 「是」 renames exactly what was counted', async () => {
     await db.savedGames.put(entry('g1', 'A'));
-    await db.history.bulkPut([record('h1', 'A'), record('h2', 'A')]);
+    await db.templates.bulkPut([board('A'), board('A', { id: 'board-2' }), board('C', { id: 'board-3' })]);
+    await db.builtins.put(board('A', { id: 'builtin-x' }));
+    await db.history.bulkPut([
+      record('h1', 'A'), record('h2', 'A', 'board-2'), record('h3', 'A', 'builtin-x'),
+      record('h4', 'A', 'deleted-simple'), record('h5', 'A', 'board-3'), record('h6', 'Older'),
+    ]);
     const { rename, answer } = setup(board('A'));
 
     await rename('B');
-    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
     expect(screen.getByText('計分板已改名為「B」')).toBeInTheDocument();
+    expect(message()).toBe('遊戲記錄、1 張同名計分板與 5 筆歷史紀錄也要一同改名稱嗎？');
     await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'B', templateId: 'board-1' });
-    expect(await historyNames()).toEqual(['B', 'B']);
 
-    await rename('A');
-    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
-    await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'A', usageCount: 3, lastUsed: 900 });
-    expect(await historyNames()).toEqual(['A', 'A']);
+    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'B'));
+    expect(await boardName('board-1')).toBe('B');
+    expect(await boardName('board-2')).toBe('B');
+    expect(await boardName('board-3')).toBe('C');
+    expect((await db.builtins.get('builtin-x'))?.name).toBe('A');
+    expect(await historyNames()).toEqual(['B', 'B', 'B', 'B', 'B', 'Older']);
   });
 
-  it('A → B with 「不必」 does not link the entry; B → C then has nothing to offer (UX-011)', async () => {
+  it('「不必」 changes nothing but the board itself', async () => {
     await db.savedGames.put(entry('g1', 'A'));
-    await db.history.put(record('h1', 'A'));
-    const { rename, answer } = setup(board('A'));
-
-    await rename('B');
-    await answer('不必');
-    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
-
-    // The entry named A is now a separate game, and no history is named B.
-    await rename('C');
-    expect(message()).toBeNull();
-    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
-    expect(await historyNames()).toEqual(['A']);
-  });
-
-  it('「是」 then 「不必」 unlinks the entry that keeps the previous name (UX-011)', async () => {
-    await db.savedGames.put(entry('g1', 'A'));
-    const { rename, answer } = setup(board('A'));
-
-    await rename('B');
-    await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'B', templateId: 'board-1' });
-
-    await rename('C');
-    expect(message()).toBe('遊戲記錄也要一同改名稱嗎？');
-    await answer('不必');
-    const stored = await db.savedGames.get('g1');
-    expect(stored).toEqual(entry('g1', 'B'));
-    expect(stored && 'templateId' in stored).toBe(false);
-  });
-
-  it('B → A after declining needs no dialog, the entry matches by name again, and later renames still work', async () => {
-    await db.savedGames.put(entry('g1', 'A'));
-    await db.history.put(record('h1', 'A'));
-    const { rename, answer } = setup(board('A'));
-
-    await rename('B');
-    await answer('不必');
-    await rename('A');
-    expect(message()).toBeNull();
-    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
-
-    await rename('C');
-    expect(message()).toBe('遊戲記錄與 1 筆歷史紀錄也要一同改名稱嗎？');
-    await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'C' });
-    expect(await historyNames()).toEqual(['C']);
-  });
-
-  it('B → A offers history saved under B even though this board\'s own entry is named A', async () => {
-    await db.savedGames.put(entry('g1', 'A', { templateId: 'board-1' }));
-    await db.history.bulkPut([record('h1', 'A'), record('h2', 'B')]);
-    const { rename, answer } = setup(board('B'));
-
-    await rename('A');
-    expect(message()).toBe('1 筆歷史紀錄也要一同改名稱嗎？');
-    await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'A', templateId: 'board-1' });
-    expect(await historyNames()).toEqual(['A', 'A']);
-  });
-
-  it('an entry still linked to a deleted board is offered when a new board with its name is renamed', async () => {
-    await db.savedGames.put(entry('g1', 'A', { templateId: 'deleted-board' }));
-    const { rename, answer } = setup(board('A'));
-
-    await rename('B');
-    expect(message()).toBe('遊戲記錄也要一同改名稱嗎？');
-    await answer('是');
-    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'B', { templateId: 'board-1' }));
-  });
-
-  it('a simple board (no columns) renames the entry and history but never links to it', async () => {
-    await db.savedGames.put(entry('g1', 'A', { templateId: 'board-1' }));
-    await db.history.put(record('h1', 'A'));
-    const { rename, answer } = setup(board('A', { columns: [] }));
-
-    await rename('B');
-    expect(message()).toBe('遊戲記錄與 1 筆歷史紀錄也要一同改名稱嗎？');
-    await answer('是');
-    const stored = await db.savedGames.get('g1');
-    expect(stored).toEqual(entry('g1', 'B'));
-    expect(stored && 'templateId' in stored).toBe(false);
-    expect(await historyNames()).toEqual(['B']);
-  });
-
-  it('the history count matches what 「是」 changes', async () => {
-    await db.history.bulkPut([record('h1', 'A'), record('h2', 'Older'), record('h3', 'Older')]);
-    const { rename, answer } = setup(board('A'));
-
-    await rename('B');
-    expect(message()).toBe('1 筆歷史紀錄也要一同改名稱嗎？');
-    await answer('是');
-    expect(await historyNames()).toEqual(['B', 'Older', 'Older']);
-
-    // Nothing of this board is named C: no dialog.
-    await db.history.clear();
-    await db.history.put(record('h1', 'Older'));
-    await rename('C');
-    expect(message()).toBeNull();
-  });
-
-  it('a name owned by another game: the entry is unlinked, history can still be renamed', async () => {
-    await db.savedGames.bulkPut([entry('g1', 'A', { templateId: 'board-1' }), entry('g2', 'other')]);
+    await db.templates.put(board('A', { id: 'board-2' }));
     await db.history.bulkPut([record('h1', 'A'), record('h2', 'A', 'board-2')]);
     const { rename, answer } = setup(board('A'));
 
+    await rename('B');
+    await answer('不必');
+    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
+    expect(await boardName('board-2')).toBe('A');
+    expect(await historyNames()).toEqual(['A', 'A']);
+  });
+
+  it('only other boards: 「2 張同名計分板」', async () => {
+    await db.templates.bulkPut([board('A', { id: 'board-2' }), board('A', { id: 'board-3' })]);
+    const { rename, answer } = setup(board('A'));
+
+    await rename('B');
+    expect(message()).toBe('2 張同名計分板也要一同改名稱嗎？');
+    await answer('是');
+    expect(await boardName('board-2')).toBe('B');
+    expect(await boardName('board-3')).toBe('B');
+  });
+
+  it('A → B → A → C stays consistent', async () => {
+    await db.savedGames.put(entry('g1', 'A'));
+    await db.history.bulkPut([record('h1', 'A'), record('h2', 'A', 'board-2')]);
+    const { rename, answer } = setup(board('A'));
+
+    await rename('B');
+    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
+    await answer('是');
+
+    await rename('A');
+    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
+    await answer('是');
+    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
+    expect(await historyNames()).toEqual(['A', 'A']);
+
+    await rename('C');
+    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
+    await answer('是');
+    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'C'));
+    expect(await historyNames()).toEqual(['C', 'C']);
+  });
+
+  it('after declining, the old-named entry and records stay behind; renaming back needs no dialog', async () => {
+    await db.savedGames.put(entry('g1', 'A'));
+    await db.history.put(record('h1', 'A'));
+    const { rename, answer } = setup(board('A'));
+
+    await rename('B');
+    await answer('不必');
+    // Nothing is named B: no dialog.
+    await rename('C');
+    expect(message()).toBeNull();
+    // Renaming back from C to A: nothing is named C.
+    await rename('A');
+    expect(message()).toBeNull();
+    // Now A → D offers the entry and record named A again.
+    await rename('D');
+    expect(message()).toBe('遊戲記錄與 1 筆歷史紀錄也要一同改名稱嗎？');
+    await answer('是');
+    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'D'));
+    expect(await historyNames()).toEqual(['D']);
+  });
+
+  it('a name owned by another game skips the entry and still offers the rest', async () => {
+    await db.savedGames.bulkPut([entry('g1', 'A'), entry('g2', 'other')]);
+    await db.templates.put(board('A', { id: 'board-2' }));
+    await db.history.put(record('h1', 'A'));
+    const { rename, answer } = setup(board('A'));
+
     await rename('Other');
-    expect(message()).toBe('1 筆歷史紀錄也要一同改名稱嗎？');
+    expect(message()).toBe('1 張同名計分板與 1 筆歷史紀錄也要一同改名稱嗎？');
     await answer('是');
     expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
     expect(await db.savedGames.get('g2')).toEqual(entry('g2', 'other'));
-    expect(await historyNames()).toEqual(['Other', 'A']);
+    expect(await boardName('board-2')).toBe('Other');
+    expect(await historyNames()).toEqual(['Other']);
   });
 
-  it('no dialog (name owned by another game, no history) does not link and removes an old link', async () => {
+  it('nothing to rename (only the entry, owned name) shows no dialog', async () => {
     await db.savedGames.bulkPut([entry('g1', 'A'), entry('g2', 'Other')]);
     const { rename } = setup(board('A'));
 
     await rename('Other');
     expect(message()).toBeNull();
     expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'A'));
-
-    // An entry already linked to this board keeps another name: the link is removed.
-    await db.savedGames.put(entry('g1', 'A', { templateId: 'board-1' }));
-    await db.savedGames.put(entry('g3', 'Third'));
-    await rename('Third');
-    expect(message()).toBeNull();
-    const stored = await db.savedGames.get('g1');
-    expect(stored).toEqual(entry('g1', 'A'));
-    expect(stored && 'templateId' in stored).toBe(false);
   });
 
   it('a case-only rename renames the board\'s own entry', async () => {
@@ -237,18 +205,6 @@ describe('repeated board renames (UX-009, UX-011)', () => {
     await answer('是');
     expect(await db.savedGames.get('g1')).toMatchObject({ name: 'Catan' });
     expect(await historyNames()).toEqual(['Catan']);
-  });
-
-  it('a case-only rename finds the entry linked by an earlier 「是」', async () => {
-    await db.savedGames.put(entry('g1', 'A'));
-    const { rename, answer } = setup(board('A'));
-
-    await rename('b');
-    await answer('是');
-    await rename('B');
-    expect(message()).toBe('遊戲記錄也要一同改名稱嗎？');
-    await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'B', templateId: 'board-1' });
   });
 
   it('a quick second rename waits for the first dialog instead of replacing it', async () => {
@@ -273,38 +229,49 @@ describe('repeated board renames (UX-009, UX-011)', () => {
   it('uses the English wording with singular and plural counts', async () => {
     localStorage.setItem('app_language', 'en');
     await db.savedGames.put(entry('g1', 'A'));
-    await db.history.bulkPut([record('h1', 'A'), record('h2', 'B'), record('h3', 'B')]);
-    const { rename } = setup(board('A'));
+    await db.templates.put(board('A', { id: 'board-2' }));
+    await db.history.put(record('h1', 'A'));
+    const { rename, answer } = setup(board('A'));
 
     await rename('B');
     expect(screen.getByText('Board renamed to “B”')).toBeInTheDocument();
-    expect(message()).toBe('Also rename the game record and 1 history record?');
-    fireEvent.click(screen.getByText('Yes'));
-    await settle(150);
+    expect(message()).toBe('Also rename the game record, 1 board with the same name and 1 history record?');
+    await answer('Yes');
 
+    await db.templates.put(board('B', { id: 'board-3' }));
+    await db.history.bulkPut([record('h2', 'B'), record('h3', 'B', 'board-3')]);
     await rename('C');
-    expect(message()).toBe('Also rename the game record and 3 history records?');
-    fireEvent.click(screen.getByText('No need'));
-    await settle(150);
+    expect(message()).toBe('Also rename the game record, 2 boards with the same name and 3 history records?');
+    await answer('No need');
     expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'B'));
+
+    // An entry already named D: only the boards and records are offered.
+    await db.savedGames.put(entry('g2', 'D'));
+    await db.templates.put(board('C', { id: 'board-4' }));
+    await db.history.bulkPut([record('h4', 'C'), record('h5', 'C', 'board-4')]);
+    await rename('D');
+    expect(message()).toBe('Also rename 1 board with the same name and 2 history records?');
+    await answer('No need');
   });
 
-  it('a forked built-in board keeps renaming the records saved under the built-in ID', async () => {
+  it('a built-in board forks; the built-in keeps its name and its old-named records are renamed', async () => {
     await db.builtins.put(board('A', { id: 'builtin-x' }));
     await db.savedGames.put(entry('g1', 'A'));
     await db.history.bulkPut([record('h1', 'A', 'builtin-x'), record('h2', 'A', 'board-2')]);
     const { rename, answer } = setup(board('A', { id: 'builtin-x' }));
-    const fork = (next: GameTemplate) => next.id === 'builtin-x'
-      ? { ...next, id: 'fork-1', sourceTemplateId: 'builtin-x' } : next;
 
-    await rename('B', fork);
+    await rename('B');
+    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
     await answer('是');
-    expect(await historyNames()).toEqual(['B', 'A']);
+    expect((await db.builtins.get('builtin-x'))?.name).toBe('A');
+    expect(await db.templates.get('builtin-x')).toBeUndefined();
+    expect(await boardName('fork-1')).toBe('B');
+    expect(await historyNames()).toEqual(['B', 'B']);
 
-    await rename('C', fork);
-    expect(message()).toBe('遊戲記錄與 1 筆歷史紀錄也要一同改名稱嗎？');
+    await rename('C');
+    expect(message()).toBe('遊戲記錄與 2 筆歷史紀錄也要一同改名稱嗎？');
     await answer('是');
-    expect(await db.savedGames.get('g1')).toMatchObject({ name: 'C', templateId: 'fork-1' });
-    expect(await historyNames()).toEqual(['C', 'A']);
+    expect(await db.savedGames.get('g1')).toEqual(entry('g1', 'C'));
+    expect(await historyNames()).toEqual(['C', 'C']);
   });
 });

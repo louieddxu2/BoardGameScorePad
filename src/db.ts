@@ -465,6 +465,12 @@ export class ScorePadDatabase extends Dexie {
         }).upgrade(async (trans: any) => {
             await trans.table('catalogSync').delete('official');
         });
+
+        // Version 37: Index history by game name so a board rename can find and
+        // rename every record with the old name without scanning all history.
+        (this as any).version(37).stores({
+            history: 'id, templateId, startTime, endTime, updatedAt, gameName'
+        });
     }
 }
 

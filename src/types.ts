@@ -381,11 +381,6 @@ export interface SavedListItem extends GameIdentity {
   lastUsed: number;
   usageCount: number;
 
-  // Game entries only: the board this entry belongs to, recorded when its board
-  // was renamed without renaming the entry (UX-007). Not indexed; may point at a
-  // deleted board, in which case name/BGG matching applies as before.
-  templateId?: string;
-
   meta?: {
     uuid?: string; // Legacy field
     stats?: {

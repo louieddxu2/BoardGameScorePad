@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { db } from './db';
 
-describe('database schema guard (v36)', () => {
+describe('database schema guard (v37)', () => {
   it('keeps expected schema version', () => {
-    expect(db.verno).toBe(36);
+    expect(db.verno).toBe(37);
   });
 
   it('includes key tables required by migration path', () => {
