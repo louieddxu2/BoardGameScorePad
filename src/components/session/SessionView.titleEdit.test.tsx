@@ -247,3 +247,119 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(modalStack()).toEqual([]);
   });
 });
+
+const scoreCell = () => {
+  const cell = document.querySelector('#row-col-1 .player-col-p1 > div') as HTMLElement | null;
+  if (!cell) throw new Error('score cell not found');
+  return cell;
+};
+const playerHeader = () => document.querySelector('[data-player-header-id="p1"]') as HTMLElement;
+const columnHeader = () => document.querySelector('#row-col-1 > div') as HTMLElement;
+const isCellInputOpen = () => modalStack().includes('session-input-panel');
+
+/** A mouse press as a browser runs it: an uncancelled mousedown moves focus away from the title. */
+const pressWithMouse = (target: HTMLElement) => {
+  act(() => {
+    if (fireEvent.mouseDown(target)) (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.mouseUp(target);
+    fireEvent.click(target);
+  });
+};
+
+/** A finger tap: compatibility mouse events and the click follow only an uncancelled touchend. */
+const tapWithFinger = (target: HTMLElement) => {
+  const touch = { identifier: 7, clientX: 40, clientY: 40 };
+  act(() => {
+    fireEvent.touchStart(target, { touches: [touch], changedTouches: [touch] });
+    const notCancelled = fireEvent.touchEnd(target, { touches: [], changedTouches: [touch] });
+    if (notCancelled) pressWithMouse(target);
+  });
+};
+
+describe('SessionView ends title editing on a score-sheet tap (UX-008)', () => {
+  beforeEach(() => {
+    _resetActiveCountForTesting();
+    localStorage.setItem('app_edit_mode', 'true');
+    window.history.replaceState({ page: 'score-sheet' }, '');
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await settle(150);
+    _resetActiveCountForTesting();
+    localStorage.removeItem('app_edit_mode');
+  });
+
+  const expectRenameEndedOnly = async (onUpdateTemplate: ReturnType<typeof vi.fn>, name: string) => {
+    expect(titleInput()).toBeNull();
+    expect(onUpdateTemplate.mock.calls.map(([template]) => template.name)).toEqual([name]);
+    await settle();
+    expect(isCellInputOpen()).toBe(false);
+    expect(screen.queryByText('Edit Column')).toBeNull();
+    expect(modalStack()).toEqual([]);
+    expect(window.history.state).toEqual({ page: 'score-sheet' });
+  };
+
+  it.each([
+    ['a finger tap', tapWithFinger],
+    ['a mouse click', pressWithMouse],
+  ])('%s on a score cell only ends title editing; the next one opens the cell', async (_label, press) => {
+    const onUpdateTemplate = vi.fn();
+    renderSession({ onUpdateTemplate });
+    await settle();
+
+    await startRename('Tapped Away');
+    expect(modalStack()).toEqual(['session-title-edit']);
+    press(scoreCell());
+    await expectRenameEndedOnly(onUpdateTemplate, 'Tapped Away');
+
+    press(scoreCell());
+    await settle();
+    expect(isCellInputOpen()).toBe(true);
+    expect(window.history.state).toEqual({ modal: 'session-input-panel' });
+
+    act(() => window.history.back());
+    await settle();
+    expect(isCellInputOpen()).toBe(false);
+    expect(modalStack()).toEqual([]);
+    expect(window.history.state).toEqual({ page: 'score-sheet' });
+  });
+
+  it.each([
+    ['player header', playerHeader],
+    ['column header', columnHeader],
+  ])('a finger tap or click on the %s only ends title editing', async (_label, target) => {
+    for (const press of [tapWithFinger, pressWithMouse]) {
+      const onUpdateTemplate = vi.fn();
+      const view = renderSession({ onUpdateTemplate });
+      await settle();
+
+      await startRename('Header Tap');
+      press(target());
+      await expectRenameEndedOnly(onUpdateTemplate, 'Header Tap');
+      view.unmount();
+      await settle(150);
+      _resetActiveCountForTesting();
+    }
+  });
+
+  it('a drag across the score sheet does not end title editing', async () => {
+    const onUpdateTemplate = vi.fn();
+    renderSession({ onUpdateTemplate });
+    await settle();
+
+    const input = await startRename('Still Typing');
+    const cell = scoreCell();
+    act(() => {
+      fireEvent.touchStart(cell, { touches: [{ identifier: 3, clientX: 40, clientY: 40 }] });
+      fireEvent.touchMove(cell, { touches: [{ identifier: 3, clientX: 40, clientY: 140 }] });
+      fireEvent.touchEnd(cell, { touches: [], changedTouches: [{ identifier: 3, clientX: 40, clientY: 140 }] });
+    });
+    await settle();
+
+    expect(input.isConnected).toBe(true);
+    expect(onUpdateTemplate).not.toHaveBeenCalled();
+    expect(isCellInputOpen()).toBe(false);
+    expect(modalStack()).toEqual(['session-title-edit']);
+  });
+});

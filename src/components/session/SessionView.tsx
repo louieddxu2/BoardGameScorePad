@@ -437,6 +437,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
       <div
         className="flex-1 overflow-hidden relative flex flex-col"
         onClick={eventHandlers.handleGlobalClick}
+        {...eventHandlers.titleEditTapGuard}
       >
         {editingPlayerId && isInputFocused && (
           <div

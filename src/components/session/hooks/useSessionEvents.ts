@@ -15,6 +15,7 @@ import { SessionCapabilities } from '../../../features/multiplayer/sessionCapabi
 import { resolveManualIdentityFlag } from './playerIdentity';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
+import { useTitleEditTapGuard } from './useTitleEditTapGuard';
 
 interface SessionViewProps {
   session: GameSession;
@@ -136,6 +137,11 @@ export const useSessionEvents = (
     uiState.isEditingTitle,
     () => { commitTitle(titleDraftRef.current); },
     'session-title-edit'
+  );
+  // A tap on the score sheet while renaming only ends the rename (UX-008).
+  const titleEditTapGuard = useTitleEditTapGuard(
+    () => isTitleEditingRef.current,
+    () => { void handleTitleSubmit(titleDraftRef.current); },
   );
 
   // 3. Share Menu Popover
@@ -490,6 +496,7 @@ export const useSessionEvents = (
     handleColumnHeaderClick,
     handleTitleSubmit,
     handleTitleDraftChange,
+    titleEditTapGuard,
     handlePlayerNameSubmit,
     handleSaveColumn,
     handleAddBlankColumn,
