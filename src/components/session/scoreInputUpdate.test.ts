@@ -26,6 +26,12 @@ describe('applyScoreInputValue', () => {
             expected: ScoreValue;
         }> = [
             { name: 'decimal keypad', value: { value: '-2.5' }, expected: { parts: [-2.5] } },
+            {
+                name: 'keypad on a converted multi-select column',
+                column: { isMultiSelect: true },
+                value: { value: '14' },
+                expected: { parts: [14] },
+            },
             { name: 'plain zero', value: '0', expected: { parts: [0] } },
             { name: 'invalid numeric draft', value: { value: '-' }, expected: { parts: [] } },
             {

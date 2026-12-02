@@ -53,6 +53,40 @@ describe('list options', () => {
             quickActions: [existingOption, expect.objectContaining({ label: 'Pine', value: 0 })],
         }));
     });
+
+    it.each([
+        { name: 'a multiplier', formula: 'a1×c1', constants: { c1: 3 } },
+        { name: 'lookup rules', formula: 'f1(a1)', f1: [{ min: 0, score: 20 }],
+            functions: { f1: [{ min: 0, score: 20 }] } },
+    ])('clears $name when saving as a list and returning to numeric input', ({ name, ...settings }) => {
+        const original: ScoreColumn = { ...trees, id: 'changed-column', ...settings };
+        const saveList = renderEditor(original);
+        fireEvent.click(screen.getByRole('button', { name: 'List' }));
+        save();
+        const list: ScoreColumn = { ...original, ...saveList.mock.calls[0][0] };
+        expect(list).toMatchObject({ formula: 'a1', inputType: 'clicker' });
+        cleanup();
+
+        const saveNumeric = renderEditor(list);
+        fireEvent.click(screen.getByRole('button', { name: 'Basic' }));
+        save();
+        const numeric: ScoreColumn = { ...list, ...saveNumeric.mock.calls[0][0] };
+        expect(numeric).toMatchObject({ formula: 'a1', inputType: 'keypad' });
+        expect(numeric.constants).toBeUndefined();
+        expect(numeric.f1).toBeUndefined();
+        expect(numeric.functions).toBeUndefined();
+    });
+
+    it('opens numeric input without reviving a multiplier left on an older list', () => {
+        const list: ScoreColumn = { ...trees, id: 'old-list', inputType: 'clicker', constants: { c1: 3 } };
+        const onSave = renderEditor(list);
+        fireEvent.click(screen.getByRole('button', { name: 'Basic' }));
+        save();
+
+        expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            formula: 'a1', inputType: 'keypad', constants: undefined,
+        }));
+    });
 });
 
 describe('automatic formula draft', () => {

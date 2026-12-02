@@ -20,12 +20,14 @@ const toScoreValue = (column: ScoreColumn, value: ScoreInputValue): ScoreValue =
         parts = (input?.history || []).map(part => parseFloat(part)).filter(n => !isNaN(n));
     } else if (column.formula === 'a1×a2') {
         parts = (input?.factors || []).map(factor => parseFloat(String(factor))).filter(n => !isNaN(n));
-    } else if (column.isMultiSelect) {
-        multiOptionIds = input?.multiOptionIds || [];
-        parts = syncPartsFromIds(column, multiOptionIds);
     } else if (column.inputType === 'clicker') {
-        optionId = input?.optionId;
-        parts = optionId ? syncPartsFromIds(column, [optionId]) : [];
+        if (column.isMultiSelect) {
+            multiOptionIds = input?.multiOptionIds || [];
+            parts = syncPartsFromIds(column, multiOptionIds);
+        } else {
+            optionId = input?.optionId;
+            parts = optionId ? syncPartsFromIds(column, [optionId]) : [];
+        }
     } else {
         const rawValue = input?.value !== undefined ? input.value : value;
         const number = parseFloat(String(rawValue));

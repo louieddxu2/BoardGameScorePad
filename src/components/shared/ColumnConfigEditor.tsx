@@ -92,6 +92,7 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
 
         return {
             ...column,
+            constants: column.inputType === 'clicker' && column.formula === 'a1' ? undefined : column.constants,
             functions,
             f1: functions.f1, // 同步保留 f1 以相容舊版計算邏輯
             displayMode,
@@ -183,12 +184,13 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
     }, 'col-config-editor');
 
     const handleSave = () => {
+        // The caller merges this patch, so clear obsolete settings with explicit undefined values.
         let finalUpdates: Partial<ScoreColumn> = { ...editedCol };
 
         if (activeTab === 'auto') {
             finalUpdates.inputType = 'auto';
             finalUpdates.isAuto = true;
-            delete finalUpdates.constants;
+            finalUpdates.constants = undefined;
 
             // [AUTO COMPLETE LOGIC]
             // If the user typed a formula but didn't lock/parse it manually, we do it here.
@@ -222,19 +224,19 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
             finalUpdates.inputType = 'keypad';
             // Ensure f1 is also in functions for consistency
             finalUpdates.functions = { f1: finalUpdates.f1 };
-            delete finalUpdates.constants;
+            finalUpdates.constants = undefined;
         } else if (activeTab === 'select') {
             finalUpdates.formula = 'a1';
             finalUpdates.isAuto = false;
             finalUpdates.inputType = 'clicker';
-            delete finalUpdates.f1;
-            delete finalUpdates.functions;
-            delete finalUpdates.constants;
+            finalUpdates.f1 = undefined;
+            finalUpdates.functions = undefined;
+            finalUpdates.constants = undefined;
         } else {
             finalUpdates.isAuto = false;
             Object.assign(finalUpdates, getSavedBasicFormula(editedCol, sumPartsInputTypeCache.current));
-            delete finalUpdates.f1;
-            delete finalUpdates.functions;
+            finalUpdates.f1 = undefined;
+            finalUpdates.functions = undefined;
         }
 
         if (activeTab === 'basic') {
