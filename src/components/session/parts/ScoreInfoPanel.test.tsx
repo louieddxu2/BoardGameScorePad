@@ -1,7 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { LanguageProvider } from '../../../i18n';
+import { LanguageContext, LanguageProvider } from '../../../i18n';
 import { ScoreColumn } from '../../../types';
 import ScoreInfoPanel from './ScoreInfoPanel';
 
@@ -39,4 +39,29 @@ describe('ScoreInfoPanel sizing', () => {
     expect(panel).toHaveClass('flex-1', 'min-h-0');
     expect(panel).not.toHaveClass('h-full');
   });
+});
+
+it('shows numeric calculation when the formula changes and lookup rules are retained', () => {
+  const lookupColumn: ScoreColumn = {
+    ...baseColumn,
+    formula: 'f1(a1)',
+    f1: [{ min: 2, max: 5, score: 9 }],
+  };
+  const { getByText, queryByText, rerender } = render(
+    <ScoreInfoPanel column={lookupColumn} value={{ value: 4 }} />,
+    {
+      wrapper: ({ children }) => (
+        <LanguageContext.Provider value={{ language: 'en', setLanguage: () => {} }}>
+          {children}
+        </LanguageContext.Provider>
+      ),
+    },
+  );
+
+  expect(getByText('2~5')).toBeInTheDocument();
+
+  rerender(<ScoreInfoPanel column={{ ...lookupColumn, formula: 'a1' }} value={{ value: 4 }} />);
+
+  expect(queryByText('2~5')).not.toBeInTheDocument();
+  expect(getByText('Calculation')).toBeInTheDocument();
 });
