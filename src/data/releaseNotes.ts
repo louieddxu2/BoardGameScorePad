@@ -22,6 +22,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    items: [
+      { kind: 'fixed', zh: '修正欄位切回一般數值輸入後，右側仍可能顯示舊查表規則的問題。',
+        en: 'Fixed the input sidebar sometimes showing old lookup rules after a field was switched back to standard numeric input.' },
+    ],
+  },
+  {
     date: '2026-11-30',
     items: [
       { kind: 'new', zh: '小工具新增「展示」，把手機橫放在桌上，兩側都能查看分數。畫面也會顯示勾選「照片分享」的選項標籤。',
