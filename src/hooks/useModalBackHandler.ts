@@ -87,9 +87,22 @@ export const useModalBackHandler = (
   isOpen: boolean,
   onClose: () => void,
   modalId: string,
-  { immediate = false }: { immediate?: boolean } = {},
+  {
+    immediate = false,
+    interceptBack,
+  }: {
+    immediate?: boolean;
+    /**
+     * Called when Back targets this modal. Return true to keep the modal open
+     * (for example, to ask before discarding edits): its consumed history entry
+     * is pushed again, so a later close still removes exactly one entry.
+     */
+    interceptBack?: () => boolean;
+  } = {},
 ) => {
   const onCloseRef = useRef(onClose);
+  const interceptBackRef = useRef(interceptBack);
+  interceptBackRef.current = interceptBack;
   const isPoppedRef = useRef(false);
   const [order, setOrder] = useState(0);
   const [isReady, setIsReady] = useState(false);
@@ -177,6 +190,12 @@ export const useModalBackHandler = (
         const stack = getModalStack();
         const topId = stack[stack.length - 1];
         if (topId !== modalId) return;
+
+        if (interceptBackRef.current?.()) {
+          // Re-arm the entry Back just consumed; the modal stays open and registered.
+          window.history.pushState({ modal: modalId }, '');
+          return;
+        }
 
         isPoppedRef.current = true;
         if (immediate) e.stopImmediatePropagation();

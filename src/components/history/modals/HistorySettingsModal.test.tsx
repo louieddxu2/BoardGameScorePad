@@ -1,19 +1,61 @@
-import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import React, { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render as rtlRender, waitFor } from '@testing-library/react';
 import type { HistoryRecord } from '../../../types';
+import { ConfirmationProvider } from '../../../hooks/useConfirm';
+import { _resetActiveCountForTesting } from '../../../hooks/useModalBackHandler';
 
 vi.mock('../../../services/relationshipService', () => ({
   relationshipService: { processGameEnd: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock('../../../hooks/useModalBackHandler', () => ({
-  useModalBackHandler: () => ({ zIndex: 50 }),
-}));
 vi.mock('../../../i18n/history', () => ({
   useHistoryTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock('../../shared/ConfirmationModal', () => ({
+  default: ({ title, confirmText, cancelText, onConfirm, onCancel }: any) => (
+    <div data-testid="confirm-dialog">
+      <h3>{title}</h3>
+      <button onClick={onCancel}>{cancelText}</button>
+      <button onClick={onConfirm}>{confirmText}</button>
+    </div>
+  ),
+}));
 
 import HistorySettingsModal from './HistorySettingsModal';
+
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ConfirmationProvider });
+
+// A minimal browser history: pushes add an entry, Back removes one and fires popstate.
+let historyDepth = 0;
+const modalStack = () => ((window as any).__modalStack || []) as string[];
+const pressNativeBack = () => {
+  historyDepth -= 1;
+  window.dispatchEvent(new PopStateEvent('popstate'));
+};
+
+beforeEach(() => {
+  _resetActiveCountForTesting();
+  historyDepth = 0;
+  vi.spyOn(window.history, 'pushState').mockImplementation(() => { historyDepth += 1; });
+  vi.spyOn(window.history, 'back').mockImplementation(() => {
+    historyDepth -= 1;
+    setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')), 0);
+  });
+});
+
+afterEach(async () => {
+  // Unmount while the fake history is installed and let its close navigation settle,
+  // so no delayed stack cleanup or popstate reaches the next test.
+  cleanup();
+  if (vi.isFakeTimers()) {
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+  } else {
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  vi.restoreAllMocks();
+  _resetActiveCountForTesting();
+});
 
 const START = new Date(2026, 10, 7, 20, 0).getTime();
 const END = new Date(2026, 10, 7, 21, 30).getTime();
@@ -161,4 +203,143 @@ it('does not offer the record bookkeeping fields such as updatedAt for editing',
 
   fireEvent.click(view.getByRole('button', { name: 'history_save_btn' }));
   expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'record-1', gameName: 'Harmonies' }));
+});
+
+describe('HistorySettingsModal unsaved changes', () => {
+  const Harness = ({ onClose, onSave }: { onClose: () => void; onSave: (r: HistoryRecord) => Promise<void> }) => {
+    const [isOpen, setIsOpen] = useState(true);
+    return <HistorySettingsModal
+      isOpen={isOpen}
+      record={makeRecord()}
+      onClose={() => { onClose(); setIsOpen(false); }}
+      onSave={onSave}
+      onRestoreTemplate={vi.fn().mockResolvedValue(undefined)}
+    />;
+  };
+
+  const setup = async () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const view = render(<Harness onClose={onClose} onSave={onSave} />);
+    // The modal starts listening for Back once the opening navigation has settled.
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    const flush = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(300); }); };
+    const note = () => view.container.querySelector('textarea') as HTMLTextAreaElement | null;
+    const paths = {
+      backdrop: () => fireEvent.click(view.container.querySelector('.modal-backdrop')!),
+      closeButton: () => fireEvent.click(view.container.querySelector('h3')!.parentElement!.querySelector('button')!),
+      back: () => act(() => { pressNativeBack(); }),
+    };
+    return { view, onClose, onSave, flush, note, paths };
+  };
+
+  it.each(['backdrop', 'closeButton', 'back'] as const)('closes without asking when nothing changed (%s)', async path => {
+    const { view, onClose, flush, paths } = await setup();
+    expect(historyDepth).toBe(1);
+
+    await paths[path]();
+    await flush();
+
+    expect(view.queryByTestId('confirm-dialog')).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(historyDepth).toBe(0);
+    expect(modalStack()).toEqual([]);
+  });
+
+  it('does not treat the auto-filled scoring rule and BGG ID defaults as changes', async () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    const record = { ...makeRecord(), scoringRule: undefined, bggId: undefined } as unknown as HistoryRecord;
+    const view = render(<HistorySettingsModal
+      isOpen record={record} onClose={onClose} onSave={vi.fn()} onRestoreTemplate={vi.fn()}
+    />);
+    fireEvent.click(view.container.querySelector('.modal-backdrop')!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(view.queryByTestId('confirm-dialog')).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it.each(['backdrop', 'closeButton', 'back'] as const)('asks before discarding an edited note (%s); Keep editing keeps it', async path => {
+    const { view, onClose, flush, note, paths } = await setup();
+    fireEvent.change(note()!, { target: { value: 'line 1\nline 2\nline 3' } });
+
+    await paths[path]();
+    await flush();
+
+    expect(view.getByText('history_discard_title')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(historyDepth).toBe(2);
+    expect(modalStack()).toEqual(['history-settings', 'global-confirm']);
+
+    fireEvent.click(view.getByRole('button', { name: 'history_discard_cancel' }));
+    await flush();
+
+    expect(view.queryByTestId('confirm-dialog')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(note()!.value).toBe('line 1\nline 2\nline 3');
+    expect(historyDepth).toBe(1);
+    expect(modalStack()).toEqual(['history-settings']);
+  });
+
+  it('treats Back on the confirmation as Keep editing, and asks again on the next Back', async () => {
+    const { view, onClose, flush, note, paths } = await setup();
+    fireEvent.change(note()!, { target: { value: 'kept' } });
+
+    await paths.back();
+    await flush();
+    await paths.back();
+    await flush();
+
+    expect(view.queryByTestId('confirm-dialog')).toBeNull();
+    expect(note()!.value).toBe('kept');
+    expect(historyDepth).toBe(1);
+    expect(modalStack()).toEqual(['history-settings']);
+
+    await paths.back();
+    await flush();
+    expect(view.getByText('history_discard_title')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each(['backdrop', 'closeButton', 'back'] as const)('Discard closes without saving (%s)', async path => {
+    const { view, onClose, onSave, flush, note, paths } = await setup();
+    fireEvent.change(note()!, { target: { value: 'draft' } });
+
+    await paths[path]();
+    await flush();
+    fireEvent.click(view.getByRole('button', { name: 'history_discard_confirm' }));
+    await flush();
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(note()).toBeNull();
+    expect(historyDepth).toBe(0);
+    expect(modalStack()).toEqual([]);
+  });
+
+  it('asks for an unfinished time edit', async () => {
+    const { view, flush, paths } = await setup();
+    const endInput = view.container.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]')[1];
+    fireEvent.change(endInput, { target: { value: '' } });
+
+    paths.backdrop();
+    await flush();
+
+    expect(view.getByText('history_discard_title')).toBeInTheDocument();
+  });
+
+  it('saves and closes without asking', async () => {
+    const { view, onClose, onSave, flush, note } = await setup();
+    fireEvent.change(note()!, { target: { value: 'saved note' } });
+
+    fireEvent.click(view.getByRole('button', { name: 'history_save_btn' }));
+    await flush();
+
+    expect(view.queryByTestId('confirm-dialog')).toBeNull();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ note: 'saved note' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(historyDepth).toBe(0);
+    expect(modalStack()).toEqual([]);
+  });
 });

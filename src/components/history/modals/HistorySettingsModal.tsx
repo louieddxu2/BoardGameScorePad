@@ -1,6 +1,6 @@
 
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HistoryRecord, ScoringRule, SavedListItem, GameTemplate } from '../../../types';
 import { X, Save, Calendar, MapPin, FileText, Settings, Database, Clock, Trophy, Hash, CopyPlus } from 'lucide-react';
 import { generateId } from '../../../utils/idGenerator';
@@ -10,6 +10,7 @@ import { createTemplateFromHistorySnapshot, getRecordScoringRule, getRecordBggId
 import { calculateWinners } from '../../../utils/templateUtils';
 
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
+import { useConfirm } from '../../../hooks/useConfirm';
 import { useHistoryTranslation } from '../../../i18n/history';
 
 interface HistorySettingsModalProps {
@@ -41,6 +42,11 @@ const fromDatetimeInput = (val: string): number | null => {
 
 type TimeField = 'startTime' | 'endTime';
 
+// The fields this modal edits; other record data is never changed here.
+const EDITABLE_KEYS = ['gameName', 'bggId', 'startTime', 'endTime', 'location', 'scoringRule', 'note'] as const;
+const snapshotEditableFields = (form: HistoryRecord) =>
+    JSON.stringify(EDITABLE_KEYS.map(key => form[key] ?? ''));
+
 const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onClose, record, onSave, locationHistory = [], onRestoreTemplate }) => {
     const [formData, setFormData] = useState<HistoryRecord | null>(null);
     const [showRawInspector, setShowRawInspector] = useState(false);
@@ -48,6 +54,10 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
     // Text currently shown in a time field while it has no complete value.
     const [timeDrafts, setTimeDrafts] = useState<Partial<Record<TimeField, string>>>({});
     const { t } = useHistoryTranslation();
+    const { confirm } = useConfirm();
+    // Editable values as opened, including the auto-filled scoring rule and BGG ID defaults.
+    const initialSnapshotRef = useRef('');
+    const isAskingDiscardRef = useRef(false);
 
     const SCORING_OPTIONS: { value: ScoringRule, label: string }[] = [
         { value: 'HIGHEST_WINS', label: t('history_mode_highest') },
@@ -74,12 +84,47 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                 initialForm.bggId = getRecordBggId(record) || '';
             }
 
+            initialSnapshotRef.current = snapshotEditableFields(initialForm);
             setFormData(initialForm);
             setTimeDrafts({});
         }
     }, [isOpen, record]);
 
-    const { zIndex } = useModalBackHandler(isOpen, onClose, 'history-settings');
+    const hasUnsavedChanges = () => !!formData && (
+        snapshotEditableFields(formData) !== initialSnapshotRef.current
+        || Object.values(timeDrafts).some(draft => draft !== undefined)
+    );
+
+    // Backdrop, the close button and Back ask before discarding edits; saving and restoring close directly.
+    const requestClose = async () => {
+        if (isAskingDiscardRef.current) return;
+        if (!hasUnsavedChanges()) {
+            onClose();
+            return;
+        }
+        isAskingDiscardRef.current = true;
+        try {
+            const discard = await confirm({
+                title: t('history_discard_title'),
+                message: '',
+                confirmText: t('history_discard_confirm'),
+                cancelText: t('history_discard_cancel'),
+                isDangerous: true,
+            });
+            if (discard) onClose();
+        } finally {
+            isAskingDiscardRef.current = false;
+        }
+    };
+
+    const { zIndex } = useModalBackHandler(isOpen, onClose, 'history-settings', {
+        // Back while edited keeps the modal (and its history entry) and asks instead.
+        interceptBack: () => {
+            if (!hasUnsavedChanges()) return false;
+            void requestClose();
+            return true;
+        },
+    });
 
     if (!isOpen || !formData) return null;
 
@@ -277,7 +322,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
             className="modal-backdrop animate-in fade-in duration-200"
             style={{ zIndex }}
             onClick={(e) => {
-                if (e.target === e.currentTarget) onClose();
+                if (e.target === e.currentTarget) void requestClose();
             }}
         >
             <div
@@ -290,7 +335,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         <Settings size={20} className="text-brand-primary" />
                         {t('history_settings_title')}
                     </h3>
-                    <button onClick={onClose} className="text-txt-muted hover:text-txt-primary p-1 rounded-lg hover:bg-surface-hover">
+                    <button onClick={() => void requestClose()} className="text-txt-muted hover:text-txt-primary p-1 rounded-lg hover:bg-surface-hover">
                         <X size={20} />
                     </button>
                 </div>
