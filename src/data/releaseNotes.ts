@@ -25,6 +25,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'fixed', zh: '修正欄位切回一般數值輸入後，右側仍可能顯示舊查表規則的問題。',
         en: 'Fixed the input sidebar sometimes showing old lookup rules after a field was switched back to standard numeric input.' },
+      { kind: 'improved', zh: '歷史紀錄的「詳細資訊設定」有未儲存的修改時，點背景、按 ✕ 或返回鍵會先詢問是否放棄修改。',
+        en: 'In history Record Details, tapping outside, the close button, or Back with unsaved changes now asks before discarding them.' },
+      { kind: 'improved', zh: '「詳細資訊設定」不再列出「updatedAt (Auto-Detected)」這類自動偵測的欄位；完整資料仍可在原始資料中查看。',
+        en: 'Record Details no longer lists auto-detected fields such as "updatedAt (Auto-Detected)"; the full data is still available under raw data.' },
     ],
   },
   {
