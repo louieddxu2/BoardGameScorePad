@@ -159,14 +159,9 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
         }
     };
 
-    // --- Dynamic Field Renderer ---
-    // This analyzes the data structure and renders appropriate inputs
-    const renderDynamicFields = () => {
-        // Define known priority fields that we want to show with specific UI
-        const priorityKeys = ['gameName', 'location', 'startTime', 'endTime', 'note', 'scoringRule', 'bggId'];
-        const hiddenKeys = ['id', 'templateId', 'players', 'winnerIds', 'snapshotTemplate', 'locationId', 'bgStatsId', 'photoCloudIds', 'photoContentIds', 'photos', 'cloudFolderId'];
-
-        // 1. Render Priority Fields (Specific UI)
+    // --- Editable Fields ---
+    // Other record data stays read-only in the raw data inspector below.
+    const renderFields = () => {
         return (
             <div className="space-y-4">
                 {/* Game Name */}
@@ -273,30 +268,6 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-3 text-txt-primary focus:border-brand-primary outline-none resize-none"
                     />
                 </div>
-
-                {/* Auto-Detected Extra Fields (Dynamic Reflection) */}
-                {Object.keys(formData).map(key => {
-                    if (priorityKeys.includes(key) || hiddenKeys.includes(key)) return null;
-                    const val = (formData as any)[key];
-                    const type = typeof val;
-
-                    if (type === 'string' || type === 'number') {
-                        return (
-                            <div key={key} className="space-y-1 animate-in fade-in">
-                                <label className="text-xs font-bold text-brand-secondary uppercase flex items-center gap-1">
-                                    <Database size={12} /> {key} (Auto-Detected)
-                                </label>
-                                <input
-                                    type={type === 'number' ? 'number' : 'text'}
-                                    value={val}
-                                    onChange={(e) => handleFieldChange(key as keyof HistoryRecord, type === 'number' ? parseFloat(e.target.value) : e.target.value)}
-                                    className="w-full bg-modal-bg-elevated border border-brand-secondary/30 rounded-xl p-3 text-txt-primary focus:border-brand-secondary outline-none"
-                                />
-                            </div>
-                        );
-                    }
-                    return null;
-                })}
             </div>
         );
     };
@@ -326,7 +297,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
 
                 {/* Content */}
                 <div className="flex-1 overflow-y-auto p-5 no-scrollbar">
-                    {renderDynamicFields()}
+                    {renderFields()}
 
                     {/* Raw Data Toggle */}
                     <div className="mt-8 pt-4 border-t border-modal-border">

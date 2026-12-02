@@ -147,3 +147,18 @@ it('keeps the modal open after a failed restore and ignores a second press while
   expect(onClose).not.toHaveBeenCalled();
   consoleError.mockRestore();
 });
+
+it('does not offer the record bookkeeping fields such as updatedAt for editing', () => {
+  const record = { ...makeRecord(), updatedAt: 1764660000000 } as HistoryRecord;
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const view = render(<HistorySettingsModal
+    isOpen record={record} onClose={vi.fn()} onSave={onSave} onRestoreTemplate={vi.fn()}
+  />);
+
+  expect(view.queryByText(/updatedAt/)).toBeNull();
+  expect(view.queryByText(/Auto-Detected/)).toBeNull();
+  expect(view.container.querySelector('input[value="1764660000000"]')).toBeNull();
+
+  fireEvent.click(view.getByRole('button', { name: 'history_save_btn' }));
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'record-1', gameName: 'Harmonies' }));
+});
