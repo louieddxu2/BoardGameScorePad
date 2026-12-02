@@ -227,9 +227,10 @@ export const classifyColumnFormula = (col: any): FormulaClassification => {
         };
     }
 
-    // 5. 範圍查表: formula 包含 'f1'，或有 f1 陣列或 functions 屬性
     const formulaStr = String(formula);
-    const hasFunction = formulaStr.includes('f1') || formulaStr.includes('f2') || (col.f1 && col.f1.length > 0) || (col.functions && Object.keys(col.functions).length > 0);
+    // Legacy data without a formula can infer lookup mode from its rules.
+    const hasLegacyRules = !col.formula && (col.f1?.length || Object.keys(col.functions || {}).length);
+    const hasFunction = /\bf\d+\s*\(/.test(formulaStr) || hasLegacyRules;
     if (hasFunction) {
         return {
             formulaKey: 'formula_label_table',
@@ -239,7 +240,7 @@ export const classifyColumnFormula = (col: any): FormulaClassification => {
     }
 
     // 6. 倍率扣分: constants.c1 < 0 或公式內含負號（排除 '->' 箭頭）
-    const hasNegative = (constants.c1 !== undefined && constants.c1 < 0) || 
+    const hasNegative = ((!col.formula || formulaStr.includes('c1')) && constants.c1 < 0) ||
         (formulaStr.includes('-') && !formulaStr.includes('->'));
     if (hasNegative) {
         return {

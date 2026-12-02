@@ -92,7 +92,6 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
 
         return {
             ...column,
-            constants: column.inputType === 'clicker' && column.formula === 'a1' ? undefined : column.constants,
             functions,
             f1: functions.f1, // 同步保留 f1 以相容舊版計算邏輯
             displayMode,
@@ -184,13 +183,11 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
     }, 'col-config-editor');
 
     const handleSave = () => {
-        // The caller merges this patch, so clear obsolete settings with explicit undefined values.
         let finalUpdates: Partial<ScoreColumn> = { ...editedCol };
 
         if (activeTab === 'auto') {
             finalUpdates.inputType = 'auto';
             finalUpdates.isAuto = true;
-            finalUpdates.constants = undefined;
 
             // [AUTO COMPLETE LOGIC]
             // If the user typed a formula but didn't lock/parse it manually, we do it here.
@@ -223,20 +220,14 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
             if (!finalUpdates.f1 || finalUpdates.f1.length === 0) finalUpdates.f1 = [{ min: 0, score: 0 }];
             finalUpdates.inputType = 'keypad';
             // Ensure f1 is also in functions for consistency
-            finalUpdates.functions = { f1: finalUpdates.f1 };
-            finalUpdates.constants = undefined;
+            finalUpdates.functions = { ...finalUpdates.functions, f1: finalUpdates.f1 };
         } else if (activeTab === 'select') {
             finalUpdates.formula = 'a1';
             finalUpdates.isAuto = false;
             finalUpdates.inputType = 'clicker';
-            finalUpdates.f1 = undefined;
-            finalUpdates.functions = undefined;
-            finalUpdates.constants = undefined;
         } else {
             finalUpdates.isAuto = false;
             Object.assign(finalUpdates, getSavedBasicFormula(editedCol, sumPartsInputTypeCache.current));
-            finalUpdates.f1 = undefined;
-            finalUpdates.functions = undefined;
         }
 
         if (activeTab === 'basic') {
@@ -261,7 +252,11 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
     };
 
     const handleColumnUpdate = (updates: Partial<ScoreColumn>) => {
-        setEditedCol(prev => ({ ...prev, ...updates }));
+        setEditedCol(prev => ({
+            ...prev,
+            ...updates,
+            ...(updates.f1 && !updates.functions ? { functions: { ...prev.functions, f1: updates.f1 } } : {}),
+        }));
     };
 
     const cycleDisplayMode = () => {
