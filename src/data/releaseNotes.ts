@@ -22,6 +22,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2026-12-02',
     items: [
       { kind: 'fixed', zh: '修正欄位切回一般數值輸入後，右側仍可能顯示舊查表規則的問題。',
         en: 'Fixed the input sidebar sometimes showing old lookup rules after a field was switched back to standard numeric input.' },
