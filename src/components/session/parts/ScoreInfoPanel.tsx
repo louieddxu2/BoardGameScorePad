@@ -460,7 +460,7 @@ const ScoreInfoPanel: React.FC<ScoreInfoPanelProps> = (props) => {
     }
 
     // Mapping Rule
-    if (column.formula?.startsWith('f1') && column.f1?.length) {
+    if (column.f1 && column.f1.length > 0) {
         return <InfoMapping {...props} />;
     }
 

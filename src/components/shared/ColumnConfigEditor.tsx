@@ -188,6 +188,7 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
         if (activeTab === 'auto') {
             finalUpdates.inputType = 'auto';
             finalUpdates.isAuto = true;
+            delete finalUpdates.constants;
 
             // [AUTO COMPLETE LOGIC]
             // If the user typed a formula but didn't lock/parse it manually, we do it here.
@@ -220,14 +221,20 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
             if (!finalUpdates.f1 || finalUpdates.f1.length === 0) finalUpdates.f1 = [{ min: 0, score: 0 }];
             finalUpdates.inputType = 'keypad';
             // Ensure f1 is also in functions for consistency
-            finalUpdates.functions = { ...finalUpdates.functions, f1: finalUpdates.f1 };
+            finalUpdates.functions = { f1: finalUpdates.f1 };
+            delete finalUpdates.constants;
         } else if (activeTab === 'select') {
             finalUpdates.formula = 'a1';
             finalUpdates.isAuto = false;
             finalUpdates.inputType = 'clicker';
+            delete finalUpdates.f1;
+            delete finalUpdates.functions;
+            delete finalUpdates.constants;
         } else {
             finalUpdates.isAuto = false;
             Object.assign(finalUpdates, getSavedBasicFormula(editedCol, sumPartsInputTypeCache.current));
+            delete finalUpdates.f1;
+            delete finalUpdates.functions;
         }
 
         if (activeTab === 'basic') {
@@ -252,11 +259,7 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
     };
 
     const handleColumnUpdate = (updates: Partial<ScoreColumn>) => {
-        setEditedCol(prev => ({
-            ...prev,
-            ...updates,
-            ...(updates.f1 && !updates.functions ? { functions: { ...prev.functions, f1: updates.f1 } } : {}),
-        }));
+        setEditedCol(prev => ({ ...prev, ...updates }));
     };
 
     const cycleDisplayMode = () => {

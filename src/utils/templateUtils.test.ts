@@ -182,7 +182,7 @@ describe('高精度公式分類純函式測試 (Formula Classification)', () => 
         expect(res1.formulaKey).toBe('formula_label_table');
         expect(res1.textClass).toBe('text-amber-500');
 
-        const col2 = { id: 'col2', f1: [{ min: 0, score: 5 }] };
+        const col2 = { id: 'col2', formula: 'a1', f1: [ { min: 0, score: 5 } ] };
         const res2 = classifyColumnFormula(col2);
         expect(res2.formulaKey).toBe('formula_label_table');
     });
@@ -231,13 +231,6 @@ describe('高精度公式分類純函式測試 (Formula Classification)', () => 
         const res = classifyColumnFormula(col);
         expect(res.formulaKey).toBe('formula_label_plain');
         expect(res.textClass).toBe('text-txt-secondary');
-    });
-
-    it('classifies explicit numeric formulas independently of saved lookup rules and inactive multipliers', () => {
-        const rules = [{ min: 0, score: 5 }];
-        const col = { formula: 'a1', constants: { c1: -2 }, f1: rules, functions: { f1: rules } };
-        expect(classifyColumnFormula(col).formulaKey).toBe('formula_label_plain');
-        expect(classifyColumnFormula({ ...col, formula: 'a1×c1' }).formulaKey).toBe('formula_label_subtraction');
     });
 });
 
