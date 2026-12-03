@@ -22,6 +22,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    items: [
+      { kind: 'improved', zh: '歷史紀錄裡相同的計分板只儲存一份，減少佔用的空間。之前儲存的紀錄，可透過匯出再匯入 ZIP 備份轉換。',
+        en: 'History stores identical scoreboards only once, using less storage. Earlier records are converted when you export and re-import a ZIP backup.' },
+      { kind: 'fixed', zh: '從雲端還原時，寫入失敗的歷史紀錄會算成失敗，不再算成成功。',
+        en: 'When restoring from the cloud, history records that fail to save are now counted as failed instead of successful.' },
+    ],
+  },
+  {
     date: '2026-12-02',
     items: [
       { kind: 'fixed', zh: '修正欄位切回一般數值輸入後，右側仍可能顯示舊查表規則的問題。',
