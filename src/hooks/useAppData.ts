@@ -1,8 +1,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../db';
-import { getHistoryRecord, getHistoryRecords, putRestoredHistoryRecord } from '../services/historySnapshots';
-import { runHistorySnapshotMaintenance } from '../services/historySnapshotMaintenance';
+import { deleteHistoryRecordWithSnapshot, getHistoryRecord, getHistoryRecords, putRestoredHistoryRecord } from '../services/historySnapshots';
 import { migrateFromLocalStorage } from '../utils/dbMigration';
 import { syncGameCatalogInBackground } from '../features/official-boards/catalogSync';
 import { installOfficialPackInBackground } from '../features/official-boards/officialPack';
@@ -68,12 +67,6 @@ export const useAppData = () => {
         };
         init();
     }, []);
-
-    useEffect(() => {
-        if (!isDbReady) return;
-        const timer = setTimeout(() => { void runHistorySnapshotMaintenance(); }, 5000);
-        return () => clearTimeout(timer);
-    }, [isDbReady]);
 
     const appLangCode = tApp('app_lang_code') || 'zh-TW';
     useEffect(() => {
@@ -270,7 +263,7 @@ export const useAppData = () => {
         setTimeout(async () => {
             try {
                 const record = await db.history.get(id);
-                await db.history.delete(id); // Its snapshot is swept in later background maintenance.
+                await deleteHistoryRecordWithSnapshot(id);
                 await imageService.deleteImagesByRelatedId(id);
 
                 if (isCloudEnabled() && record?.cloudFolderId) {

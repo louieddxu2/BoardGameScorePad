@@ -72,6 +72,19 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('converts plays stored inline by earlier versions when the ZIP is restored', async () => {
+  await seed();
+  const legacyPlay = { ...record, id: 'legacy', photos: [], photoContentIds: {}, photoCloudIds: {} };
+  await db.history.put(legacyPlay);
+  expect((await db.history.get('legacy'))?.snapshotTemplate).toBeTruthy();
+
+  await importOfflineBackup(await exportOfflineBackup());
+  const stored = await db.history.get('legacy');
+  expect(stored?.snapshotId).toBeTruthy();
+  expect(stored).not.toHaveProperty('snapshotTemplate');
+  expect((await getHistoryRecord('legacy'))?.snapshotTemplate?.columns).toEqual(template.columns);
+});
+
 it('exports shared snapshots inline so restoring the ZIP can rebuild its own local references', async () => {
   await seed();
   const secondPlay = { ...record, id: 'h2', photos: [], photoContentIds: {}, photoCloudIds: {} };

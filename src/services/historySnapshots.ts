@@ -19,7 +19,7 @@ export class HistorySnapshotUnavailableError extends Error {
     }
 }
 
-export function serializeTemplate(template: HistoryTemplateSnapshot['template']): string {
+function serializeTemplate(template: HistoryTemplateSnapshot['template']): string {
     return JSON.stringify(template, (_key, value) => {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
         return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
@@ -27,7 +27,7 @@ export function serializeTemplate(template: HistoryTemplateSnapshot['template'])
 }
 
 /** Per-play fields stay on the history row; the rest is shared between plays. */
-export function splitSnapshotTemplate(snapshotTemplate: NonNullable<HistoryRecord['snapshotTemplate']>) {
+function splitSnapshotTemplate(snapshotTemplate: NonNullable<HistoryRecord['snapshotTemplate']>) {
     const { bggId, updatedAt, lastSyncedAt, lastPlayerCount, ...template } = snapshotTemplate;
     const metadata: HistorySnapshotMetadata = { bggId, updatedAt, lastSyncedAt, lastPlayerCount };
     return { metadata, serialized: serializeTemplate(template) };
@@ -54,8 +54,7 @@ export async function prepareHistoryWrite(record: HistoryRecord): Promise<Prepar
     };
 }
 
-/** Call within a write transaction spanning history and historySnapshots. */
-export async function storePreparedSnapshot({ snapshot, serialized }: PreparedHistory): Promise<string | undefined> {
+async function storePreparedSnapshot({ snapshot, serialized }: PreparedHistory): Promise<string | undefined> {
     if (!snapshot) return undefined;
     const byContent = await db.historySnapshots.get(snapshot.id);
     if (!byContent) {
@@ -74,10 +73,11 @@ export async function storePreparedSnapshot({ snapshot, serialized }: PreparedHi
     return id;
 }
 
-/**
- * Call within a write transaction spanning history and historySnapshots.
- * Unreferenced snapshots are removed later by sweepHistorySnapshots, never inline.
- */
+async function removeUnusedSnapshot(id: string) {
+    if (!await db.history.where('snapshotId').equals(id).count()) await db.historySnapshots.delete(id);
+}
+
+/** Call within a write transaction spanning history and historySnapshots. */
 export async function writePreparedHistory(prepared: PreparedHistory): Promise<void> {
     if (prepared.preserveSnapshot) {
         const previous = await db.history.get(prepared.record.id);
@@ -86,8 +86,18 @@ export async function writePreparedHistory(prepared: PreparedHistory): Promise<v
             : prepared.record);
         return;
     }
+    const previous = await db.history.get(prepared.record.id);
     const snapshotId = await storePreparedSnapshot(prepared);
     await db.history.put(snapshotId ? { ...prepared.record, snapshotId } : prepared.record);
+    if (previous?.snapshotId && previous.snapshotId !== snapshotId) await removeUnusedSnapshot(previous.snapshotId);
+}
+
+export function deleteHistoryRecordWithSnapshot(id: string): Promise<void> {
+    return db.transaction('rw', db.history, db.historySnapshots, async () => {
+        const previous = await db.history.get(id);
+        await db.history.delete(id);
+        if (previous?.snapshotId) await removeUnusedSnapshot(previous.snapshotId);
+    });
 }
 
 export async function putHistoryRecord(record: HistoryRecord): Promise<void> {
@@ -181,16 +191,4 @@ export async function prepareHistoryReplacement(rows: readonly HistoryRecord[], 
         }
     }
     return { records, snapshots: [...snapshots.values()].map(entry => entry.snapshot) };
-}
-
-/** Removes snapshots no play references, and reports references whose snapshot is gone. */
-export function sweepHistorySnapshots(): Promise<{ removed: number; missing: number }> {
-    return db.transaction('rw', db.history, db.historySnapshots, async () => {
-        const referenced = new Set((await db.history.orderBy('snapshotId').uniqueKeys()) as string[]);
-        const stored = (await db.historySnapshots.toCollection().primaryKeys()) as string[];
-        const orphans = stored.filter(id => !referenced.has(id));
-        if (orphans.length) await db.historySnapshots.bulkDelete(orphans);
-        const present = new Set(stored);
-        return { removed: orphans.length, missing: [...referenced].filter(id => !present.has(id)).length };
-    });
 }

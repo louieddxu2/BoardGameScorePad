@@ -6,8 +6,8 @@ import { persistMultiplayerCompletion } from '../features/multiplayer/multiplaye
 import type { GameTemplate, HistoryRecord } from '../types';
 import { createTemplateFromHistorySnapshot } from '../utils/historyUtils';
 import {
-    getHistoryRecord, getHistoryRecords, getLocalHistoryVersions, prepareHistoryReplacement, prepareHistoryWrite,
-    putHistoryRecord, putRestoredHistoryRecord, sweepHistorySnapshots, writePreparedHistory,
+    deleteHistoryRecordWithSnapshot, getHistoryRecord, getHistoryRecords, getLocalHistoryVersions,
+    prepareHistoryReplacement, prepareHistoryWrite, putHistoryRecord, putRestoredHistoryRecord, writePreparedHistory,
 } from './historySnapshots';
 
 const board: GameTemplate = {
@@ -68,18 +68,17 @@ it('saves scoring and ordering changes separately, and reuses the original after
     expect(restored?.id).not.toBe(board.id);
 });
 
-it('loads legacy rows and sweeps a shared snapshot only after its last reference is removed', async () => {
+it('loads legacy rows and keeps shared snapshots until the last reference is removed', async () => {
     const legacy = play('legacy');
     await db.history.put(legacy);
     await putHistoryRecord(play('first'));
     await putHistoryRecord(play('second'));
-    await db.history.delete('first');
+    await deleteHistoryRecordWithSnapshot('first');
 
-    expect(await sweepHistorySnapshots()).toEqual({ removed: 0, missing: 0 });
     expect(await getHistoryRecord('legacy')).toEqual(legacy);
     expect(await getHistoryRecord('second')).toEqual(play('second'));
-    await db.history.delete('second');
-    expect(await sweepHistorySnapshots()).toEqual({ removed: 1, missing: 0 });
+    expect(await db.historySnapshots.count()).toBe(1);
+    await deleteHistoryRecordWithSnapshot('second');
     expect(await db.historySnapshots.count()).toBe(0);
 });
 
@@ -92,7 +91,6 @@ it('degrades a play whose snapshot is missing, keeps its reference on edit and r
     const records = await getHistoryRecords();
     expect(records[0]).toEqual({ ...play('damaged'), snapshotTemplate: undefined, snapshotUnavailable: true });
     expect(records[1].snapshotTemplate?.name).toBe('Other');
-    expect(await sweepHistorySnapshots()).toEqual({ removed: 0, missing: 1 });
     expect([...(await getLocalHistoryVersions()).keys()]).toEqual(['other']);
 
     await putHistoryRecord({ ...records[0], note: 'kept', updatedAt: 10 });
