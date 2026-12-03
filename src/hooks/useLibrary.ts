@@ -5,6 +5,7 @@ import { generateId } from '../utils/idGenerator';
 import { SavedListItem } from '../types';
 import { Table } from 'dexie';
 import { DATA_LIMITS } from '../dataLimits';
+import { getTimeSlot } from '../utils/playContext';
 
 export const useLibrary = (onSystemDirty?: () => void) => {
   
@@ -118,14 +119,12 @@ export const useLibrary = (onSystemDirty?: () => void) => {
   const commitTimeStats = useCallback(async (timestamp: number) => {
       const date = new Date(timestamp);
       const dayIndex = date.getDay(); // 0 (Sun) - 6 (Sat)
-      const hour = date.getHours();
-      const timeSlotIndex = Math.floor(hour / 3); // 0-7 (24h / 3h = 8 slots)
 
       // 更新星期幾的統計
       await commitUsage(db.savedWeekdays, `weekday_${dayIndex}`, timestamp);
       
       // 更新時段的統計
-      await commitUsage(db.savedTimeSlots, `timeslot_${timeSlotIndex}`, timestamp);
+      await commitUsage(db.savedTimeSlots, getTimeSlot(timestamp).id, timestamp);
   }, [commitUsage]);
 
   return {

@@ -8,6 +8,7 @@ import { relationTrainer } from './RelationTrainer';
 import { COLORS } from '../../colors';
 import { ResolvedEntity, EntityType } from './types';
 import { generateId } from '../../utils/idGenerator';
+import { getSavedPlayerId, getTimeSlot, isUnfilledPlayer } from '../../utils/playContext';
 import { DATA_LIMITS } from '../../dataLimits';
 import { getRecordScoringRule, getRecordBggId } from '../../utils/historyUtils';
 import { createLifecycleBucketItems, GAME_LIFECYCLE_RELATION_TARGET_SCOPE, gameTemporalContextResolver, sortHistoryRecordsStable } from './GameTemporalContextResolver';
@@ -94,16 +95,9 @@ export class HistoryBatchProcessor {
 
                 if (mode === 'full') {
                     for (const p of record.players) {
-                        const isSlotId = p.id.startsWith('slot_') || p.id.startsWith('player_');
-                        const isSystemId = p.id.startsWith('sys_player_');
-                        const isDefaultName = /^玩家\s?\d+$/.test(p.name);
-
-                        // Skip pure placeholders
-                        if ((isSlotId || isSystemId) && isDefaultName && !p.linkedPlayerId) continue;
-
-                        if (p.linkedPlayerId) playerIds.add(p.linkedPlayerId);
-                        else if (!isSlotId && !isSystemId) playerIds.add(p.id);
-
+                        if (isUnfilledPlayer(p)) continue;
+                        const savedId = getSavedPlayerId(p);
+                        if (savedId) playerIds.add(savedId);
                         if (p.name) playerNames.add(p.name.trim());
                     }
                 }
@@ -303,18 +297,9 @@ export class HistoryBatchProcessor {
 
                 // C. Players
                 if (isFull) {
-                    const validPlayers = record.players.filter(p => {
-                        const isSlotId = p.id.startsWith('slot_') || p.id.startsWith('player_');
-                        const isSystemId = p.id.startsWith('sys_player_');
-                        const isDefaultName = /^(玩家|Player)\s?\d+$/.test(p.name);
-                        if ((isSlotId || isSystemId) && isDefaultName && !p.linkedPlayerId) return false;
-                        return true;
-                    });
-
-                    for (const p of validPlayers) {
-                        const isPlaceholderId = p.id.startsWith('slot_') || p.id.startsWith('player_') || p.id.startsWith('sys_');
-                        const targetId = p.linkedPlayerId || (!isPlaceholderId ? p.id : undefined);
-                        const itemP = resolveInMemory('player', p.name, targetId);
+                    for (const p of record.players) {
+                        if (isUnfilledPlayer(p)) continue;
+                        const itemP = resolveInMemory('player', p.name, getSavedPlayerId(p));
                         if (itemP) resolvedEntities.push({ item: itemP, table: db.savedPlayers, type: 'player', isNewContext: isFull });
                     }
                 }
@@ -323,12 +308,7 @@ export class HistoryBatchProcessor {
                 if (isFull) {
                     const date = new Date(record.endTime);
                     const dayIndex = date.getDay();
-                    const hour = date.getHours();
-                    const slotIndex = Math.floor(hour / 3);
-
-                    const startH = String(slotIndex * 3).padStart(2, '0');
-                    const endH = String((slotIndex + 1) * 3).padStart(2, '0');
-                    const timeSlotName = `${startH}-${endH}`;
+                    const timeSlot = getTimeSlot(record.endTime);
                     const playerCount = record.players.length;
                     const rule = getRecordScoringRule(record);
 
@@ -350,7 +330,7 @@ export class HistoryBatchProcessor {
                     };
 
                     resolveFixed(`weekday_${dayIndex}`, dayIndex.toString(), 'weekday', db.savedWeekdays);
-                    resolveFixed(`timeslot_${slotIndex}`, timeSlotName, 'timeslot', db.savedTimeSlots);
+                    resolveFixed(timeSlot.id, timeSlot.name, 'timeslot', db.savedTimeSlots);
 
                     if (playerCount > 0) {
                         resolveFixed(`count_${playerCount}`, playerCount.toString(), 'playerCount', db.savedPlayerCounts);

@@ -17,7 +17,7 @@ $excludeFileSubstrings = @(
     "/services/cloud/googleDriveClient.ts", # 內部開發用錯誤訊息，非對外 UI
     "/services/relationship/", # 底層 Regex 檢查名稱規則
     "/features/bgstats/services/historyBatchUtils.ts", # 歷史批次預設玩家名稱（寫入用，不在此翻譯）
-    "/features/recommendation/SessionPlayerInitializer.ts", # 判斷預設名稱的正則表達式
+    "/utils/playContext.ts", # 判斷預設玩家名稱的正則表達式（比對資料，非 UI）
     "/utils/dataMigration.ts", # 歷史資料庫轉移用標籤
     "/features/ai-generator/aiSystemPrompt.ts", # AI 提示詞常數（非 UI 字串）
     "/src/shared/ruleTypes.ts",  # 規則站共用檔案的逐字複本，不可修改（雜湊由 ruleFilter.test.ts 檢查）

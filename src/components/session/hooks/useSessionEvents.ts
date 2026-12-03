@@ -13,6 +13,7 @@ import { useTranslation } from '../../../i18n';
 import { useVoiceAnnouncements } from './useVoiceAnnouncements';
 import { SessionCapabilities } from '../../../features/multiplayer/sessionCapabilities';
 import { resolveManualIdentityFlag } from './playerIdentity';
+import { isPlaceholderPlayerId } from '../../../utils/playContext';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
@@ -203,10 +204,8 @@ export const useSessionEvents = (
         // C. Has Linked Identity
         if (p.linkedPlayerId) return true;
 
-        // D. [Fix] Check for custom ID that is NOT a system default
-        // System defaults are 'slot_' (legacy) or 'player_' (new) or 'sys_' (legacy)
-        const isSystemId = p.id.startsWith('slot_') || p.id.startsWith('sys_') || p.id.startsWith('player_');
-        if (!isSystemId) return true;
+        // D. A custom (non-placeholder) player ID
+        if (!isPlaceholderPlayerId(p.id)) return true;
 
         return false;
       });

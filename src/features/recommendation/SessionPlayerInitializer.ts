@@ -2,6 +2,7 @@
 import { GameSession, Player, GameTemplate } from '../../types';
 import { recommendationService } from './RecommendationService';
 import { COLORS } from '../../colors';
+import { isDefaultPlayerName } from '../../utils/playContext';
 
 /**
  * 根據 Session 的情境，取得推薦玩家並應用到玩家列表中。
@@ -39,7 +40,7 @@ export const applyRecommendationsToPlayers = async (
         const playersWithNames = session.players.map((p, index) => {
             const suggestion = nameSuggestions ? nameSuggestions[index] : undefined;
             const newP = { ...p };
-            const isBogusSuggestion = suggestion && /^(玩家|Player)\s?\d+$/.test(suggestion.name);
+            const isBogusSuggestion = suggestion && isDefaultPlayerName(suggestion.name);
             if (suggestion && !isBogusSuggestion) {
                 newP.name = suggestion.name;
                 newP.linkedPlayerId = suggestion.id;

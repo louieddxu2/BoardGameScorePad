@@ -10,6 +10,7 @@ import { RelationRanking } from './RelationRanking';
 import { ResolvedEntity, RelationItem } from './types';
 import { HistoryRecord } from '../../types';
 import { RankVotingPolicy } from './RankVotingPolicy';
+import { getSavedPlayerId, isUnfilledPlayer } from '../../utils/playContext';
 
 export class RelationTrainer {
 
@@ -193,11 +194,7 @@ export class RelationTrainer {
         let weightChanged = false;
 
         // 過濾有效玩家
-        const validPlayers = players.filter(p => {
-            const isSystemId = p.id.startsWith('sys_player_') || p.id.startsWith('slot_') || p.id.startsWith('player_');
-            const isDefaultName = /^(玩家|Player)\s?\d+$/.test(p.name);
-            return !isSystemId || !isDefaultName;
-        });
+        const validPlayers = players.filter(p => !isUnfilledPlayer(p));
 
         // [Filter] Only include colors explicitly set by user (Noise Filter)
         const manualColorPlayers = validPlayers.filter(p => p.isColorManuallySet);
@@ -206,8 +203,7 @@ export class RelationTrainer {
             colorsToAdd = manualColorPlayers.map(p => p.color).filter(c => c && c !== 'transparent');
         } else if (source.type === 'player') {
             const matchingSlots = manualColorPlayers.filter(p => {
-                const isPlaceholder = p.id.startsWith('slot_') || p.id.startsWith('sys_') || p.id.startsWith('player_');
-                const targetId = p.linkedPlayerId || (!isPlaceholder ? p.id : undefined);
+                const targetId = getSavedPlayerId(p);
                 return (targetId && source.item.id === targetId) || source.item.name === p.name;
             });
             colorsToAdd = matchingSlots.map(p => p.color).filter(c => c && c !== 'transparent');

@@ -5,6 +5,7 @@ import { Table } from 'dexie';
 import { entityService } from '../entityService';
 import { getRecordBggId, getRecordScoringRule } from '../../utils/historyUtils';
 import { ResolvedEntity, EntityType } from './types';
+import { getSavedPlayerId, getTimeSlot, isUnfilledPlayer } from '../../utils/playContext';
 
 export class TrainingContextResolver {
 
@@ -78,35 +79,20 @@ export class TrainingContextResolver {
         );
 
         // C. Players
-        const validPlayers = record.players.filter(p => {
-            const isSlotId = p.id.startsWith('slot_') || p.id.startsWith('player_');
-            const isSystemId = p.id.startsWith('sys_player_');
-            const isDefaultName = /^(玩家|Player)\s?\d+$/.test(p.name);
-
-            if ((isSlotId || isSystemId) && isDefaultName && !p.linkedPlayerId) return false;
-            return true;
-        });
-
-        for (const p of validPlayers) {
-            const isPlaceholderId = p.id.startsWith('slot_') || p.id.startsWith('player_') || p.id.startsWith('sys_');
-            const targetId = p.linkedPlayerId || (!isPlaceholderId ? p.id : undefined);
-
-            await resolveAndCache(db.savedPlayers, p.name, 'player', isFull, targetId);
+        for (const p of record.players) {
+            if (isUnfilledPlayer(p)) continue;
+            await resolveAndCache(db.savedPlayers, p.name, 'player', isFull, getSavedPlayerId(p));
         }
 
         // D. Time & Count & Game Mode
         const date = new Date(record.endTime);
         const dayIndex = date.getDay();
-        const hour = date.getHours();
-        const slotIndex = Math.floor(hour / 3);
-        const startH = String(slotIndex * 3).padStart(2, '0');
-        const endH = String((slotIndex + 1) * 3).padStart(2, '0');
-        const timeSlotName = `${startH}-${endH}`;
+        const timeSlot = getTimeSlot(record.endTime);
         const playerCount = record.players.length;
         const scoringRule = getRecordScoringRule(record);
 
         await resolveAndCache(db.savedWeekdays, dayIndex.toString(), 'weekday', isFull, `weekday_${dayIndex}`);
-        await resolveAndCache(db.savedTimeSlots, timeSlotName, 'timeslot', isFull, `timeslot_${slotIndex}`);
+        await resolveAndCache(db.savedTimeSlots, timeSlot.name, 'timeslot', isFull, timeSlot.id);
         if (playerCount > 0) {
             await resolveAndCache(db.savedPlayerCounts, playerCount.toString(), 'playerCount', isFull, `count_${playerCount}`);
         }

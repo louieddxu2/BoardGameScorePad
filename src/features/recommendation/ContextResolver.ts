@@ -4,6 +4,7 @@ import { db } from '../../db';
 import { SavedListItem } from '../../types';
 import { RecommendationContext, PlayerRecommendationFactor, RecommendationFactor } from './types';
 import { gameTemporalContextResolver } from '../../services/relationship/GameTemporalContextResolver';
+import { getTimeSlot } from '../../utils/playContext';
 
 export interface Voter {
     item: SavedListItem;
@@ -68,10 +69,9 @@ export class ContextResolver {
         const ts = context.timestamp || Date.now();
         const date = new Date(ts);
         const dayIndex = date.getDay();
-        const slotIndex = Math.floor(date.getHours() / 3);
-        
+
         promises.push(fetch(db.savedWeekdays.get(`weekday_${dayIndex}`), 'weekday'));
-        promises.push(fetch(db.savedTimeSlots.get(`timeslot_${slotIndex}`), 'timeSlot'));
+        promises.push(fetch(db.savedTimeSlots.get(getTimeSlot(ts).id), 'timeSlot'));
 
         // D. Player Count
         if (context.playerCount) {

@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { db } from '../db';
 import { prepareHistoryWrite, writePreparedHistory } from '../services/historySnapshots';
+import { isPlaceholderPlayerId } from '../utils/playContext';
 import { GameTemplate, GameSession, Player, ScoringRule, HistoryRecord } from '../types';
 import { generateId } from '../utils/idGenerator';
 import { migrateTemplate } from '../utils/dataMigration';
@@ -394,11 +395,7 @@ export const useSessionManager = ({
             p.isStarter
         );
 
-        const hasCustomPlayers = sessionToSave.players.some(p => {
-            if (p.linkedPlayerId) return true;
-            const isSystemId = p.id.startsWith('slot_') || p.id.startsWith('sys_') || p.id.startsWith('player_');
-            return !isSystemId;
-        });
+        const hasCustomPlayers = sessionToSave.players.some(p => !!p.linkedPlayerId || !isPlaceholderPlayerId(p.id));
 
         const hasPhotos = (sessionToSave.photos && sessionToSave.photos.length > 0);
         const hasLocation = !!sessionToSave.location;
