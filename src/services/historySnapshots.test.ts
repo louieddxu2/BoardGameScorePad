@@ -51,6 +51,19 @@ it('shares identical snapshots across concurrent saves and preserves each playâ€
     expect(await getHistoryRecords()).toEqual([play('first', first), play('second', second)]);
 });
 
+it('keeps each playâ€™s own BGG ID while sharing one snapshot', async () => {
+    const linked = { ...play('linked', { ...board, bggId: '266192' }), bggId: '266192' };
+    await putHistoryRecord(linked);
+    await putHistoryRecord(play('unlinked'));
+
+    const [a, b] = await db.history.bulkGet(['linked', 'unlinked']);
+    expect(a?.snapshotId).toBe(b?.snapshotId);
+    expect(a?.snapshotMetadata?.bggId).toBe('266192');
+    expect(await getHistoryRecord('linked')).toEqual(linked);
+    expect((await getHistoryRecord('linked'))?.snapshotTemplate?.bggId).toBe('266192');
+    expect((await getHistoryRecord('unlinked'))?.snapshotTemplate?.bggId).toBeUndefined();
+});
+
 it('saves scoring and ordering changes separately, and reuses the original after reverting', async () => {
     const changed = structuredClone(board);
     changed.columns[0].quickActions![0].value = 5;
