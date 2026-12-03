@@ -52,6 +52,7 @@ const hoisted = vi.hoisted(() => {
         if (cur) historyStore.set(id, { ...cur, ...patch });
       }),
     },
+    historySnapshots: {},
     builtins: {
       get: vi.fn(async (_id: string): Promise<GameTemplate | null> => null),
     },
@@ -83,6 +84,10 @@ const hoisted = vi.hoisted(() => {
 });
 
 vi.mock('../db', () => ({ db: hoisted.dbMock }));
+vi.mock('../services/historySnapshots', () => ({
+  prepareHistoryWrite: async (record: HistoryRecord) => record,
+  writePreparedHistory: (record: HistoryRecord) => hoisted.dbMock.history.put(record),
+}));
 vi.mock('../hooks/useToast', () => ({
   useToast: () => ({ showToast: hoisted.showToastMock }),
 }));
@@ -245,6 +250,7 @@ describe('useSessionManager', () => {
     expect(hoisted.dbMock.transaction).toHaveBeenCalledWith(
       'rw',
       hoisted.dbMock.history,
+      hoisted.dbMock.historySnapshots,
       hoisted.dbMock.sessions,
       hoisted.dbMock.templatePrefs,
       expect.any(Function),

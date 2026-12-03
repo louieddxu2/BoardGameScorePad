@@ -12,6 +12,7 @@ import { useGoogleDrive } from '../../hooks/useGoogleDrive';
 import { backupHistoryRecordToCloud } from '../../hooks/sessionCloudBackup';
 import { ScreenshotLayout } from '../session/hooks/useSessionState';
 import { db } from '../../db';
+import { putHistoryRecord } from '../../services/historySnapshots';
 import { useAppData } from '../../hooks/useAppData';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import ShareMenu from '../session/modals/ShareMenu';
@@ -93,7 +94,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         currentPhotoIds: record.photos || [],
         onPhotosAdded: async (ids) => {
             const updated = { ...record, photos: ids, updatedAt: Date.now() };
-            await db.history.put(updated);
+            await db.history.update(record.id, { photos: ids, updatedAt: updated.updatedAt });
             setRecord(updated);
             isDirtyRef.current = true;
             setShowShareMenu(false);
@@ -102,7 +103,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         },
         onPhotoDeleted: async (ids) => {
             const updated = { ...record, photos: ids, updatedAt: Date.now() };
-            await db.history.put(updated);
+            await db.history.update(record.id, { photos: ids, updatedAt: updated.updatedAt });
             setRecord(updated);
             isDirtyRef.current = true;
             showToast({ message: t('history_photo_delete_success'), type: 'info' });
@@ -122,7 +123,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
 
     const handleUpdateNote = async (updatedSession: GameSession) => {
         const updated = { ...record, note: updatedSession.note || '', updatedAt: Date.now() };
-        await db.history.put(updated);
+        await db.history.update(record.id, { note: updated.note, updatedAt: updated.updatedAt });
         setRecord(updated);
         isDirtyRef.current = true;
     };
@@ -346,7 +347,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
             if (updatedRecord.id) {
                 // [New] Update the updatedAt timestamp
                 const recordToSave = { ...updatedRecord, updatedAt: Date.now() };
-                await db.history.put(recordToSave);
+                await putHistoryRecord(recordToSave);
                 setRecord(recordToSave);
                 isDirtyRef.current = true; // Mark as dirty
 

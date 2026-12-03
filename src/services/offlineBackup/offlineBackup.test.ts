@@ -11,6 +11,7 @@ import { loadSessionActivation } from '../../hooks/sessionActivation';
 import { imageService } from '../imageService';
 import { renderHook, waitFor } from '@testing-library/react';
 import { usePhotoImages } from '../../hooks/usePhotoImages';
+import { getHistoryRecord, putHistoryRecord } from '../historySnapshots';
 
 vi.mock('../../db', async () => {
   const { default: Dexie } = await import('dexie');
@@ -70,6 +71,34 @@ beforeEach(async () => {
   for (const table of db.tables) await table.clear();
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('exports shared snapshots inline so restoring the ZIP can rebuild its own local references', async () => {
+  await seed();
+  const secondPlay = { ...record, id: 'h2', photos: [], photoContentIds: {}, photoCloudIds: {} };
+  await putHistoryRecord(record);
+  await putHistoryRecord(secondPlay);
+  expect(await db.historySnapshots.count()).toBe(1);
+  const previousSnapshotId = (await db.history.get(record.id))?.snapshotId;
+  const archive = await exportOfflineBackup();
+  const files = await unpack(await readBlob(archive));
+  const manifest = parseJson(files[MANIFEST]) as Manifest;
+  expect(manifest.databaseVersion).toBe(37);
+  for (const path of manifest.tables.history) {
+    const exported = parseJson(files[path]);
+    expect(exported).toHaveProperty('snapshotTemplate.columns', template.columns);
+    expect(exported).not.toHaveProperty('snapshotId');
+  }
+
+  await importOfflineBackup(archive);
+  const [first, second] = await db.history.bulkGet([record.id, secondPlay.id]);
+  expect(first?.snapshotId).toBeTruthy();
+  expect(first?.snapshotId).not.toBe(previousSnapshotId);
+  expect(first?.snapshotId).toBe(second?.snapshotId);
+  expect(await db.historySnapshots.count()).toBe(1);
+  expect((await getHistoryRecord(secondPlay.id))?.snapshotTemplate).toMatchObject({
+    id: template.id, columns: template.columns, imageId: template.imageId,
+  });
+});
 
 describe('offline full-data backup', () => {
   it('restores eight albums through ZIP, database and album URLs even when a middle photo fails', async () => {
@@ -324,8 +353,8 @@ describe('offline full-data backup', () => {
     await db.history.clear();
     await importOfflineBackup(archive);
     expect(await db.templates.get(template.id)).toEqual(expect.objectContaining({ columns: legacy.columns }));
-    const restored = (await db.history.get(record.id))!;
-    expect(restored.snapshotTemplate.columns).toEqual(legacy.columns);
+    const restored = (await getHistoryRecord(record.id))!;
+    expect(restored.snapshotTemplate?.columns).toEqual(legacy.columns);
     expect(restored.players).toEqual(record.players);
     expect(migrateTemplate(restored.snapshotTemplate).columns).toMatchObject([
       { id: 'score', formula: 'a1×c1', constants: { c1: 2 } },
@@ -337,7 +366,7 @@ describe('offline full-data backup', () => {
       manifest.files[path] = { size: files[path].length, sha256: await digest(files[path]) };
     });
     expect((await importOfflineBackup(malformed)).issues).toContainEqual(expect.objectContaining({ reason: 'invalid', detail: 'columns[0].formula' }));
-    expect((await db.history.get(record.id))!.snapshotTemplate.columns).toEqual(legacy.columns);
+    expect((await getHistoryRecord(record.id))?.snapshotTemplate?.columns).toEqual(legacy.columns);
   });
 
   it('copies the complete local snapshot even when history retains a deleted background or an older photo revision marker', async () => {
@@ -357,7 +386,7 @@ describe('offline full-data backup', () => {
     expect(Object.keys(files)).toContain(`${ROOT}_History/測試_遊戲_h1/photo_r3.jpg`);
     const report = await importOfflineBackup(archive);
     expect(report.issues).toEqual([]);
-    expect((await db.history.get('h1'))!.snapshotTemplate.imageId).toBe('background');
+    expect((await getHistoryRecord('h1'))?.snapshotTemplate?.imageId).toBe('background');
     expect((await db.history.get('h1'))!.photoContentIds).toEqual({ photo: 'r2' });
     expect((await db.images.get('photo'))!.contentId).toBe('r3');
     expect(await (await db.images.get('new-background'))!.blob.text()).toBe('new background');

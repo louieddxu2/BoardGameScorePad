@@ -8,7 +8,10 @@ const tables = vi.hoisted(() => {
   };
   return { history: table(), savedPlayers: table(), savedLocations: table(), savedGames: table(), bggGames: table() };
 });
-vi.mock('../../../db', () => ({ db: tables }));
+vi.mock('../../../db', () => ({ db: {
+  ...tables,
+  transaction: async (_mode: string, _history: unknown, _snapshots: unknown, run: () => Promise<unknown>) => run(),
+} }));
 
 import { bgStatsExportService } from './bgStatsExportService';
 

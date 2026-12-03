@@ -1,5 +1,6 @@
 
 import { db } from '../../../db';
+import { getHistoryRecords } from '../../../services/historySnapshots';
 import { BgStatsExport, BgStatsGame, BgStatsPlayer, BgStatsLocation } from '../types';
 import { HistoryRecord, BggGame, SavedListItem } from '../../../types';
 import { computeBgStatsRanks, findFirstPlays, hasRecordedBgStatsScore, isManualWinner, isNoWinLossRule, isRecordWinner } from './bgStatsExportRules';
@@ -51,7 +52,7 @@ class BgStatsExportService {
     
     public async exportData(): Promise<BgStatsExport> {
         // 1. Load all data
-        const allHistory = await db.history.toArray();
+        const allHistory = await getHistoryRecords();
         const savedPlayers = await db.savedPlayers.toArray();
         const savedLocations = await db.savedLocations.toArray();
         const savedGames = await db.savedGames.toArray(); 

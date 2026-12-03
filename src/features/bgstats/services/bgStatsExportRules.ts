@@ -4,7 +4,7 @@ import { getRecordScoringRule } from '../../../utils/historyUtils';
 export const isNoWinLossRule = (rule: ScoringRule): boolean =>
     rule === 'COMPETITIVE_NO_SCORE' || rule === 'COOP_NO_SCORE';
 
-export const hasRecordedBgStatsScore = (player: Player, columns: HistoryRecord['snapshotTemplate']['columns'] | undefined): boolean => {
+export const hasRecordedBgStatsScore = (player: Player, columns: NonNullable<HistoryRecord['snapshotTemplate']>['columns'] | undefined): boolean => {
     if (player.totalScore !== 0 || player.hasImportedZeroScore || player.bonusScore) return true;
     const columnIds = columns?.length ? columns.filter(column => column.isScoring).map(column => column.id) : Object.keys(player.scores);
     return columnIds.some(id => {

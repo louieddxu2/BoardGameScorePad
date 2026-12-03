@@ -306,7 +306,7 @@ export interface HistoryRecord {
   updatedAt?: number; // [New] 紀錄最後修改時間 (例如修改筆記)
   players: Player[]; // 包含最終分數的玩家資料 (快照)
   winnerIds: string[]; // 贏家 ID 列表
-  snapshotTemplate: GameTemplate; // [關鍵] 完整的模板快照 (含欄位、圖片ID等)
+  snapshotTemplate?: GameTemplate;
   location?: string; // 地點
   locationId?: string; // [New] 地點 ID (用於關聯分析)
   note?: string; // 筆記
@@ -317,6 +317,21 @@ export interface HistoryRecord {
 
   // [v25 Migration] 提升為頂層屬性，減少對 snapshotTemplate 的依賴
   scoringRule?: ScoringRule;
+}
+
+export type HistorySnapshotMetadata = Pick<GameTemplate, 'lastPlayerCount' | 'updatedAt' | 'lastSyncedAt' | 'bggId'>;
+
+/** Local storage fields. Backups and history views use a resolved HistoryRecord. */
+export interface StoredHistoryRecord extends HistoryRecord {
+  snapshotId?: string;
+  snapshotMetadata?: HistorySnapshotMetadata;
+}
+
+export interface HistoryTemplateSnapshot {
+  id: string;
+  templateId: string;
+  hash: string;
+  template: Omit<GameTemplate, keyof HistorySnapshotMetadata>;
 }
 
 // [New Type] 資料處理狀態

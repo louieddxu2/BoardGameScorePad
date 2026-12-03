@@ -1,6 +1,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { db } from '../db';
+import { prepareHistoryWrite, writePreparedHistory } from '../services/historySnapshots';
 import { GameTemplate, GameSession, Player, ScoringRule, HistoryRecord } from '../types';
 import { generateId } from '../utils/idGenerator';
 import { migrateTemplate } from '../utils/dataMigration';
@@ -464,7 +465,7 @@ export const useSessionManager = ({
                 updatedAt: now,
                 players: currentSession.players,
                 winnerIds: winnerIds,
-                snapshotTemplate: snapshotTemplate as any,
+                snapshotTemplate,
                 location: trimmedLoc,
                 locationId: currentSession.locationId,
                 note: currentSession.note || '',
@@ -475,8 +476,9 @@ export const useSessionManager = ({
                 scoringRule: rule
             };
 
-            await db.transaction('rw', db.history, db.sessions, db.templatePrefs, async () => {
-                await db.history.put(record);
+            const prepared = await prepareHistoryWrite(record);
+            await db.transaction('rw', db.history, db.historySnapshots, db.sessions, db.templatePrefs, async () => {
+                await writePreparedHistory(prepared);
                 const preference = await db.templatePrefs.get(activeTemplate.id);
                 await db.templatePrefs.put({
                     ...preference,

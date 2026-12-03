@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../db';
+import { deleteHistoryRecordWithSnapshot, getHistoryRecord, getHistoryRecords, putHistoryRecord } from '../services/historySnapshots';
 import { migrateFromLocalStorage } from '../utils/dbMigration';
 import { syncGameCatalogInBackground } from '../features/official-boards/catalogSync';
 import { installOfficialPackInBackground } from '../features/official-boards/officialPack';
@@ -262,7 +263,7 @@ export const useAppData = () => {
         setTimeout(async () => {
             try {
                 const record = await db.history.get(id);
-                await db.history.delete(id);
+                await deleteHistoryRecordWithSnapshot(id);
                 await imageService.deleteImagesByRelatedId(id);
 
                 if (isCloudEnabled() && record?.cloudFolderId) {
@@ -279,9 +280,12 @@ export const useAppData = () => {
             setViewingHistoryRecord(null);
             return;
         }
-        const fullRecord = await db.history.get(id);
-        if (fullRecord) {
-            setViewingHistoryRecord(fullRecord);
+        try {
+            const fullRecord = await getHistoryRecord(id);
+            if (fullRecord) setViewingHistoryRecord(fullRecord);
+        } catch (error) {
+            console.error('Failed to load history record:', error);
+            showToast({ message: tApp('app_toast_history_read_failed'), type: 'error' });
         }
     };
 
@@ -290,7 +294,7 @@ export const useAppData = () => {
         const locations = await db.savedLocations.toArray();
         const customTemplates = await db.templates.toArray();
         const overrides: GameTemplate[] = [];
-        const history = await db.history.toArray();
+        const history = await getHistoryRecords();
         const activeSessions = await db.sessions.toArray();
         const bggGames = await db.bggGames.toArray();
         const templatePrefs = await db.templatePrefs.toArray();
@@ -396,7 +400,7 @@ export const useAppData = () => {
 
     const importHistoryRecord = async (record: HistoryRecord) => {
         try {
-            await db.history.put(record);
+            await putHistoryRecord(record);
             const activeConflict = await db.sessions.get(record.id);
             if (activeConflict) {
                 await deleteSessionRecord(record.id);

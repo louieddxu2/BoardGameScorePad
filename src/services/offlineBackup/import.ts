@@ -2,7 +2,8 @@ import { db } from '../../db';
 import { withBackupAccess } from '../backupAccess';
 import { DATA_TABLES, PREFERENCE_KEYS, BackupError, type Preferences, type Row, type Progress } from './format';
 import { validateOfflineBackup, type ValidatedBackup } from './validate';
-import type { OfflineBackupIssue } from '../../types';
+import { prepareHistoryWrite, writePreparedHistory } from '../historySnapshots';
+import type { HistoryRecord, OfflineBackupIssue } from '../../types';
 
 export interface OfflineBackupResult {
   issues: OfflineBackupIssue[];
@@ -35,6 +36,11 @@ export function importOfflineBackup(blob: Blob, onProgress: Progress = () => {})
 export async function applyOfflineBackup(backup: ValidatedBackup): Promise<OfflineBackupResult> {
   const result: OfflineBackupResult = { issues: backup.issues };
   if (backup.databaseVersion > db.verno) throw new BackupError('unsupported');
+  const history: Awaited<ReturnType<typeof prepareHistoryWrite>>[] = [];
+  for (let offset = 0; offset < backup.tables.history.length; offset += 200) {
+    history.push(...await Promise.all(backup.tables.history.slice(offset, offset + 200)
+      .map(row => prepareHistoryWrite(detachCloud(row) as unknown as HistoryRecord))));
+  }
   const previous: Preferences = {};
   for (const key of PREFERENCE_KEYS) {
     const value = localStorage.getItem(key);
@@ -43,7 +49,7 @@ export async function applyOfflineBackup(backup: ValidatedBackup): Promise<Offli
   let preferencesTouched = false;
   try {
     await db.transaction('rw', [
-      ...DATA_TABLES.map(name => db.table(name)), ...TRANSIENT_TABLES.map(name => db.table(name)), db.images, db.builtins,
+      ...DATA_TABLES.map(name => db.table(name)), ...TRANSIENT_TABLES.map(name => db.table(name)), db.historySnapshots, db.images, db.builtins,
     ], async () => {
       if (await db.multiplayerRooms.filter(room => room.status !== 'completed').count()) throw new BackupError('busy');
       const builtinIds = new Set(await db.builtins.toCollection().primaryKeys());
@@ -58,9 +64,12 @@ export async function applyOfflineBackup(backup: ValidatedBackup): Promise<Offli
       // already supplies a virtual template for them (loadSessionActivation).
       // An exception (including quota, unique-index or preference-storage failures)
       // aborts all table clears and puts together, preserving the previous database.
+      await db.historySnapshots.clear();
       for (const name of [...DATA_TABLES, ...TRANSIENT_TABLES, 'images']) {
         await db.table(name).clear();
-        if (DATA_TABLES.includes(name as typeof DATA_TABLES[number])) {
+        if (name === 'history') {
+          for (const prepared of history) await writePreparedHistory(prepared);
+        } else if (DATA_TABLES.includes(name as typeof DATA_TABLES[number])) {
           await db.table(name).bulkAdd(backup.tables[name as typeof DATA_TABLES[number]].map(detachCloud));
         } else if (name === 'images') await db.images.bulkAdd([
           ...backup.images.filter(image => !builtinImageIds.has(image.id)), ...builtinImages,

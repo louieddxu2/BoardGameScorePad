@@ -1,5 +1,6 @@
 
 import { db } from '../db';
+import { getHistoryRecords } from './historySnapshots';
 import { HistoryRecord, AnalyticsLog } from '../types';
 import { weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID, COLOR_WEIGHTS_ID } from '../features/recommendation/WeightAdjustmentEngine';
 import { PlayerRecommendationWeights, DEFAULT_PLAYER_WEIGHTS, CountRecommendationWeights, DEFAULT_COUNT_WEIGHTS, LocationRecommendationWeights, DEFAULT_LOCATION_WEIGHTS, ColorRecommendationWeights, DEFAULT_COLOR_WEIGHTS } from '../features/recommendation/types';
@@ -18,7 +19,7 @@ class RelationshipService {
      * 將邏輯委派給 HistoryBatchProcessor
      */
     public async rebuildAllModelsFromHistory(): Promise<void> {
-        const records = sortHistoryRecordsStable(await db.history.toArray());
+        const records = sortHistoryRecordsStable(await getHistoryRecords());
         await (db as any).transaction(
             'rw',
             db.savedPlayers,

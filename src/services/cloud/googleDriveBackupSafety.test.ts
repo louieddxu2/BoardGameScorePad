@@ -10,6 +10,7 @@ import { googleDriveClient } from './googleDriveClient';
 vi.mock('../../db', () => ({ db: {
     templates: { get: vi.fn() }, builtins: { get: vi.fn() },
     history: { get: vi.fn() },
+    transaction: async (_mode: string, _history: unknown, _snapshots: unknown, run: () => Promise<unknown>) => run(),
 } }));
 vi.mock('./googleAuth', () => ({ googleAuth: {
     isAuthorized: true, token: 'test-token', signOut: vi.fn(),

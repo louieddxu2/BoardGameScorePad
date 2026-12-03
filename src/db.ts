@@ -5,13 +5,15 @@ import { generateId } from './utils/idGenerator';
 import { DATA_LIMITS } from './dataLimits';
 import type { CatalogSyncState, OfficialVersionRecord, ShareCatalogEntry, StoredGameCatalogEntry } from './features/official-boards/types';
 import type { RuleContentRecord, RuleSummaryRecord } from './features/game-rules/types';
+import type { HistoryTemplateSnapshot, StoredHistoryRecord } from './types';
 
 export class ScorePadDatabase extends Dexie {
     templates!: Table<GameTemplate>;
     builtins!: Table<GameTemplate>; // 內建遊戲表
     sessions!: Table<GameSession>;
     templatePrefs!: Table<TemplatePreference>; // 模板偏好設定表
-    history!: Table<HistoryRecord>; // 歷史紀錄表
+    history!: Table<StoredHistoryRecord, string>; // 歷史紀錄表
+    historySnapshots!: Table<HistoryTemplateSnapshot, string>;
     savedPlayers!: Table<SavedListItem>; // [v4] 儲存的玩家清單
     savedLocations!: Table<SavedListItem>; // [v4] 儲存的地點清單
     savedGames!: Table<SavedListItem>; // [v12] 儲存的遊戲清單 (使用者習慣)
@@ -470,6 +472,11 @@ export class ScorePadDatabase extends Dexie {
         // rename every record with the old name without scanning all history.
         (this as any).version(37).stores({
             history: 'id, templateId, startTime, endTime, updatedAt, gameName'
+        });
+
+        this.version(38).stores({
+            history: 'id, templateId, startTime, endTime, updatedAt, gameName, snapshotId',
+            historySnapshots: 'id, [templateId+hash]',
         });
     }
 }

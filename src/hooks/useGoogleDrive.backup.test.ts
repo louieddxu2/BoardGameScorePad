@@ -15,6 +15,7 @@ vi.mock('../i18n/cloud', () => ({ useCloudTranslation: () => ({ t: ui.t }) }));
 vi.mock('../db', () => ({ db: {
     history: { get: vi.fn(), update: vi.fn() }, sessions: { get: vi.fn(), update: vi.fn() },
     templates: { update: vi.fn() },
+    transaction: async (_mode: string, _history: unknown, _snapshots: unknown, run: () => Promise<unknown>) => run(),
 } }));
 vi.mock('../services/cloud/googleAuth', () => ({ googleAuth: { isAuthorized: true, fetchUserEmail: vi.fn() } }));
 vi.mock('../services/cloud/googleDriveClient', () => ({ googleDriveClient: {
@@ -24,9 +25,9 @@ vi.mock('../services/cloud/googleDriveClient', () => ({ googleDriveClient: {
 vi.mock('../services/imageService', () => ({ imageService: { getImage: vi.fn() } }));
 vi.mock('../services/systemSyncService', () => ({ systemSyncService: { mergeAndBackupSystemSettings: vi.fn() } }));
 
-const record: HistoryRecord = { id: 'abc12345', templateId: 'template', gameName: 'Game', startTime: 1, endTime: 20,
+const record = { id: 'abc12345', templateId: 'template', gameName: 'Game', startTime: 1, endTime: 20,
     updatedAt: 20, players: [], winnerIds: [], photos: [],
-    snapshotTemplate: { id: 'template', name: 'Game', createdAt: 1, columns: [] } };
+    snapshotTemplate: { id: 'template', name: 'Game', createdAt: 1, columns: [] } } satisfies HistoryRecord;
 const session: GameSession = { id: record.id, templateId: 'template', name: 'Game', startTime: 1,
     lastUpdatedAt: 20, players: [], status: 'active' };
 const makeFolder = (id: string): CloudFile => ({ id, name: `Game_${record.id}`, createdTime: '2026-10-12T00:00:00Z',

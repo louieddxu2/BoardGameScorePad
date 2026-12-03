@@ -185,9 +185,9 @@ describe('BG Stats BGG ID enrichment', () => {
 
     it('preserves known conflicting IDs and prefers existing snapshot or master IDs over incoming IDs', async () => {
         const complete = history('complete', 'local001', '900');
-        complete.snapshotTemplate.bggId = '900';
+        complete.snapshotTemplate!.bggId = '900';
         const snapshotOnly = history('snapshot', 'local002');
-        snapshotOnly.snapshotTemplate.bggId = '901';
+        snapshotOnly.snapshotTemplate!.bggId = '901';
         const masterOnly = history('master', 'local003');
         masterOnly.snapshotTemplate = undefined as unknown as GameTemplate;
         const originals = [complete, snapshotOnly, masterOnly];
@@ -251,7 +251,7 @@ describe('BG Stats BGG ID enrichment', () => {
     it('exports record and snapshot BGG IDs even when the dictionary has no entry', async () => {
         const direct = history('direct', 'local001', '40405');
         const snapshot = history('snapshot', 'local002');
-        snapshot.snapshotTemplate.bggId = '40406';
+        snapshot.snapshotTemplate!.bggId = '40406';
         testDb.tables.history.rows.set(direct.id, direct);
         testDb.tables.history.rows.set(snapshot.id, snapshot);
 

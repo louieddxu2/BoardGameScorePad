@@ -5,7 +5,12 @@ import { googleDriveService } from '../googleDrive';
 import { googleDriveClient } from './googleDriveClient';
 import { imageService } from '../imageService';
 
-vi.mock('../../db', () => ({ db: { sessions: { get: vi.fn() }, history: { get: vi.fn() } } }));
+vi.mock('../../db', () => ({ db: {
+    sessions: { get: vi.fn() },
+    history: { get: vi.fn() },
+    historySnapshots: { bulkGet: vi.fn() },
+    transaction: async (_mode: string, _history: unknown, _snapshots: unknown, run: () => Promise<unknown>) => run(),
+} }));
 vi.mock('./googleAuth', () => ({ googleAuth: { isAuthorized: true } }));
 vi.mock('./googleDriveClient', () => ({ googleDriveClient: {
     uploadFileToFolder: vi.fn(), fetchAllItems: vi.fn(), trashFile: vi.fn(), updateFileMetadata: vi.fn(),
@@ -58,6 +63,24 @@ describe('whole-record cloud backup ordering', () => {
         expect(uploadedJson()).toHaveLength(1);
         expect(uploadedJson()[0]).toMatchObject({ gameName: history.gameName, snapshotTemplate: history.snapshotTemplate });
         expect(googleDriveClient.trashFile).not.toHaveBeenCalled();
+    });
+
+    it('uploads a self-contained JSON when the latest local history references a shared snapshot', async () => {
+        const { snapshotTemplate, ...fields } = history;
+        const { updatedAt, ...template } = snapshotTemplate!;
+        vi.mocked(db.history.get).mockResolvedValue({
+            ...fields, updatedAt: 2, snapshotId: 'local-snapshot', snapshotMetadata: { updatedAt },
+        });
+        vi.mocked(db.historySnapshots.bulkGet).mockResolvedValue([
+            { id: 'local-snapshot', templateId: history.templateId, hash: 'test-hash', template },
+        ]);
+
+        await googleDriveService.backupHistoryRecord(history, 'folder');
+
+        expect(uploadedJson()).toHaveLength(1);
+        expect(uploadedJson()[0]).toMatchObject({ updatedAt: 2, snapshotTemplate });
+        expect(uploadedJson()[0]).not.toHaveProperty('snapshotId');
+        expect(uploadedJson()[0]).not.toHaveProperty('snapshotMetadata');
     });
 
     it('skips a deleted history record before creating a new cloud folder', async () => {

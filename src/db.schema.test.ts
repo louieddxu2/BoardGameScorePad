@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { db } from './db';
 
-describe('database schema guard (v37)', () => {
+describe('database schema guard (v38)', () => {
   it('keeps expected schema version', () => {
-    expect(db.verno).toBe(37);
+    expect(db.verno).toBe(38);
   });
 
   it('includes key tables required by migration path', () => {
@@ -11,6 +11,7 @@ describe('database schema guard (v37)', () => {
 
     expect(schema).toBeTruthy();
     expect(schema.history).toBeTruthy();
+    expect(schema.historySnapshots).toBeTruthy();
     expect(schema.savedPlayers).toBeTruthy();
     expect(schema.savedLocations).toBeTruthy();
     expect(schema.savedCurrentSession).toBeTruthy();
@@ -29,6 +30,7 @@ describe('database schema guard (v37)', () => {
     const schema = (db as any)._dbSchema;
 
     expect(schema.history.primKey.keyPath).toBe('id');
+    expect(schema.historySnapshots.primKey.keyPath).toBe('id');
     expect(schema.savedPlayers.primKey.keyPath).toBe('id');
     expect(schema.savedLocations.primKey.keyPath).toBe('id');
     expect(schema.savedCurrentSession.primKey.keyPath).toBe('id');

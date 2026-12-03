@@ -7,6 +7,7 @@ import { imageService } from './imageService';
 import { backupSessionPhotos, restoreSessionPhotos } from './cloud/googleDrivePhotos';
 import { DATA_LIMITS } from '../dataLimits';
 import { db } from '../db';
+import { getHistoryRecord } from './historySnapshots';
 import { latestBackupRecord, queueRecordBackup } from './cloud/recordBackupQueue';
 import { readBackupFolderFiles, type BackupFolderFiles } from './cloud/backupFolderFiles';
 import { resolveDriveAppFolders, listDriveFoldersInParents } from './cloud/driveFolderQueries';
@@ -299,7 +300,7 @@ class GoogleDriveService {
 
     public async backupHistoryRecord(record: HistoryRecord, knownFolderId?: string, existingFolderName?: string): Promise<{ folderId: string, updatedRecord: HistoryRecord } | null> {
         return queueRecordBackup(record.id, async () => {
-            const readLatest = () => db.history.get(record.id);
+            const readLatest = () => getHistoryRecord(record.id);
             const latest = await latestBackupRecord(record, readLatest, value => value.updatedAt ?? value.endTime);
             if (!latest) return null;
             record = latest;
@@ -320,7 +321,7 @@ class GoogleDriveService {
             const targetFolderId = folderId;
             let recordToSave = record;
             const cloudIds = await backupSessionPhotos(targetFolderId, record.photos, record.photoCloudIds, record.photoContentIds, async (cloudIds, jsonFileId) => {
-                if (!await readLatest()) return false;
+                if (!await db.history.get(record.id)) return false;
                 recordToSave = { ...record, photoCloudIds: cloudIds };
                 await googleDriveClient.uploadFileToFolder(targetFolderId, 'session.json', 'application/json', JSON.stringify(recordToSave, null, 2), jsonFileId);
                 await googleDriveClient.updateFileMetadata(targetFolderId, {

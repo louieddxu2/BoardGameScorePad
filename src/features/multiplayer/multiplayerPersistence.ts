@@ -267,6 +267,7 @@ export const persistMultiplayerCompletion = async (options: {
         'rw',
         [
           db.history,
+          db.historySnapshots,
           db.sessions,
           db.multiplayerRooms,
           db.multiplayerOutbox,

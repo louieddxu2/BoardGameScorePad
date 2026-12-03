@@ -1,4 +1,5 @@
 import { db } from '../../db';
+import { putHistoryRecord } from '../../services/historySnapshots';
 import { GameSession, GameTemplate, HistoryRecord, MultiplayerRoomRecord } from '../../types';
 import {
   MultiplayerBootstrapStore,
@@ -114,7 +115,7 @@ export const createMultiplayerLocalStore = (localOwnerId = generateId()): Multip
     });
   },
   putHistory(record: HistoryRecord) {
-    return db.history.put(record);
+    return putHistoryRecord(record);
   },
   deleteSession(sessionId: string) {
     // Multiplayer completion already owns and closes its runtime before this

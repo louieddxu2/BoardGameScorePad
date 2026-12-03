@@ -164,6 +164,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
 
                 // Consistency sync for Snapshot
                 if (finalRecord.snapshotTemplate && Array.isArray(finalRecord.snapshotTemplate.columns)) {
+                    finalRecord.snapshotTemplate = { ...finalRecord.snapshotTemplate };
                     if (finalRecord.bggId) finalRecord.snapshotTemplate.bggId = finalRecord.bggId;
                     if (finalRecord.scoringRule) finalRecord.snapshotTemplate.defaultScoringRule = finalRecord.scoringRule;
                 }

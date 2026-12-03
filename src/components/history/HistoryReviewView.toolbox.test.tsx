@@ -49,7 +49,7 @@ vi.mock('../session/modals/PhotoGalleryModal', () => ({
 vi.mock('./modals/HistorySettingsModal', () => ({ default: () => null }));
 vi.mock('./HistoryPhotoStrip', () => ({ default: () => null }));
 
-const makeRecord = (columnCount = 6): HistoryRecord => ({
+const makeRecord = (columnCount = 6): HistoryRecord & Required<Pick<HistoryRecord, 'snapshotTemplate'>> => ({
   id: 'history-toolbox-test',
   templateId: 'toolbox-template',
   gameName: 'Toolbox test',

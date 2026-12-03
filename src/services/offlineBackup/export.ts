@@ -3,6 +3,7 @@ import { db } from '../../db';
 import { extractSessionContextWeights } from '../systemBackupMerge';
 import { validateBackupRows, validateBackupPreferences, validateBackupImage } from './contentValidation';
 import { createIssueLog } from './recovery';
+import { resolveHistorySnapshots } from '../historySnapshots';
 import {
   ROOT, MANIFEST, DATA_TABLES, PREFERENCE_KEYS, BackupError, jsonBytes, folderName, archiveComponent, digest,
   readBlob, pack, MAX_BACKUP_FILES, MAX_BACKUP_BYTES, type Manifest, type Progress, type BackupTables, type Preferences, type Row,
@@ -13,9 +14,13 @@ export async function exportOfflineBackup(
 ): Promise<Blob> {
   onProgress('_System/settings_backup.json');
   // One consistent snapshot; compression and Blob reads happen after the read transaction.
-  const snapshot = await db.transaction('r', [...DATA_TABLES.map(name => db.table(name)), db.images, db.builtins], async () => {
+  const snapshot = await db.transaction('r', [...DATA_TABLES.map(name => db.table(name)), db.historySnapshots, db.images, db.builtins], async () => {
     const tables = {} as BackupTables;
-    for (const name of DATA_TABLES) tables[name] = await db.table(name).toArray();
+    for (const name of DATA_TABLES) {
+      tables[name] = name === 'history'
+        ? await resolveHistorySnapshots(await db.history.toArray()) as unknown as Row[]
+        : await db.table(name).toArray();
+    }
     const builtinIds = new Set(await db.builtins.toCollection().primaryKeys());
     tables.templates = tables.templates.filter(row => !builtinIds.has(row.id as string));
     const images = await db.images.toArray();
@@ -30,7 +35,8 @@ export async function exportOfflineBackup(
   try { validateBackupPreferences(preferences); }
   catch { exportLog.record('_System/settings_backup.json#preferences', 'invalid'); }
   const manifest: Manifest = {
-    format: 'BoardGameScorePad', version: 2, databaseVersion: db.verno, createdAt: Date.now(),
+    // The portable format still contains inline history snapshots as in DB v37.
+    format: 'BoardGameScorePad', version: 2, databaseVersion: 37, createdAt: Date.now(),
     tables: {} as Manifest['tables'], images: [], preferences, files: {},
   };
   const archive: Zippable = Object.create(null);

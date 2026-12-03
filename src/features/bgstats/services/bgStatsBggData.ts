@@ -1,4 +1,4 @@
-import { BggGame, HistoryRecord } from '../../../types';
+import { BggGame, StoredHistoryRecord } from '../../../types';
 import { BgStatsGame } from '../types';
 
 export function normalizeBggId(value: unknown): string | undefined {
@@ -8,12 +8,12 @@ export function normalizeBggId(value: unknown): string | undefined {
     return Number.isSafeInteger(id) && id > 0 ? String(id) : undefined;
 }
 
-export function getHistoryBggId(record: HistoryRecord): string | undefined {
-    return normalizeBggId(record.bggId) ?? normalizeBggId(record.snapshotTemplate?.bggId);
+export function getHistoryBggId(record: StoredHistoryRecord): string | undefined {
+    return normalizeBggId(record.bggId) ?? normalizeBggId(record.snapshotTemplate?.bggId ?? record.snapshotMetadata?.bggId);
 }
 
 /** Used inside Dexie's modify callback: only the ID fields and modification time change. */
-export function fillHistoryBggId(record: HistoryRecord, incomingId: string, now: number): boolean {
+export function fillHistoryBggId(record: StoredHistoryRecord, incomingId: string, now: number): boolean {
     if (!normalizeBggId(incomingId)) return false;
     const bggId = getHistoryBggId(record) ?? normalizeBggId(incomingId);
     if (!bggId) return false;
@@ -27,6 +27,9 @@ export function fillHistoryBggId(record: HistoryRecord, incomingId: string, now:
     // Disposable/legacy plays can have no snapshot, or an array in its place.
     if (snapshot && !Array.isArray(snapshot) && !normalizeBggId(snapshot.bggId)) {
         snapshot.bggId = bggId;
+        changed = true;
+    } else if (record.snapshotId && !normalizeBggId(record.snapshotMetadata?.bggId)) {
+        record.snapshotMetadata = { ...record.snapshotMetadata, bggId };
         changed = true;
     }
     if (changed) record.updatedAt = now;
