@@ -2,12 +2,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { db } from '../db';
 import { prepareHistoryWrite, writePreparedHistory } from '../services/historySnapshots';
-import { isPlaceholderPlayerId } from '../utils/playContext';
-import { GameTemplate, GameSession, Player, ScoringRule, HistoryRecord } from '../types';
-import { generateId } from '../utils/idGenerator';
+import { createHistoryRecord, createNewSession, sessionHasPlayData } from './sessionRecords';
+import { GameTemplate, GameSession, ScoringRule } from '../types';
 import { migrateTemplate } from '../utils/dataMigration';
 import { loadSessionForResume } from './officialSessionResume';
-import { isOfficialTemplateId, localOfficialVersion, persistStartedOfficialSession } from '../features/official-boards/officialBoards';
+import { persistStartedOfficialSession } from '../features/official-boards/officialBoards';
 import { applyTemplateToSession } from '../utils/sessionTemplateUpdate';
 import { calculateScoreSession } from '../utils/sessionScoring';
 import { imageService } from '../services/imageService';
@@ -17,7 +16,6 @@ import { relationshipService } from '../services/relationshipService';
 import { applyRecommendationsToPlayers } from '../features/recommendation/SessionPlayerInitializer'; // [Refactor] New Import
 import { useToast } from './useToast';
 import { useConfirm } from './useConfirm';
-import { COLORS } from '../colors';
 import { useLibrary } from './useLibrary';
 import { useSessionTranslation } from '../i18n/session';
 import { isDisposableTemplate, calculateWinners, prepareTemplateForSave } from '../utils/templateUtils';
@@ -144,64 +142,13 @@ export const useSessionManager = ({
         const migratedTemplate = migrateTemplate(fullTemplate);
         migratedTemplate.defaultScoringRule = scoringRule;
 
-        const hasTexture = !!migratedTemplate.globalVisuals || !!migratedTemplate.hasImage;
-
-        // [Color Logic Update]
-        // 1. Get Preferred colors
-        const preferred = migratedTemplate.supportedColors || [];
-        // 2. Get Remaining colors (System colors excluding preferred ones)
-        const remaining = COLORS.filter(c => !preferred.includes(c));
-        // 3. Combine: Preferred first, then remaining
-        const fullPalette = [...preferred, ...remaining];
-
-        const defaultColors = hasTexture
-            ? Array(playerCount).fill('transparent')
-            : Array.from({ length: playerCount }, (_, i) => fullPalette[i % fullPalette.length]);
-
-        const players: Player[] = Array.from({ length: playerCount }, (_, i) => {
-            return {
-                id: `player_${i + 1}`,
-                name: `${t('player_default_name')} ${i + 1}`,
-                scores: {},
-                totalScore: 0,
-                color: defaultColors[i],
-                isIdentityManuallySet: false,
-                isColorManuallySet: false // Init to false
-            };
-        });
-
-        let startTime = Date.now();
-        if (options?.startTimeStr) {
-            const [hours, minutes] = options.startTimeStr.split(':').map(Number);
-            if (!isNaN(hours) && !isNaN(minutes)) {
-                const date = new Date();
-                date.setHours(hours);
-                date.setMinutes(minutes);
-                startTime = date.getTime();
-            }
-        }
-
-        const sessionId = generateId();
-        const newSession: GameSession = {
-            id: sessionId,
-            templateId: migratedTemplate.id,
-            // Official boards may update later; resuming keeps the version this game started on.
-            officialVersion: isOfficialTemplateId(migratedTemplate.id) ? localOfficialVersion(migratedTemplate) : undefined,
-            // [Identity Upgrade] Copy identity from template to session
-            name: migratedTemplate.name,
-            bggId: migratedTemplate.bggId,
-
-            startTime: startTime,
-            lastUpdatedAt: Date.now(),
-            players: players,
-            status: 'active',
-            scoringRule: scoringRule,
-            cloudFolderId: undefined,
-            photos: [],
-            location: options?.location || '',
+        const newSession = createNewSession(migratedTemplate, playerCount, t('player_default_name'), {
+            scoringRule,
+            startTimeStr: options?.startTimeStr,
+            location: options?.location,
             locationId: options?.locationId,
-            note: ''
-        };
+        });
+        const sessionId = newSession.id;
 
         // [Refactor] Delegate Auto-Fill Logic to specialized initializer
         // Now passing the full template to handle texture mode logic
@@ -387,21 +334,7 @@ export const useSessionManager = ({
         cancelPendingAutosave();
         await waitForPendingAutosave();
 
-        const hasScores = sessionToSave.players.some(p =>
-            Object.keys(p.scores).length > 0 ||
-            (p.bonusScore || 0) !== 0 ||
-            p.tieBreaker ||
-            p.isForceLost ||
-            p.isStarter
-        );
-
-        const hasCustomPlayers = sessionToSave.players.some(p => !!p.linkedPlayerId || !isPlaceholderPlayerId(p.id));
-
-        const hasPhotos = (sessionToSave.photos && sessionToSave.photos.length > 0);
-        const hasLocation = !!sessionToSave.location;
-        const hasNote = !!sessionToSave.note && sessionToSave.note.trim().length > 0;
-
-        const hasDataToSave = hasScores || hasPhotos || hasCustomPlayers || hasLocation || hasNote;
+        const hasDataToSave = sessionHasPlayData(sessionToSave) || !!sessionToSave.location;
 
         if (!hasDataToSave) {
             await cleanupService.cleanSessionArtifacts(sessionToSave.id, sessionToSave.cloudFolderId);
@@ -438,40 +371,8 @@ export const useSessionManager = ({
         try {
             cancelPendingAutosave();
             await waitForPendingAutosave();
-            const effectiveLocation = finalLocation !== undefined ? finalLocation : currentSession.location;
-            const trimmedLoc = effectiveLocation?.trim();
-
-            const rule = currentSession.scoringRule || 'HIGHEST_WINS';
-
-            const winnerIds = calculateWinners(currentSession.players, rule);
-
-            const snapshotTemplate = isDisposableTemplate(activeTemplate, pinnedIds)
-                ? undefined
-                : JSON.parse(JSON.stringify({ ...activeTemplate, lastPlayerCount: currentSession.players.length }));
-
             const now = Date.now();
-            const record: HistoryRecord = {
-                id: currentSession.id,
-                templateId: activeTemplate.id,
-
-                gameName: currentSession.name || activeTemplate.name,
-                bggId: currentSession.bggId || activeTemplate.bggId,
-
-                startTime: currentSession.startTime,
-                endTime: now,
-                updatedAt: now,
-                players: currentSession.players,
-                winnerIds: winnerIds,
-                snapshotTemplate,
-                location: trimmedLoc,
-                locationId: currentSession.locationId,
-                note: currentSession.note || '',
-                photos: currentSession.photos || [],
-                photoContentIds: currentSession.photoContentIds,
-                photoCloudIds: currentSession.photoCloudIds,
-                cloudFolderId: currentSession.cloudFolderId,
-                scoringRule: rule
-            };
+            const record = createHistoryRecord(currentSession, activeTemplate, pinnedIds, finalLocation, now);
 
             const prepared = await prepareHistoryWrite(record);
             await db.transaction('rw', db.history, db.historySnapshots, db.sessions, db.templatePrefs, async () => {

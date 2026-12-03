@@ -13,7 +13,7 @@ import { useTranslation } from '../../../i18n';
 import { useVoiceAnnouncements } from './useVoiceAnnouncements';
 import { SessionCapabilities } from '../../../features/multiplayer/sessionCapabilities';
 import { resolveManualIdentityFlag } from './playerIdentity';
-import { isPlaceholderPlayerId } from '../../../utils/playContext';
+import { sessionHasPlayData } from '../../../hooks/sessionRecords';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
@@ -191,32 +191,8 @@ export const useSessionEvents = (
 
       // 10. Default: Open Exit Confirmation
       // Check if we need to confirm or just exit
-      const hasData = currentSession.players.some((p, index) => {
-        // A. Has Scores
-        if (Object.keys(p.scores).length > 0) return true;
-
-        // B. Has Meta Data changes
-        if ((p.bonusScore || 0) !== 0) return true;
-        if (p.tieBreaker) return true;
-        if (p.isForceLost) return true;
-        if (p.isStarter) return true;
-
-        // C. Has Linked Identity
-        if (p.linkedPlayerId) return true;
-
-        // D. A custom (non-placeholder) player ID
-        if (!isPlaceholderPlayerId(p.id)) return true;
-
-        return false;
-      });
-
-      const hasPhotos = (currentSession.photos && currentSession.photos.length > 0);
-      const hasNote = !!currentSession.note && currentSession.note.trim().length > 0;
-
-      // Note: We deliberately exclude 'hasLocation' here as location setting is often done during setup
-      // and not considered "session data" that needs saving confirmation if nothing else happened.
-
-      if (hasData || hasPhotos || hasNote) {
+      // The location alone is not asked about, since it is often set during setup.
+      if (sessionHasPlayData(currentSession)) {
         setUiState(p => ({ ...p, isSessionExitModalOpen: true }));
       } else {
         onExitRef.current(); // Use Ref
