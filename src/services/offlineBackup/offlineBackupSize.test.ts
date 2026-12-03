@@ -3,7 +3,6 @@ import { db } from '../../db';
 import { exportOfflineBackup } from './export';
 import { importOfflineBackup } from './import';
 import type { GameTemplate, HistoryRecord } from '../../types';
-import { analyzeDatabaseTables } from '../../utils/databaseSizeStats';
 import { putHistoryRecord } from '../historySnapshots';
 
 vi.mock('../../db', async () => {
@@ -31,11 +30,16 @@ const plays: HistoryRecord[] = Array.from({ length: 60 }, (_, i) => {
   };
 });
 
-/** What the database inspector shows: total, plus the two history tables. */
+/** The database inspector's estimate: JSON length × 2 per row (DatabaseInspector.tsx). */
+const tableSize = async (name: string) => {
+  let size = 0;
+  await db.table(name).each(row => { size += JSON.stringify(row).length * 2; });
+  return size;
+};
 const measure = async () => {
-  const stats = await analyzeDatabaseTables((db as any).tables);
-  const size = (name: string) => stats.find(stat => stat.name === name)?.size ?? 0;
-  return { total: stats.reduce((sum, stat) => sum + stat.size, 0), history: size('history'), snapshots: size('historySnapshots') };
+  const history = await tableSize('history');
+  const snapshots = await tableSize('historySnapshots');
+  return { total: history + snapshots, history, snapshots };
 };
 const roundTrip = async () => {
   const before = await measure();

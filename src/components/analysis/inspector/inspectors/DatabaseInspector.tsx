@@ -4,9 +4,14 @@ import { HardDrive, Loader2, Skull } from 'lucide-react';
 import { db } from '../../../../db';
 import Dexie from 'dexie';
 import { formatBytes } from '../../../../utils/formatUtils';
-import { analyzeDatabaseTables, type TableStats } from '../../../../utils/databaseSizeStats';
 import { useInspectorTranslation } from '../shared/InspectorCommon';
 import { useCommonTranslation } from '../../../../i18n/common';
+
+interface TableStats {
+    name: string;
+    count: number;
+    size: number;
+}
 
 const DatabaseInspector = ({ onRequestFactoryReset }: { onRequestFactoryReset: () => void }) => {
     const [stats, setStats] = useState<TableStats[]>([]);
@@ -14,11 +19,46 @@ const DatabaseInspector = ({ onRequestFactoryReset }: { onRequestFactoryReset: (
     const t = useInspectorTranslation();
     const { t: tCommon } = useCommonTranslation();
 
+    const calculateObjectSize = (obj: any): number => {
+        if (!obj) return 0;
+        // For LocalImage records, count the blob size explicitly
+        if (obj.blob instanceof Blob) {
+            return obj.blob.size;
+        }
+        // Fallback: estimate using JSON string length * 2 (UTF-16)
+        try {
+            const str = JSON.stringify(obj);
+            return str ? str.length * 2 : 0;
+        } catch (e) {
+            return 0;
+        }
+    };
+
     useEffect(() => {
         const analyzeDB = async () => {
             setIsLoading(true);
             try {
-                const results = await analyzeDatabaseTables((db as any).tables);
+                const tables = (db as any).tables;
+                const results: TableStats[] = [];
+
+                for (const table of tables) {
+                    const count = await table.count();
+                    let size = 0;
+
+                    if (count < 5000) {
+                        await table.each((item: any) => {
+                            size += calculateObjectSize(item);
+                        });
+                    } else {
+                        // Estimate for huge tables
+                        size = count * 100; // Rough average
+                    }
+
+                    results.push({ name: table.name, count, size });
+                }
+
+                // Sort by Size (Desc)
+                results.sort((a, b) => b.size - a.size);
                 setStats(results);
             } catch (e) {
                 console.error("Failed to analyze DB", e);

@@ -10,7 +10,7 @@ import { calculateCloudScanStats } from './cloudSyncScan';
 import { extractCloudLocalId } from '../../../services/cloud/cloudMetadata';
 import SyncDashboard from './SyncDashboard';
 import { db } from '../../../db';
-import { getLocalRestoreVersions } from '../../../services/cloud/localRestoreVersions';
+import { getLocalHistoryVersions } from '../../../services/historySnapshots';
 import { useCommonTranslation } from '../../../i18n/common';
 import { useCloudTranslation } from '../../../i18n/cloud';
 
@@ -324,7 +324,12 @@ const CloudManagerModal: React.FC<CloudManagerModalProps> = ({
 
         try {
             const stats = await withBackupAccess('drive', async () => {
-                const localMeta = await getLocalRestoreVersions();
+                // Only IDs and versions are compared, so damaged local plays cannot block the restore.
+                const templates = new Map<string, number>();
+                const sessions = new Map<string, number>();
+                await db.templates.each(t => templates.set(t.id, t.updatedAt || 0));
+                await db.sessions.each(s => sessions.set(s.id, s.lastUpdatedAt || s.startTime || 0));
+                const localMeta = { templates, history: await getLocalHistoryVersions(), sessions };
                 const handleItemRestored = async (type: 'template' | 'history' | 'session', item: any) => {
                     if (type === 'template') {
                         await Promise.resolve(onRestoreSuccess(item));
