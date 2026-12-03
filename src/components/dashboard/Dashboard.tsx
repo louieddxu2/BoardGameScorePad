@@ -1,15 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import type { AppTheme } from '../../theme';
-import { GameTemplate, GameSession, HistoryRecord, SavedListItem, ScoringRule, AppView } from '../../types';
+import { AppView } from '../../types';
 import { useGoogleDrive } from '../../hooks/useGoogleDrive';
 import { usePullAction } from '../../hooks/usePullAction';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { useKeyboardStatus } from '../../hooks/useVisualViewportOffset';
-import { HistorySummary } from '../../utils/extractDataSummaries';
-import { HistoryGameEntry } from '../../utils/historyGameEntries';
-import { ALL_HISTORY_DATES, type HistoryDateFilter } from '../../utils/historyDateFilter';
-import { BgStatsExport, ImportManualLinks } from '../../features/bgstats/types';
-import { GameOption } from '../../features/game-selector/types';
+import { ALL_HISTORY_DATES } from '../../utils/historyDateFilter';
 
 // Sub Components
 import DashboardHeader from './parts/DashboardHeader';
@@ -30,81 +25,16 @@ import { useDashboardTranslation } from '../../i18n/dashboard';
 import { useCommonTranslation } from '../../i18n/common';
 import { db } from '../../db';
 import { uploadTemplateToCloud } from '../../services/templateShareService';
-import { generateId } from '../../utils/idGenerator';
 
 // Hooks
 import { useDashboardData } from './hooks/useDashboardData';
-import type { RecentTemplateShortcut } from './hooks/useDashboardData';
-import type { RecentGameTemplateIdentity } from '../../utils/recentTemplateResolution';
 import { useGameLauncher } from '../../features/game-selector/hooks/useGameLauncher';
 import { useDashboardModals } from './hooks/useDashboardModals';
 import { useDebugGestures } from './hooks/useDebugGestures';
 import { useDashboardScrollPosition } from './hooks/useDashboardScrollPosition';
 import { useDashboardActions } from './hooks/useDashboardActions';
-
-interface DashboardProps {
-  isVisible: boolean;
-  currentView?: AppView;
-  isLibraryLoading?: boolean;
-  userTemplates: GameTemplate[];
-  shareableTemplateIds: ReadonlySet<string>;
-  userTemplatesCount: number;
-  systemOverrides: Record<string, GameTemplate>;
-  systemTemplates: GameTemplate[];
-  systemTemplatesCount: number;
-  pinnedIds: string[];
-  newBadgeIds: string[];
-  activeSessionIds: string[];
-  activeSessions: GameSession[] | undefined;
-  requestHistory?: () => void;
-  isHistoryLoading?: boolean;
-  historyRecords?: HistorySummary[] | HistoryRecord[];
-  historyStatsRecords?: HistorySummary[];
-  historyDateFilter?: HistoryDateFilter;
-  onHistoryDateFilterChange?: (value: HistoryDateFilter) => void;
-  historyGameEntries?: HistoryGameEntry[];
-  recentlyPlayedGames: GameOption[];
-  historyCount?: number;
-  savedPlayers?: SavedListItem[];
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
-  themeMode: AppTheme;
-  onToggleTheme: () => void;
-  onSelectTheme: (theme: AppTheme) => void;
-  zoomLevel: number;
-  onZoomChange: (value: number) => void;
-  onTemplateSelect: (template: GameTemplate, options?: { persistIfMissing?: boolean }) => void;
-  onDirectResume: (templateId: string) => void;
-  onDiscardSession: (templateId: string) => void;
-  onClearAllActiveSessions: () => void;
-  getSessionPreview: (templateId: string) => GameSession | null;
-  onTemplateCreate: (initialName?: string) => void;
-  onTemplateDelete: (id: string) => void;
-  onTemplateSave: (template: GameTemplate, options?: { skipCloud?: boolean, preserveTimestamps?: boolean }) => void | Promise<void>;
-  onBatchImport: (templates: GameTemplate[]) => void;
-  onTogglePin: (id: string) => void | Promise<void>;
-  onTogglePinOption: (option: GameOption) => void;
-  onClearNewBadges: () => void;
-  onRestoreSystem: (id: string) => void;
-  onGetFullTemplate: (id: string, identity?: RecentGameTemplateIdentity) => Promise<GameTemplate | null>;
-  onDeleteHistory: (id: string) => void;
-  onHistorySelect: (record: HistoryRecord | HistorySummary) => void;
-  isInstalled: boolean;
-  canInstall: boolean;
-  onInstallClick: () => void;
-  onInstallClickLocal?: () => void; // redundant?
-  onImportSession: (session: GameSession) => void;
-  onImportHistory: (record: HistoryRecord) => void;
-  onImportSettings?: (settings: any) => void;
-  onBgStatsImport: (data: BgStatsExport, links: ImportManualLinks) => Promise<boolean>;
-  onGetLocalData: () => Promise<any>;
-  savedLocations?: SavedListItem[];
-  isSetupModalOpen?: boolean;
-  requestGameOptions?: () => void;
-  isGameOptionsLoading?: boolean;
-  gameOptions: GameOption[];
-  onQuickStart: (template: GameTemplate, playerCount: number, location: string, locationId?: string, extra?: { startTimeStr?: string, scoringRule?: ScoringRule }) => void;
-}
+import { useRecentTemplateShortcuts } from './hooks/useRecentTemplateShortcuts';
+import type { DashboardProps } from './dashboardProps';
 
 const Dashboard: React.FC<DashboardProps> = React.memo(({
   isVisible,
@@ -223,61 +153,9 @@ const Dashboard: React.FC<DashboardProps> = React.memo(({
     getSessionPreview
   });
 
-  const handleRecentTemplateSelect = useCallback(async (shortcut: RecentTemplateShortcut) => {
-    if (!shortcut.needsResolution) {
-      onTemplateSelect(shortcut.template);
-      return;
-    }
-
-    let storedTemplate: GameTemplate | null = null;
-    try {
-      storedTemplate = await onGetFullTemplate(shortcut.template.id, {
-        gameName: shortcut.template.name,
-        bggId: shortcut.template.bggId,
-        ambiguousName: shortcut.ambiguousName,
-        nameMatchPending: shortcut.nameMatchPending
-      });
-    } catch (error) {
-      console.error('Failed to resolve recent game template:', error);
-    }
-    const templateToUse = storedTemplate ?? {
-      ...shortcut.template,
-      id: generateId(),
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    };
-    onTemplateSelect(templateToUse, {
-      persistIfMissing: !storedTemplate
-    });
-  }, [onGetFullTemplate, onTemplateSelect]);
-
-  const handleRecentTemplatePin = useCallback(async (shortcut: RecentTemplateShortcut) => {
-    try {
-      if (!shortcut.needsResolution) {
-        await onTogglePin(shortcut.template.id);
-        return;
-      }
-
-      const storedTemplate = await onGetFullTemplate(shortcut.template.id, {
-        gameName: shortcut.template.name,
-        bggId: shortcut.template.bggId,
-        ambiguousName: shortcut.ambiguousName,
-        nameMatchPending: shortcut.nameMatchPending
-      });
-      const templateToPin = storedTemplate ?? {
-        ...shortcut.template,
-        id: generateId(),
-        createdAt: Date.now(),
-        updatedAt: Date.now()
-      };
-      if (!storedTemplate) {
-        await onTemplateSave(templateToPin, { skipCloud: true });
-      }
-      await onTogglePin(templateToPin.id);
-    } catch (error) {
-      console.error('Failed to pin recent game:', error);
-    }
-  }, [onGetFullTemplate, onTemplateSave, onTogglePin]);
+  const { handleRecentTemplateSelect, handleRecentTemplatePin } = useRecentTemplateShortcuts({
+    onGetFullTemplate, onTemplateSelect, onTemplateSave, onTogglePin
+  });
 
   const { 
     handlePanelStart,
