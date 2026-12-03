@@ -24,10 +24,9 @@ import SessionViewportDiagnostics from './parts/SessionViewportDiagnostics';
 import InputPanel from './parts/InputPanel';
 // Modals
 import ScreenshotModal from './modals/ScreenshotModal';
-import { useAiSimpleGenerator } from '../../features/ai-generator/hooks/useAiSimpleGenerator';
-import { useAiGenerator } from '../../features/ai-generator/hooks/useAiGenerator';
-import { getSessionOccupiedBottom, getSessionPanelDockOffset } from '../../utils/sessionViewport';
-import { useLatchedViewportOffset } from '../../hooks/useVisualViewportOffset';
+import { useSessionAiTools } from './hooks/useSessionAiTools';
+import { useSessionDockLayout } from './hooks/useSessionDockLayout';
+import { buildSessionHeaderActions } from './parts/buildSessionHeaderActions';
 import HistoryPhotoStrip from '../history/HistoryPhotoStrip';
 import { useToolboxBoundaryGesture } from '../../hooks/useToolboxBoundaryGesture';
 import { createPlayerSessionCapabilities, hostSessionCapabilities } from '../../features/multiplayer/sessionCapabilities';
@@ -40,15 +39,12 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const { t: tSession } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
 
-  const [isOnlineSearchOpen, setIsOnlineSearchOpen] = React.useState(false);
-  const [isAiPromptOpen, setIsAiPromptOpen] = React.useState(false);
-  const [isAdvancedAiOpen, setIsAdvancedAiOpen] = React.useState(false);
-  const [advancedInitialFiles, setAdvancedInitialFiles] = React.useState<File[]>([]);
-
-  // 狀態提升：全域 AI 生成器
-  const aiGenerator = useAiGenerator();
-  const aiSimpleGenerator = useAiSimpleGenerator();
-  const [elapsedTime, setElapsedTime] = React.useState<number>(0);
+  const aiTools = useSessionAiTools();
+  const {
+    isOnlineSearchOpen, setIsOnlineSearchOpen, isAiPromptOpen, setIsAiPromptOpen, isAdvancedAiOpen,
+    setIsAdvancedAiOpen, advancedInitialFiles, setAdvancedInitialFiles, aiGenerator, aiSimpleGenerator,
+    elapsedTime, isAiWorking,
+  } = aiTools;
   const [multiplayerPreviewIndex, setMultiplayerPreviewIndex] = React.useState(-1);
   const manager = props.multiplayerManager ?? multiplayerSessionManager;
   const [managedRoomState, setManagedRoomState] = React.useState(() => props.multiplayerRoomId ? manager.get(props.multiplayerRoomId) : null);
@@ -73,42 +69,6 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     return result;
   }, [managedRoomState?.runtime, manager, props.multiplayerRoomId, props.onUpdateTemplate, props.onUpdateSession, props.session, template]);
 
-  const isAiWorking = aiGenerator.status === 'compressing' || 
-                      aiGenerator.status === 'generating' || 
-                      aiSimpleGenerator.simpleStatus === 'compressing' || 
-                      aiSimpleGenerator.simpleStatus === 'generating';
-
-  // 全域同步計時器
-  React.useEffect(() => {
-    let interval: any;
-    const isGenerating =
-      aiGenerator.status === 'compressing' ||
-      aiGenerator.status === 'generating' ||
-      aiSimpleGenerator.simpleStatus === 'compressing' ||
-      aiSimpleGenerator.simpleStatus === 'generating';
-    if (isGenerating) {
-      const startTime = Date.now();
-      interval = setInterval(() => {
-        setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
-      }, 1000);
-    } else {
-      setElapsedTime(0);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [aiGenerator.status, aiSimpleGenerator.simpleStatus]);
-
-  const handleOpenActiveAiPrompt = React.useCallback(() => {
-    if (aiSimpleGenerator.simpleStatus !== 'idle') {
-      setIsAiPromptOpen(true);
-    } else if (aiGenerator.status !== 'idle') {
-      setIsAdvancedAiOpen(true);
-    } else {
-      setIsAiPromptOpen(true);
-    }
-  }, [aiSimpleGenerator.simpleStatus, aiGenerator.status]);
-
   const sessionState = useSessionState({ ...props, session, onUpdateTemplate: handleTemplateUpdate });
   const gameRules = useSessionRules(template.bggId);
   const [isToolboxInputFocused, setIsToolboxInputFocused] = useState(false);
@@ -124,18 +84,13 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     ? session.players.findIndex(player => player.id === capabilities.playerId) + 1
     : null;
   const { setUiState, keyboardOffset, isKeyboardOpen, closeFocusedTextEntry } = sessionState;
-  const stableKeyboardOffset = useLatchedViewportOffset(keyboardOffset, isToolboxInputFocused);
-  const isNativeKeyboardCompensationActive = isKeyboardOpen && (
-    sessionState.uiState.isInputFocused || isToolboxInputFocused
-  );
-  const isAndroid = typeof document !== 'undefined' && document.documentElement.dataset.android === 'true';
-  const isStandalone = typeof document !== 'undefined' && document.documentElement.dataset.standalone === 'true';
-  const isAndroidBrowser = isAndroid && !isStandalone;
-  const sessionIdleDockOffset = isAndroidBrowser
-    ? 'var(--app-safe-area-bottom)'
-    : 'var(--bottom-ui-safe-gap)';
-  const panelDockOffset = getSessionPanelDockOffset(stableKeyboardOffset, isNativeKeyboardCompensationActive, sessionIdleDockOffset);
-  const occupiedBottom = getSessionOccupiedBottom(sessionState.panelHeight, stableKeyboardOffset, isNativeKeyboardCompensationActive, sessionIdleDockOffset);
+  const { panelDockOffset, occupiedBottom } = useSessionDockLayout({
+    keyboardOffset,
+    isKeyboardOpen,
+    isInputFocused: sessionState.uiState.isInputFocused,
+    isToolboxInputFocused,
+    panelHeight: sessionState.panelHeight,
+  });
 
   // No special local state needed for photo preview anymore
   const eventHandlers = useSessionEvents({
@@ -328,6 +283,10 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
   useSessionGridAlignment(sessionState);
 
+  const headerActions = buildSessionHeaderActions({
+    capabilities, playerCount: session.players.length, setUiState, setMultiplayerPreviewIndex,
+  });
+
   const dialogViews = buildSessionDialogViews({
     props, session, template, baseImage, sessionState, setUiState, eventHandlers, media,
     isOnlineSearchOpen, setIsOnlineSearchOpen, isAiPromptOpen, setIsAiPromptOpen, isAdvancedAiOpen,
@@ -385,10 +344,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         isEditMode={isEditMode && capabilities.canEditTemplate}
         canEditTemplate={capabilities.canEditTemplate}
         canUseMediaTools={capabilities.canUseMediaTools}
-        onCycleMultiplayerPreview={() => {
-          setMultiplayerPreviewIndex((current) => current >= session.players.length - 1 ? -1 : current + 1);
-          setUiState((current) => ({ ...current, editingCell: null, editingPlayerId: null, previewValue: 0 }));
-        }}
+        onCycleMultiplayerPreview={headerActions.onCycleMultiplayerPreview}
         multiplayerPreviewLabel={multiplayerPreviewLabel}
         multiplayerPreviewPlayerNumber={multiplayerPreviewPlayerNumber}
         onOpenMultiplayerRoom={capabilities.role === 'host' ? props.onOpenMultiplayerRoom : undefined}
@@ -398,38 +354,16 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         multiplayerBoardSyncStatus={managedRoomState?.role === 'host' ? managedRoomState.boardSyncStatus : undefined}
         hasVisuals={!!template.globalVisuals}
         hasCloudImage={!!template.cloudImageId && !baseImage}
-        onEditTitleToggle={(editing) => {
-          setUiState(prev => {
-            const newState = { ...prev, isEditingTitle: editing };
-            if (editing) {
-              newState.editingCell = null;
-              newState.editingPlayerId = null;
-              newState.previewValue = 0;
-            }
-            return newState;
-          });
-        }}
+        onEditTitleToggle={headerActions.onEditTitleToggle}
         onTitleSubmit={eventHandlers.handleTitleSubmit}
         onTitleDraftChange={eventHandlers.handleTitleDraftChange}
-        onExit={() => {
-          window.dispatchEvent(new CustomEvent('app-back-press'));
-        }}
-        onShareMenuToggle={(show) => {
-          if (!capabilities.canUseMediaTools) return;
-          setUiState(prev => ({ ...prev, showShareMenu: show }));
-        }}
+        onExit={headerActions.onExit}
+        onShareMenuToggle={headerActions.onShareMenuToggle}
         onScreenshotRequest={handleScreenshotRequest}
-        onToggleEditMode={() => {
-          if (!capabilities.canEditTemplate) return;
-          setUiState(prev => ({ ...prev, isEditMode: !prev.isEditMode }));
-        }}
-        onUploadImage={() => setUiState(p => ({ ...p, isImageUploadModalOpen: true, showShareMenu: false }))}
+        onToggleEditMode={headerActions.onToggleEditMode}
+        onUploadImage={headerActions.onUploadImage}
         onCloudDownload={media.handleCloudDownload}
-        onOpenGallery={() => setUiState(p => ({
-          ...p,
-          isPhotoGalleryOpen: true,
-          galleryParams: { mode: 'default' } // [Reset] Ensure manual open resets special modes
-        }))}
+        onOpenGallery={headerActions.onOpenGallery}
         onTakePhoto={media.openCamera} // Direct call via media hook (sets default)
         photoCount={session.photos?.length || 0}
       />
@@ -480,8 +414,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           zoomLevel={zoomLevel}
           previewValue={previewValue}
           onOpenOnlineSearch={capabilities.canOpenToolbox ? () => setIsOnlineSearchOpen(true) : undefined}
-          onOpenAiPrompt={capabilities.canOpenToolbox ? handleOpenActiveAiPrompt : undefined}
-          aiStatus={aiSimpleGenerator.simpleStatus !== 'idle' ? (aiSimpleGenerator.simpleStatus as any) : aiGenerator.status}
+          onOpenAiPrompt={capabilities.canOpenToolbox ? aiTools.handleOpenActiveAiPrompt : undefined}
+          aiStatus={aiTools.aiStatus}
           simpleFlashStatus={aiSimpleGenerator.flashStatus}
           simpleGemmaStatus={aiSimpleGenerator.gemmaStatus}
           elapsedTime={elapsedTime}
