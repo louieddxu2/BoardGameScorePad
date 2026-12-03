@@ -6,8 +6,8 @@ import { persistMultiplayerCompletion } from '../features/multiplayer/multiplaye
 import type { GameTemplate, HistoryRecord } from '../types';
 import { createTemplateFromHistorySnapshot } from '../utils/historyUtils';
 import {
-    deleteHistoryRecordWithSnapshot, getHistoryRecord, getHistoryRecords, prepareHistoryWrite,
-    putHistoryRecord, writePreparedHistory,
+    getHistoryRecord, getHistoryRecords, getLocalHistoryVersions, prepareHistoryReplacement, prepareHistoryWrite,
+    putHistoryRecord, putRestoredHistoryRecord, sweepHistorySnapshots, writePreparedHistory,
 } from './historySnapshots';
 
 const board: GameTemplate = {
@@ -68,18 +68,58 @@ it('saves scoring and ordering changes separately, and reuses the original after
     expect(restored?.id).not.toBe(board.id);
 });
 
-it('loads legacy rows and keeps shared snapshots until the last reference is removed', async () => {
+it('loads legacy rows and sweeps a shared snapshot only after its last reference is removed', async () => {
     const legacy = play('legacy');
     await db.history.put(legacy);
     await putHistoryRecord(play('first'));
     await putHistoryRecord(play('second'));
-    await deleteHistoryRecordWithSnapshot('first');
+    await db.history.delete('first');
 
+    expect(await sweepHistorySnapshots()).toEqual({ removed: 0, missing: 0 });
     expect(await getHistoryRecord('legacy')).toEqual(legacy);
     expect(await getHistoryRecord('second')).toEqual(play('second'));
-    expect(await db.historySnapshots.count()).toBe(1);
-    await deleteHistoryRecordWithSnapshot('second');
+    await db.history.delete('second');
+    expect(await sweepHistorySnapshots()).toEqual({ removed: 1, missing: 0 });
     expect(await db.historySnapshots.count()).toBe(0);
+});
+
+it('degrades a play whose snapshot is missing, keeps its reference on edit and repairs it from a backup', async () => {
+    await putHistoryRecord(play('damaged'));
+    await putHistoryRecord(play('other', { ...board, name: 'Other' }));
+    const { snapshotId } = (await db.history.get('damaged'))!;
+    await db.historySnapshots.delete(snapshotId!);
+
+    const records = await getHistoryRecords();
+    expect(records[0]).toEqual({ ...play('damaged'), snapshotTemplate: undefined, snapshotUnavailable: true });
+    expect(records[1].snapshotTemplate?.name).toBe('Other');
+    expect(await sweepHistorySnapshots()).toEqual({ removed: 0, missing: 1 });
+    expect([...(await getLocalHistoryVersions()).keys()]).toEqual(['other']);
+
+    await putHistoryRecord({ ...records[0], note: 'kept', updatedAt: 10 });
+    const edited = await db.history.get('damaged');
+    expect(edited).toMatchObject({ snapshotId, note: 'kept' });
+    expect(edited).not.toHaveProperty('snapshotUnavailable');
+
+    // The backup is older than the local note: only its scoreboard is taken.
+    await putRestoredHistoryRecord({ ...play('damaged'), updatedAt: 5 });
+    expect(await getHistoryRecord('damaged')).toEqual({ ...play('damaged'), note: 'kept', updatedAt: 10 });
+    expect((await db.history.get('damaged'))?.snapshotId).toBe(snapshotId);
+});
+
+it('takes the backup as a whole when it is newer than the damaged local play', async () => {
+    await putHistoryRecord({ ...play('damaged'), note: 'old', updatedAt: 3 });
+    await db.historySnapshots.clear();
+    await putRestoredHistoryRecord({ ...play('damaged'), note: 'cloud', updatedAt: 8 });
+    expect(await getHistoryRecord('damaged')).toEqual({ ...play('damaged'), note: 'cloud', updatedAt: 8 });
+});
+
+it('prepares a full replacement with one snapshot per distinct template', async () => {
+    const { records, snapshots } = await prepareHistoryReplacement([
+        play('a'), play('b'), play('c', { ...board, name: 'Renamed' }), { ...play('d'), snapshotTemplate: undefined },
+    ]);
+    expect(snapshots).toHaveLength(2);
+    expect(records.map(record => record.snapshotId)).toEqual([snapshots[0].id, snapshots[0].id, snapshots[1].id, undefined]);
+    expect(records[3]).not.toHaveProperty('snapshotMetadata');
 });
 
 it('rolls back both snapshot and record when the surrounding transaction fails', async () => {

@@ -307,6 +307,8 @@ export interface HistoryRecord {
   players: Player[]; // 包含最終分數的玩家資料 (快照)
   winnerIds: string[]; // 贏家 ID 列表
   snapshotTemplate?: GameTemplate;
+  /** Set on a loaded play whose stored scoreboard snapshot is missing; never stored or backed up. */
+  snapshotUnavailable?: true;
   location?: string; // 地點
   locationId?: string; // [New] 地點 ID (用於關聯分析)
   note?: string; // 筆記

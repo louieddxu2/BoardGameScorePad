@@ -7,6 +7,7 @@ import { entityBatchProcessor } from './EntityBatchProcessor';
 import { loadBgStatsGameMatcher } from './bgStatsGameMatching';
 import { buildSourceLinkIndex } from './bgStatsLinkMemory';
 import { fillHistoryBggId, normalizeBggId } from './bgStatsBggData';
+import { markHistorySnapshotMigrationPending } from '../../../services/historySnapshotMaintenance';
 
 /** Imports BG Stats JSON (games, players, locations and plays).
  * BGG Collection / GeekGroup CSV game catalogs use gameCatalogImportService.
@@ -158,6 +159,7 @@ class BgStatsImportService {
                 if (onProgress) onProgress('msg_writing_records'); // Params 'current'/'total' handled by caller if complex, or just key
                 await db.history.bulkAdd(chunk);
             }
+            markHistorySnapshotMigrationPending(); // These plays store their snapshot inline.
         }
 
         // --- Phase 3: Post Processing ---

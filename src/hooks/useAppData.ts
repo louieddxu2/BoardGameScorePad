@@ -1,7 +1,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../db';
-import { deleteHistoryRecordWithSnapshot, getHistoryRecord, getHistoryRecords, putHistoryRecord } from '../services/historySnapshots';
+import { getHistoryRecord, getHistoryRecords, putRestoredHistoryRecord } from '../services/historySnapshots';
+import { runHistorySnapshotMaintenance } from '../services/historySnapshotMaintenance';
 import { migrateFromLocalStorage } from '../utils/dbMigration';
 import { syncGameCatalogInBackground } from '../features/official-boards/catalogSync';
 import { installOfficialPackInBackground } from '../features/official-boards/officialPack';
@@ -67,6 +68,12 @@ export const useAppData = () => {
         };
         init();
     }, []);
+
+    useEffect(() => {
+        if (!isDbReady) return;
+        const timer = setTimeout(() => { void runHistorySnapshotMaintenance(); }, 5000);
+        return () => clearTimeout(timer);
+    }, [isDbReady]);
 
     const appLangCode = tApp('app_lang_code') || 'zh-TW';
     useEffect(() => {
@@ -263,7 +270,7 @@ export const useAppData = () => {
         setTimeout(async () => {
             try {
                 const record = await db.history.get(id);
-                await deleteHistoryRecordWithSnapshot(id);
+                await db.history.delete(id); // Its snapshot is swept in later background maintenance.
                 await imageService.deleteImagesByRelatedId(id);
 
                 if (isCloudEnabled() && record?.cloudFolderId) {
@@ -400,7 +407,7 @@ export const useAppData = () => {
 
     const importHistoryRecord = async (record: HistoryRecord) => {
         try {
-            await putHistoryRecord(record);
+            await putRestoredHistoryRecord(record);
             const activeConflict = await db.sessions.get(record.id);
             if (activeConflict) {
                 await deleteSessionRecord(record.id);
@@ -411,6 +418,7 @@ export const useAppData = () => {
         } catch (e) {
             console.error("Failed to import history", e);
             showToast({ message: tApp('app_toast_restore_failed'), type: 'error' });
+            throw e; // Bulk restore counts this play as failed.
         }
     };
 

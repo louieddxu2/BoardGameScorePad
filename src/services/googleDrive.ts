@@ -7,7 +7,7 @@ import { imageService } from './imageService';
 import { backupSessionPhotos, restoreSessionPhotos } from './cloud/googleDrivePhotos';
 import { DATA_LIMITS } from '../dataLimits';
 import { db } from '../db';
-import { getHistoryRecord } from './historySnapshots';
+import { getHistoryRecord, HistorySnapshotUnavailableError } from './historySnapshots';
 import { latestBackupRecord, queueRecordBackup } from './cloud/recordBackupQueue';
 import { readBackupFolderFiles, type BackupFolderFiles } from './cloud/backupFolderFiles';
 import { resolveDriveAppFolders, listDriveFoldersInParents } from './cloud/driveFolderQueries';
@@ -303,6 +303,8 @@ class GoogleDriveService {
             const readLatest = () => getHistoryRecord(record.id);
             const latest = await latestBackupRecord(record, readLatest, value => value.updatedAt ?? value.endTime);
             if (!latest) return null;
+            // A play without its scoreboard must not replace a complete cloud copy.
+            if (latest.snapshotUnavailable) throw new HistorySnapshotUnavailableError(latest.id);
             record = latest;
             if (!this.isAuthorized) await this.signIn();
             await this.ensureAppStructure();

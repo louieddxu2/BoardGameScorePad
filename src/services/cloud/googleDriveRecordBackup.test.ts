@@ -83,6 +83,16 @@ describe('whole-record cloud backup ordering', () => {
         expect(uploadedJson()[0]).not.toHaveProperty('snapshotMetadata');
     });
 
+    it('refuses to upload a play whose local snapshot is missing', async () => {
+        const { snapshotTemplate: _template, ...fields } = history;
+        vi.mocked(db.history.get).mockResolvedValue({ ...fields, updatedAt: 2, snapshotId: 'lost-snapshot' });
+        vi.mocked(db.historySnapshots.bulkGet).mockResolvedValue([undefined]);
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        await expect(googleDriveService.backupHistoryRecord(history, 'folder')).rejects.toThrow('History snapshot unavailable');
+        expect(googleDriveClient.uploadFileToFolder).not.toHaveBeenCalled();
+    });
+
     it('skips a deleted history record before creating a new cloud folder', async () => {
         vi.mocked(db.history.get).mockResolvedValue(undefined);
         vi.mocked(googleDriveClient.findFile).mockResolvedValue(null);

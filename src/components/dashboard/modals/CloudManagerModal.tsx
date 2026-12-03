@@ -10,6 +10,7 @@ import { calculateCloudScanStats } from './cloudSyncScan';
 import { extractCloudLocalId } from '../../../services/cloud/cloudMetadata';
 import SyncDashboard from './SyncDashboard';
 import { db } from '../../../db';
+import { getLocalRestoreVersions } from '../../../services/cloud/localRestoreVersions';
 import { useCommonTranslation } from '../../../i18n/common';
 import { useCloudTranslation } from '../../../i18n/cloud';
 
@@ -317,23 +318,13 @@ const CloudManagerModal: React.FC<CloudManagerModalProps> = ({
     };
 
     const handleSyncDownload = async () => {
-        if (!onSystemRestore || !onGetLocalData) return;
+        if (!onSystemRestore) return;
         setSyncStatus('processing');
         setSyncResult({ success: 0, skipped: 0, failed: [], errors: [], total: 0, current: 0, type: 'download' });
 
         try {
             const stats = await withBackupAccess('drive', async () => {
-                const localData = await onGetLocalData();
-                const templatesMap = new Map<string, number>();
-                const historyMap = new Map<string, number>();
-                const sessionsMap = new Map<string, number>();
-
-                (localData.data.templates || []).forEach((t: any) => templatesMap.set(t.id, t.updatedAt || 0));
-                (localData.data.overrides || []).forEach((t: any) => templatesMap.set(t.id, t.updatedAt || 0));
-                (localData.data.history || []).forEach((h: any) => historyMap.set(h.id, h.updatedAt || h.endTime || 0));
-                (localData.data.sessions || []).forEach((s: any) => sessionsMap.set(s.id, s.lastUpdatedAt || s.startTime || 0));
-
-                const localMeta = { templates: templatesMap, history: historyMap, sessions: sessionsMap };
+                const localMeta = await getLocalRestoreVersions();
                 const handleItemRestored = async (type: 'template' | 'history' | 'session', item: any) => {
                     if (type === 'template') {
                         await Promise.resolve(onRestoreSuccess(item));

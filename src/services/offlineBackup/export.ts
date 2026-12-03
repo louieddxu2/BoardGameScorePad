@@ -18,7 +18,9 @@ export async function exportOfflineBackup(
     const tables = {} as BackupTables;
     for (const name of DATA_TABLES) {
       tables[name] = name === 'history'
-        ? await resolveHistorySnapshots(await db.history.toArray()) as unknown as Row[]
+        // A play whose snapshot is missing is exported without it; the flag is not portable.
+        ? (await resolveHistorySnapshots(await db.history.toArray()))
+          .map(({ snapshotUnavailable: _missing, ...row }) => row) as unknown as Row[]
         : await db.table(name).toArray();
     }
     const builtinIds = new Set(await db.builtins.toCollection().primaryKeys());

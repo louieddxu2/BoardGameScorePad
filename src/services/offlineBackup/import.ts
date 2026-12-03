@@ -2,7 +2,7 @@ import { db } from '../../db';
 import { withBackupAccess } from '../backupAccess';
 import { DATA_TABLES, PREFERENCE_KEYS, BackupError, type Preferences, type Row, type Progress } from './format';
 import { validateOfflineBackup, type ValidatedBackup } from './validate';
-import { prepareHistoryWrite, writePreparedHistory } from '../historySnapshots';
+import { prepareHistoryReplacement } from '../historySnapshots';
 import type { HistoryRecord, OfflineBackupIssue } from '../../types';
 
 export interface OfflineBackupResult {
@@ -36,11 +36,9 @@ export function importOfflineBackup(blob: Blob, onProgress: Progress = () => {})
 export async function applyOfflineBackup(backup: ValidatedBackup): Promise<OfflineBackupResult> {
   const result: OfflineBackupResult = { issues: backup.issues };
   if (backup.databaseVersion > db.verno) throw new BackupError('unsupported');
-  const history: Awaited<ReturnType<typeof prepareHistoryWrite>>[] = [];
-  for (let offset = 0; offset < backup.tables.history.length; offset += 200) {
-    history.push(...await Promise.all(backup.tables.history.slice(offset, offset + 200)
-      .map(row => prepareHistoryWrite(detachCloud(row) as unknown as HistoryRecord))));
-  }
+  // Hashing happens before the write transaction, which cannot wait on WebCrypto.
+  const history = await prepareHistoryReplacement(
+    backup.tables.history.map(row => detachCloud(row) as unknown as HistoryRecord));
   const previous: Preferences = {};
   for (const key of PREFERENCE_KEYS) {
     const value = localStorage.getItem(key);
@@ -68,7 +66,9 @@ export async function applyOfflineBackup(backup: ValidatedBackup): Promise<Offli
       for (const name of [...DATA_TABLES, ...TRANSIENT_TABLES, 'images']) {
         await db.table(name).clear();
         if (name === 'history') {
-          for (const prepared of history) await writePreparedHistory(prepared);
+          // The tables were just cleared, so each distinct template is written once with no lookups.
+          await db.historySnapshots.bulkAdd(history.snapshots);
+          await db.history.bulkAdd(history.records);
         } else if (DATA_TABLES.includes(name as typeof DATA_TABLES[number])) {
           await db.table(name).bulkAdd(backup.tables[name as typeof DATA_TABLES[number]].map(detachCloud));
         } else if (name === 'images') await db.images.bulkAdd([
