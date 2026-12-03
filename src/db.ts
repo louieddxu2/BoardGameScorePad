@@ -476,7 +476,7 @@ export class ScorePadDatabase extends Dexie {
 
         this.version(38).stores({
             history: 'id, templateId, startTime, endTime, updatedAt, gameName, snapshotId',
-            historySnapshots: 'id, [templateId+hash]',
+            historySnapshots: 'id',
         });
     }
 }

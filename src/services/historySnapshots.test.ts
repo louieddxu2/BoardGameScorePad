@@ -147,20 +147,6 @@ it('keeps both templates when a different snapshot already holds the content ID'
     expect((await db.historySnapshots.get(prepared.snapshot!.id))?.template).toEqual(other);
 });
 
-it('reuses a snapshot saved under an earlier random ID instead of storing a copy', async () => {
-    await putHistoryRecord(play('first'));
-    const [snapshot] = await db.historySnapshots.toArray();
-    await db.transaction('rw', db.history, db.historySnapshots, async () => {
-        await db.historySnapshots.delete(snapshot.id);
-        await db.historySnapshots.add({ ...snapshot, id: 'b7c2f0a1-0000-4000-8000-000000000000' });
-        await db.history.update('first', { snapshotId: 'b7c2f0a1-0000-4000-8000-000000000000' });
-    });
-
-    await putHistoryRecord(play('second'));
-    expect((await db.history.get('second'))?.snapshotId).toBe('b7c2f0a1-0000-4000-8000-000000000000');
-    expect(await db.historySnapshots.count()).toBe(1);
-});
-
 it('rolls back both snapshot and record when the surrounding transaction fails', async () => {
     const prepared = await prepareHistoryWrite(play('first'));
     await expect(db.transaction('rw', db.history, db.historySnapshots, async () => {

@@ -3,7 +3,7 @@ import { db } from '../db';
 import type { HistoryRecord, HistorySnapshotMetadata, HistoryTemplateSnapshot, StoredHistoryRecord } from '../types';
 import { generateId } from '../utils/idGenerator';
 
-export type PreparedHistory = {
+type PreparedHistory = {
     record: StoredHistoryRecord;
     snapshot?: HistoryTemplateSnapshot;
     serialized?: string;
@@ -53,25 +53,19 @@ export async function prepareHistoryWrite(record: HistoryRecord): Promise<Prepar
     const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
     return {
         record: { ...fields, snapshotMetadata: metadata },
-        snapshot: { id: snapshotContentId(hash), templateId: record.templateId, hash, template: JSON.parse(serialized) },
+        snapshot: { id: snapshotContentId(hash), template: JSON.parse(serialized) },
         serialized,
     };
 }
 
 async function storePreparedSnapshot({ snapshot, serialized }: PreparedHistory): Promise<string | undefined> {
     if (!snapshot) return undefined;
-    const byContent = await db.historySnapshots.get(snapshot.id);
-    if (!byContent) {
-        // Rows written before content-derived IDs used random IDs.
-        const legacy = await db.historySnapshots.where('[templateId+hash]')
-            .equals([snapshot.templateId, snapshot.hash])
-            .filter(row => serializeTemplate(row.template) === serialized)
-            .first();
-        if (legacy) return legacy.id;
+    const existing = await db.historySnapshots.get(snapshot.id);
+    if (!existing) {
         await db.historySnapshots.add(snapshot);
         return snapshot.id;
     }
-    if (serializeTemplate(byContent.template) === serialized) return byContent.id;
+    if (serializeTemplate(existing.template) === serialized) return existing.id;
     const id = `${snapshot.id}:${generateId()}`; // SHA-256 collision: keep both templates intact.
     await db.historySnapshots.add({ ...snapshot, id });
     return id;
@@ -83,14 +77,13 @@ async function removeUnusedSnapshot(id: string) {
 
 /** Call within a write transaction spanning history and historySnapshots. */
 export async function writePreparedHistory(prepared: PreparedHistory): Promise<void> {
+    const previous = await db.history.get(prepared.record.id);
     if (prepared.preserveSnapshot) {
-        const previous = await db.history.get(prepared.record.id);
         await db.history.put(previous?.snapshotId
             ? { ...prepared.record, snapshotId: previous.snapshotId, snapshotMetadata: previous.snapshotMetadata }
             : prepared.record);
         return;
     }
-    const previous = await db.history.get(prepared.record.id);
     const snapshotId = await storePreparedSnapshot(prepared);
     await db.history.put(snapshotId ? { ...prepared.record, snapshotId } : prepared.record);
     if (previous?.snapshotId && previous.snapshotId !== snapshotId) await removeUnusedSnapshot(previous.snapshotId);
@@ -124,9 +117,7 @@ export async function putRestoredHistoryRecord(incoming: HistoryRecord): Promise
         const localMissing = !!local?.snapshotId && !await db.historySnapshots.get(local.snapshotId);
         if (local && localMissing && prepared.snapshot && recordVersion(local) > recordVersion(incoming)) {
             const { snapshotId: _id, snapshotMetadata, snapshotTemplate: _inline, ...fields } = local;
-            const snapshotId = await storePreparedSnapshot(prepared);
-            await db.history.put({ ...fields, snapshotMetadata: snapshotMetadata ?? prepared.record.snapshotMetadata, snapshotId });
-            return;
+            prepared.record = { ...fields, snapshotMetadata: snapshotMetadata ?? prepared.record.snapshotMetadata };
         }
         await writePreparedHistory(prepared);
     });

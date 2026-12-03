@@ -72,7 +72,7 @@ describe('whole-record cloud backup ordering', () => {
             ...fields, updatedAt: 2, snapshotId: 'local-snapshot', snapshotMetadata: { updatedAt },
         });
         vi.mocked(db.historySnapshots.bulkGet).mockResolvedValue([
-            { id: 'local-snapshot', templateId: history.templateId, hash: 'test-hash', template },
+            { id: 'local-snapshot', template },
         ]);
 
         await googleDriveService.backupHistoryRecord(history, 'folder');

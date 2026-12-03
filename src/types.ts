@@ -329,10 +329,9 @@ export interface StoredHistoryRecord extends HistoryRecord {
   snapshotMetadata?: HistorySnapshotMetadata;
 }
 
+/** Shared scoreboard for plays; the ID is derived from the content (see historySnapshots.ts). */
 export interface HistoryTemplateSnapshot {
   id: string;
-  templateId: string;
-  hash: string;
   template: Omit<GameTemplate, keyof HistorySnapshotMetadata>;
 }
 

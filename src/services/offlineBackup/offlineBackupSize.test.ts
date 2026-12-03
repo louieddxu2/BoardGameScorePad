@@ -5,7 +5,6 @@ import { importOfflineBackup } from './import';
 import type { GameTemplate, HistoryRecord } from '../../types';
 import { analyzeDatabaseTables } from '../../utils/databaseSizeStats';
 import { putHistoryRecord } from '../historySnapshots';
-import { generateId } from '../../utils/idGenerator';
 
 vi.mock('../../db', async () => {
   const { default: Dexie } = await import('dexie');
@@ -65,24 +64,6 @@ it('shrinks plays stored inline by earlier versions after a ZIP round trip', asy
   expect(before.snapshots).toBe(0);
   expect(after.snapshots).toBeGreaterThan(0);
   expect(after.total).toBeLessThan(before.total / 2);
-});
-
-it('changes the size of shared snapshots saved with random IDs only slightly', async () => {
-  for (const play of plays) await putHistoryRecord(play);
-  // Rows written by d54984a used short random snapshot IDs.
-  await db.transaction('rw', db.history, db.historySnapshots, async () => {
-    for (const snapshot of await db.historySnapshots.toArray()) {
-      const id = generateId();
-      await db.historySnapshots.delete(snapshot.id);
-      await db.historySnapshots.add({ ...snapshot, id });
-      await db.history.where('snapshotId').equals(snapshot.id).modify({ snapshotId: id });
-    }
-  });
-  const { before, after } = await roundTrip();
-  console.log('random IDs (d54984a)', JSON.stringify({ before, after }));
-  // Content IDs are 32 characters, slightly shorter than the 36-character UUIDs they replace.
-  expect(after.total).toBeLessThanOrEqual(before.total);
-  expect(after.total).toBeGreaterThan(before.total * 0.98);
 });
 
 it('keeps the size identical when snapshots already use content IDs', async () => {
