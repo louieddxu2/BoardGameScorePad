@@ -12,6 +12,7 @@ import { imageService } from '../imageService';
 import { renderHook, waitFor } from '@testing-library/react';
 import { usePhotoImages } from '../../hooks/usePhotoImages';
 import { getHistoryRecord, putHistoryRecord } from '../historySnapshots';
+import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 
 vi.mock('../../db', async () => {
   const { default: Dexie } = await import('dexie');
@@ -633,12 +634,27 @@ describe('offline full-data backup', () => {
     expect(await db.builtins.get('builtin')).toEqual({ ...template, id: 'builtin' });
   });
 
-  it('does not restore room or device state and rejects replacement while a room is active', async () => {
+  it('does not restore room or device state and rejects replacement while a room is running', async () => {
     await seed();
     const archive = await exportOfflineBackup();
     await db.table('multiplayerRooms').put({ roomId: 'live-room', status: 'active' });
-    await expect(importOfflineBackup(archive)).rejects.toMatchObject({ code: 'busy' });
-    expect(await db.history.get('h1')).toEqual(record);
+    const runtime = { role: 'host', stop: vi.fn(), session: { session: undefined } } as any;
+    multiplayerSessionManager.register('live-room', runtime);
+    try {
+      await expect(importOfflineBackup(archive)).rejects.toMatchObject({ code: 'busy' });
+      expect(await db.history.get('h1')).toEqual(record);
+    } finally {
+      await multiplayerSessionManager.closeRoom('live-room');
+    }
+  });
+
+  it('replaces data and clears a stored room that is not running on this page', async () => {
+    await seed();
+    const archive = await exportOfflineBackup();
+    await db.table('multiplayerRooms').put({ roomId: 'stale-room', sessionId: 'gone', status: 'active' });
+    await importOfflineBackup(archive);
+    expect(await db.table('multiplayerRooms').count()).toBe(0);
+    expect(await db.history.get('h1')).toMatchObject({ id: 'h1' });
   });
 
   it.each([1, 2] as const)('can replace a populated installation with a valid empty version %i backup', async version => {

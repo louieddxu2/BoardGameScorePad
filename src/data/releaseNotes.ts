@@ -27,6 +27,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'History stores identical scoreboards only once, using less storage. Earlier records are converted when you export and re-import a ZIP backup.' },
       { kind: 'fixed', zh: '從雲端還原時，寫入失敗的歷史紀錄會算成失敗，不再算成成功。',
         en: 'When restoring from the cloud, history records that fail to save are now counted as failed instead of successful.' },
+      { kind: 'fixed', zh: '匯入 ZIP 備份時，只有正在進行的多人同步房間會擋下匯入，不再因為殘留的房間紀錄要求先離開房間。',
+        en: 'Importing a ZIP backup is now blocked only by a multiplayer room that is still running, not by leftover room data.' },
     ],
   },
   {

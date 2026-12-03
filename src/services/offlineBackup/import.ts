@@ -3,6 +3,7 @@ import { withBackupAccess } from '../backupAccess';
 import { DATA_TABLES, PREFERENCE_KEYS, BackupError, type Preferences, type Row, type Progress } from './format';
 import { validateOfflineBackup, type ValidatedBackup } from './validate';
 import { prepareHistoryReplacement } from '../historySnapshots';
+import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 import type { HistoryRecord, OfflineBackupIssue } from '../../types';
 
 export interface OfflineBackupResult {
@@ -49,7 +50,10 @@ export async function applyOfflineBackup(backup: ValidatedBackup): Promise<Offli
     await db.transaction('rw', [
       ...DATA_TABLES.map(name => db.table(name)), ...TRANSIENT_TABLES.map(name => db.table(name)), db.historySnapshots, db.images, db.builtins,
     ], async () => {
-      if (await db.multiplayerRooms.filter(room => room.status !== 'completed').count()) throw new BackupError('busy');
+      // Only a room running on this page can be left or closed. Stored rooms that are not running,
+      // such as one left behind by a game that was deleted, are cleared with the rest of the room state.
+      const rooms = await db.multiplayerRooms.filter(room => room.status !== 'completed').toArray();
+      if (rooms.some(room => multiplayerSessionManager.get(room.roomId)?.runtime)) throw new BackupError('busy');
       const builtinIds = new Set(await db.builtins.toCollection().primaryKeys());
       backup.tables.templates = backup.tables.templates.filter(row => {
         if (!builtinIds.has(row.id as string)) return true;
