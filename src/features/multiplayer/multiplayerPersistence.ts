@@ -98,6 +98,9 @@ export const persistMultiplayerBootstrapRecords = async (
   return await store.persistBootstrap(records) !== false;
 };
 
+/** How long a completed host room keeps relaying the final result to reconnecting participants. */
+export const MULTIPLAYER_COMPLETION_RELAY_TTL_MS = 5 * 60 * 1000;
+
 /**
  * Keeps a completed host room available briefly so a temporarily offline
  * participant can receive the terminal snapshot after reconnecting.

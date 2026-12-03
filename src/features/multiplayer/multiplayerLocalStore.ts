@@ -8,6 +8,7 @@ import {
   MultiplayerHistoryStore,
   MultiplayerSnapshotStore,
   PersistedBootstrapImport,
+  MULTIPLAYER_COMPLETION_RELAY_TTL_MS,
   persistMultiplayerBootstrap,
 } from './multiplayerPersistence';
 import type { SessionCompletedMessage } from './protocol';
@@ -153,6 +154,25 @@ export const createMultiplayerLocalStore = (localOwnerId = generateId()): Multip
 });
 
 export const multiplayerLocalStore = createMultiplayerLocalStore();
+
+/**
+ * Removes stored rooms whose game no longer exists, left by older versions or by a page that
+ * closed between deleting a game and cleaning up its room. A completed host room is kept while
+ * it may still be relaying the final result. Returns how many rooms were removed.
+ */
+export const purgeOrphanMultiplayerRooms = async (now = Date.now()): Promise<number> => {
+  return db.transaction('rw', [db.sessions, ...multiplayerRoomCleanupTables], async () => {
+    let removed = 0;
+    for (const room of await db.multiplayerRooms.toArray()) {
+      const isRelaying = room.status === 'completed'
+        && now - (room.completedAt ?? room.updatedAt) < MULTIPLAYER_COMPLETION_RELAY_TTL_MS;
+      if (isRelaying || await db.sessions.get(room.sessionId)) continue;
+      await purgeMultiplayerRoomData(room.roomId);
+      removed++;
+    }
+    return removed;
+  });
+};
 
 export const createLocalScoreStateSyncAdapter = (roomId: string, role: 'host' | 'player', options?: {
   applyRemoteBootstrap?: (message: Parameters<typeof persistMultiplayerBootstrap>[0]) => boolean | Promise<boolean>;

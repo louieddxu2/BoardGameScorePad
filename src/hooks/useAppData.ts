@@ -18,6 +18,7 @@ import { generateId } from '../utils/idGenerator';
 import { useAppTranslation } from '../i18n/app';
 import { prepareTemplateForSave, isDisposableTemplate, createTemplateFromOption } from '../utils/templateUtils';
 import { deleteSessionRecord } from '../features/multiplayer/sessionDeletionEvents';
+import { purgeOrphanMultiplayerRooms } from '../features/multiplayer/multiplayerLocalStore';
 import { GameOption } from '../features/game-selector/types';
 import {
     extractSessionContextWeights,
@@ -64,6 +65,8 @@ export const useAppData = () => {
         const init = async () => {
             await migrateFromLocalStorage();
             setIsDbReady(true);
+            // Rooms are few, so this reads a handful of rows; it never blocks startup.
+            void purgeOrphanMultiplayerRooms().catch(error => console.warn('Failed to remove leftover multiplayer rooms', error));
         };
         init();
     }, []);

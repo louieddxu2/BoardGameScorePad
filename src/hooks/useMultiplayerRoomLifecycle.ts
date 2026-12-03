@@ -25,10 +25,10 @@ import {
 import { useMultiplayerQrJoinLifecycle } from './useMultiplayerQrJoinLifecycle';
 import type { ScorePadWindow, ActiveMultiplayerRoom, PendingMultiplayerJoin } from './multiplayerRoomLifecycleTypes';
 import { openMultiplayerHostRoom, completeMultiplayerHostRoom } from '../features/multiplayer/multiplayerHostRoomLifecycle';
+import { MULTIPLAYER_COMPLETION_RELAY_TTL_MS } from '../features/multiplayer/multiplayerPersistence';
 
 export type { ActiveMultiplayerRoom, PendingMultiplayerJoin } from './multiplayerRoomLifecycleTypes';
 
-const MULTIPLAYER_COMPLETION_RELAY_TTL_MS = 5 * 60 * 1000;
 const MULTIPLAYER_STATE_CHANGE_EVENT = 'boardgame-scorepad-multiplayer-state-change';
 
 type UseMultiplayerRoomLifecycleOptions = {

@@ -99,6 +99,7 @@ vi.mock('../features/multiplayer/multiplayerSessionManager', () => ({
   },
 }));
 vi.mock('../features/multiplayer/multiplayerPersistence', () => ({
+  MULTIPLAYER_COMPLETION_RELAY_TTL_MS: 5 * 60 * 1000,
   releaseMultiplayerRoomOwnership: vi.fn(),
   retainMultiplayerCompletionRelay: vi.fn(),
 }));
