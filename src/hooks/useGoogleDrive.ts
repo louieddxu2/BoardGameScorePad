@@ -12,6 +12,7 @@ import { GameTemplate, GameSession, HistoryRecord } from '../types';
 import { googleAuth } from '../services/cloud/googleAuth';
 import { isDisposableTemplate } from '../utils/templateUtils';
 import { db } from '../db';
+import { HistorySnapshotUnavailableError } from '../services/historySnapshots';
 
 export const useGoogleDrive = () => {
     const [isSyncing, setIsSyncing] = useState(false);
@@ -298,6 +299,7 @@ export const useGoogleDrive = () => {
         let successCount = 0;
         let skippedCount = 0;
         const failedItems: string[] = [];
+        let missingSnapshots = 0;
 
         try {
             await ensureConnection();
@@ -365,6 +367,7 @@ export const useGoogleDrive = () => {
                     }
                 } catch (e) {
                     console.error(`Backup failed for ${name}:`, e);
+                    if (e instanceof HistorySnapshotUnavailableError) missingSnapshots++;
                     failedItems.push(name);
                 } finally {
                     processed++;
@@ -508,6 +511,9 @@ export const useGoogleDrive = () => {
 
             if (failedItems.length > 0) {
                 onError(failedItems);
+            }
+            if (missingSnapshots > 0) {
+                showToast({ message: tCloud('cloud_toast_history_snapshot_missing', { count: missingSnapshots }), type: 'warning' });
             }
 
         } catch (e: any) {

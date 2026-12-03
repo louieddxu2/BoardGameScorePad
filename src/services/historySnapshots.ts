@@ -33,8 +33,12 @@ function splitSnapshotTemplate(snapshotTemplate: NonNullable<HistoryRecord['snap
     return { metadata, serialized: serializeTemplate(template) };
 }
 
-/** Snapshot IDs are derived from content, so rewriting a play recreates a lost snapshot under the same ID. */
-export const snapshotContentId = (templateId: string, hash: string) => `${templateId}:${hash}`;
+/**
+ * Snapshot IDs are derived from content, so rewriting a play recreates a lost snapshot under the same ID.
+ * 128 bits of the hash, as long as a UUID: every play stores this ID. The template ID is already hashed,
+ * and a collision is detected by comparing content.
+ */
+const snapshotContentId = (hash: string) => hash.slice(0, 32);
 
 export async function prepareHistoryWrite(record: HistoryRecord): Promise<PreparedHistory> {
     const { snapshotTemplate, snapshotId: _id, snapshotMetadata: _metadata, snapshotUnavailable, ...fields } = record as StoredHistoryRecord;
@@ -49,7 +53,7 @@ export async function prepareHistoryWrite(record: HistoryRecord): Promise<Prepar
     const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
     return {
         record: { ...fields, snapshotMetadata: metadata },
-        snapshot: { id: snapshotContentId(record.templateId, hash), templateId: record.templateId, hash, template: JSON.parse(serialized) },
+        snapshot: { id: snapshotContentId(hash), templateId: record.templateId, hash, template: JSON.parse(serialized) },
         serialized,
     };
 }
