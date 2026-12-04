@@ -198,7 +198,7 @@ describe('SessionView title editing history (UX-006)', () => {
     renderSession({ template, onUpdateSession });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion A' })); });
     expect(document.getElementById('row-extra')).toBeInTheDocument();
-    expect(screen.getByText('Added · Expansion A')).toBeInTheDocument();
+    expect(screen.getByTitle('Added · Expansion A')).toHaveTextContent('Expansion A');
     expect(onUpdateSession).not.toHaveBeenCalled();
 
     await act(async () => { fireEvent.click(screen.getByTitle('Lock Edit (Switch to Play Mode)')); });

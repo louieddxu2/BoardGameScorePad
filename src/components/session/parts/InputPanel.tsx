@@ -23,6 +23,7 @@ interface InputPanelProps {
     eventHandlers: ReturnType<typeof useSessionEvents>;
     session: GameSession;
     template: GameTemplate;
+    modeLabel?: string;
     savedPlayers: SavedListItem[]; // Renamed from playerHistory
     allSavedPlayers?: SavedListItem[];
     onUpdateSession: (session: GameSession) => void;
@@ -512,6 +513,11 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
                     onToggleVoice={onToggleVoice}
                     showSwipeHint={showSwipeHint}
                 />
+            )}
+            {activeColumn && props.modeLabel && !isPlaceholderMode && (
+                <p className="max-h-12 shrink-0 overflow-y-auto break-words border-b border-surface-border px-4 py-1 text-xs text-txt-secondary">
+                    {props.modeLabel}
+                </p>
             )}
 
             <div data-session-input-content="true" className="flex-1 min-h-0 bg-modal-bg relative">

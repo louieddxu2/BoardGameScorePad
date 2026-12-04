@@ -536,6 +536,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         eventHandlers={eventHandlers}
         session={session}
         template={activeModes.template}
+        modeLabel={editingCell ? modeLabels?.get(editingCell.colId)?.description : undefined}
         savedPlayers={props.savedPlayers} // Updated Prop Name
         allSavedPlayers={props.allSavedPlayers}
         onUpdateSession={handleSessionUpdate}

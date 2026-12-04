@@ -11,6 +11,7 @@ import { useSessionTranslation } from '../../../i18n/session';
 import SimpleScorepadPromo from './SimpleScorepadPromo';
 import { useColumnDragAndDrop } from '../hooks/useColumnDragAndDrop';
 import { usePlayerWidthSync } from '../../../hooks/usePlayerWidthSync';
+import type { ModeColumnLabel } from '../../../i18n/scoreboard_modes';
 
 interface ScoreGridProps {
   session: GameSession;
@@ -46,7 +47,7 @@ interface ScoreGridProps {
   canManageParticipantClaims?: boolean;
   /** The game-rules entry, shown in the footer row beside the toolbox button. */
   rulesEntry?: React.ReactNode;
-  columnModeLabels?: ReadonlyMap<string, string>;
+  columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
   canReorderColumns?: boolean;
 }
 

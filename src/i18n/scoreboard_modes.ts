@@ -61,15 +61,24 @@ export function useScoreboardModesTranslation() {
         (messages[language] ?? messages['zh-TW'])[key].replace(/\{([^}]+)\}/g, (token, name: string) => params[name] ?? token);
 }
 
+export interface ModeColumnLabel {
+    name: string;
+    description: string;
+    notScored?: string;
+}
+
 export function getModeColumnLabels(
     result: ReturnType<typeof resolveScoreboardModes>,
     options: readonly ScoreboardMode[],
     t: ReturnType<typeof useScoreboardModesTranslation>,
-): ReadonlyMap<string, string> | undefined {
+): ReadonlyMap<string, ModeColumnLabel> | undefined {
     if (!result.sources.size) return undefined;
-    return new Map([...result.sources].map(([id, source]) => [id,
-        t(source.replaced ? 'replaced' : 'added', {
-            modes: options.filter(option => source.requiredModeIds.includes(option.id)).map(option => option.name).join(' + '),
-        }) + (source.column.isScoring ? '' : ` · ${t('notScored')}`),
-    ]));
+    return new Map([...result.sources].map(([id, source]) => {
+        const name = options.filter(option => source.requiredModeIds.includes(option.id)).map(option => option.name).join(' + ');
+        return [id, {
+            name,
+            description: t(source.replaced ? 'replaced' : 'added', { modes: name }),
+            notScored: source.column.isScoring ? undefined : t('notScored'),
+        }];
+    }));
 }

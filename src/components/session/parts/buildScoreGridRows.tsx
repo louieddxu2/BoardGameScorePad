@@ -9,6 +9,8 @@ import { injectSoftHyphens } from '../../../utils/text';
 import { buildScoreGridOverlay } from './buildScoreGridOverlay';
 import { createColorReader } from '../../../utils/color';
 import type { ScoreGridColumn } from './groupScoreColumns';
+import type { ModeColumnLabel } from '../../../i18n/scoreboard_modes';
+import ScoreColumnModeLabel from './ScoreColumnModeLabel';
 
 interface ScoreGridRowsOptions {
   processedColumns: ScoreGridColumn[];
@@ -33,7 +35,7 @@ interface ScoreGridRowsOptions {
   previewValue?: any;
   canEditScore: (playerId: string, column: ScoreColumn | undefined) => boolean;
   editablePlayerIds: string[];
-  columnModeLabels?: ReadonlyMap<string, string>;
+  columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
 }
 
 /** Preserve row keys, DOM nesting and event handlers while separating row rendering. */
@@ -51,6 +53,7 @@ export function buildScoreGridRows({
     const isAlt = index % 2 !== 0;
     const isHidden = displayMode === 'hidden';
     const isOverlay = displayMode === 'overlay';
+    const modeLabel = !isTextureMode ? columnModeLabels?.get(col.id) : undefined;
 
     let indicator = null;
 
@@ -100,6 +103,7 @@ export function buildScoreGridRows({
           }}
           fallbackContent={
             <>
+              {modeLabel && <ScoreColumnModeLabel label={modeLabel} active={editingCell?.colId === col.id} />}
               <ContrastText
                 className="text-sm font-bold text-txt-secondary w-full text-center break-words whitespace-pre-wrap leading-tight hyphenate"
                 color={col.color || 'inherit'}
@@ -108,9 +112,9 @@ export function buildScoreGridRows({
               >
                 {injectSoftHyphens(col.name)}
               </ContrastText>
-              {columnModeLabels?.get(col.id) && (
+              {modeLabel?.notScored && (
                 <span className="mt-1 text-[10px] leading-tight text-txt-secondary text-center break-words">
-                  {columnModeLabels.get(col.id)}
+                  {modeLabel.notScored}
                 </span>
               )}
               {col.isScoring && (
