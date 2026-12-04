@@ -206,7 +206,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
   const isPanelOpen = editingCell !== null || editingPlayerId !== null;
   const isTotalsBarHidden = isInputFocused || isEditingTitle; // Shared by TotalsBar and its empty-score hint
-  const showModeBar = modeOptions.length > 0 && !isTotalsBarHidden && !isPanelOpen && !isAiWorking;
+  const showModeBar = modeOptions.length > 0 && !isAiWorking;
 
   const isInputInterfaceOpen =
     editingCell !== null ||
@@ -444,13 +444,17 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           simpleFlashStatus={aiSimpleGenerator.flashStatus}
           simpleGemmaStatus={aiSimpleGenerator.gemmaStatus}
           elapsedTime={elapsedTime}
-          panelDockOffset={showModeBar ? `calc(${panelDockOffset} + 40px)` : panelDockOffset}
+          panelDockOffset={panelDockOffset}
           canEditScore={capabilities.canEditScore}
           participantClaimCounts={managedRoomState?.role === 'host' ? managedRoomState.participantClaims : undefined}
           editablePlayerIds={capabilities.role === 'player' ? capabilities.playerIds : undefined}
           rulesEntry={gameRules.entry}
           columnModeLabels={modeLabels}
           canReorderColumns={!displayedModes.enabled.length}
+          renderModeBar={showModeBar ? width => (
+            <ScoreboardModeBar options={modeOptions} selected={displayedModes.enabled} preview={isModePreview}
+              readOnly={!capabilities.canManageSession} width={width} onSelect={handleModeSelect} />
+          ) : undefined}
         />
       </div>
       {gameRules.drawer}
@@ -461,7 +465,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
             (isTotalsBarHidden || editingCell?.colId === '__TOTAL__' || isToolboxOpen) ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
           }`}
           style={{
-            bottom: `calc(${occupiedBottom} + ${showModeBar ? 80 : 40}px + 8px)`,
+            bottom: `calc(${occupiedBottom} + 40px + 8px)`,
             paddingLeft: `${leftColWidth}px`,
             paddingRight: '16px'
           }}
@@ -474,9 +478,6 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           </div>
         </div>
       )}
-
-      {showModeBar && <ScoreboardModeBar options={modeOptions} selected={displayedModes.enabled} preview={isModePreview}
-        readOnly={!capabilities.canManageSession} bottom={`calc(${occupiedBottom} + 40px)`} onSelect={handleModeSelect} />}
 
       <div className={isAiWorking ? "pointer-events-none opacity-50 select-none filter grayscale-[20%] transition-all duration-300" : ""}>
         <TotalsBar

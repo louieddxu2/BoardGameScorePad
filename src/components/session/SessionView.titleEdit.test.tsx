@@ -230,7 +230,7 @@ describe('SessionView title editing history (UX-006)', () => {
     view.unmount();
     renderSession({ template, session: { ...session, enabledModeIds: ['a', 'b'] } });
     expect(document.getElementById('row-col-1~direct')).toBeInTheDocument();
-    expect(screen.getByTitle('Conflicting rules · enter points directly')).toBeInTheDocument();
+    expect(screen.getByTitle('Conflicting rules · enter points directly')).toHaveTextContent('Enter points');
   });
 
   it('opens a header menu only after the title history entry is gone', async () => {

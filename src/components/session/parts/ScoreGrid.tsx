@@ -48,6 +48,8 @@ interface ScoreGridProps {
   /** The game-rules entry, shown in the footer row beside the toolbox button. */
   rulesEntry?: React.ReactNode;
   columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
+  /** Extra row under the add/toolbox row (the expansion choices), given the visible grid width. */
+  renderModeBar?: (visibleWidth: number) => React.ReactNode;
   canReorderColumns?: boolean;
 }
 
@@ -84,6 +86,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   canManageParticipantClaims = false,
   rulesEntry,
   columnModeLabels,
+  renderModeBar,
   canReorderColumns = true,
 }) => {
   const { t } = useSessionTranslation();
@@ -289,6 +292,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
           isGenerating={aiStatus === 'compressing' || aiStatus === 'generating'}
           middleEnd={rulesEntry}
         />
+        {renderModeBar?.(containerWidth)}
 
         {(aiStatus === 'compressing' || aiStatus === 'generating' || aiStatus === 'success') && template.columns.length > 0 ? (
           <div 

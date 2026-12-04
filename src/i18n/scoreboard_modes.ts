@@ -28,6 +28,7 @@ const messages = {
         saveFailed: '無法儲存計分項目。',
         modeChangeFailed: '無法切換本局模式。',
         direct: '規則衝突 · 直接輸入分數',
+        directLabel: '直接填分數',
         directNotice: '這個組合沒有「{name}」的規則，改為直接輸入分數。',
         notScored: '本局不計分',
     },
@@ -56,6 +57,7 @@ const messages = {
         saveFailed: 'Could not save the score item.',
         modeChangeFailed: 'Could not switch play modes.',
         direct: 'Conflicting rules · enter points directly',
+        directLabel: 'Enter points',
         directNotice: 'This combination has no rule for “{name}”, so enter its points directly.',
         notScored: 'Not scored in this play',
     },
@@ -71,6 +73,8 @@ export interface ModeColumnLabel {
     name: string;
     description: string;
     notScored?: string;
+    /** Rules disagree here, so the row takes points directly; the label says so in place of the expansion names. */
+    direct?: boolean;
 }
 
 export function getModeColumnLabels(
@@ -79,11 +83,12 @@ export function getModeColumnLabels(
     t: ReturnType<typeof useScoreboardModesTranslation>,
 ): ReadonlyMap<string, ModeColumnLabel> | undefined {
     if (!result.sources.size) return undefined;
-    return new Map([...result.sources].map(([id, source]) => {
+    return new Map([...result.sources].map(([id, source]): [string, ModeColumnLabel] => {
         const name = options.filter(option => source.requiredModeIds.includes(option.id)).map(option => option.name).join(' + ');
+        if (source.direct) return [id, { name: t('directLabel'), description: t('direct'), direct: true }];
         return [id, {
             name,
-            description: source.direct ? t('direct') : t(source.replaced ? 'replaced' : 'added', { modes: name }),
+            description: t(source.replaced ? 'replaced' : 'added', { modes: name }),
             notScored: source.column.isScoring ? undefined : t('notScored'),
         }];
     }));
