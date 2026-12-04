@@ -5,7 +5,7 @@ import { BgStatsExport, BgStatsGame, BgStatsPlayer, BgStatsLocation } from '../t
 import { HistoryRecord, BggGame, SavedListItem } from '../../../types';
 import { computeBgStatsRanks, findFirstPlays, hasRecordedBgStatsScore, isManualWinner, isNoWinLossRule, isRecordWinner } from './bgStatsExportRules';
 import { generateId } from '../../../utils/idGenerator';
-import { getRecordScoringRule } from '../../../utils/historyUtils';
+import { getRecordScoringRule, getRecordTemplate } from '../../../utils/historyUtils';
 import { getHistoryBggId, normalizeBggId } from './bgStatsBggData';
 import { isDefaultPlayerName } from '../../../utils/historyGameEntries';
 import { exportUuidOf, sourceUuidsOf } from './bgStatsLinkMemory';
@@ -160,6 +160,9 @@ class BgStatsExportService {
 
             // --- Player Scores Resolution ---
             const ranks = computeBgStatsRanks(record);
+            const activeColumns = record.snapshotTemplate?.scoreboardModes
+                ? getRecordTemplate(record).columns
+                : record.snapshotTemplate?.columns;
             const playerScores = record.players.map((p, index) => {
                 // Determine Identity
                 // If linkedPlayerId exists, map to that. Otherwise map to name (anonymous)
@@ -197,7 +200,7 @@ class BgStatsExportService {
                 return {
                     playerRefId: playerRefId,
                     // A blank score stays blank so BG Stats can tell it apart from an entered 0.
-                    score: hasRecordedBgStatsScore(p, record.snapshotTemplate?.columns) ? p.totalScore.toString() : '',
+                    score: hasRecordedBgStatsScore(p, activeColumns) ? p.totalScore.toString() : '',
                     winner: isRecordWinner(record, p),
                     startPlayer: !!p.isStarter,
                     newPlayer: !!p.linkedPlayerId && firstPlays.has(`${record.id}|${p.linkedPlayerId}`),

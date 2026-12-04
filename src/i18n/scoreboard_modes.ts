@@ -1,0 +1,75 @@
+import { useTranslation } from './index';
+import type { ScoreboardMode } from '../types';
+import type { resolveScoreboardModes } from '../utils/scoreboardModes';
+
+const messages = {
+    'zh-TW': {
+        modes: '擴充',
+        original: '原版',
+        select: '本局模式',
+        preview: '預覽模式',
+        applies: '下列擴充全部啟用時套用',
+        create: '加入擴充',
+        name: '擴充名稱',
+        group: '互斥組名稱（選填）',
+        groupHelp: '同組擴充只能選一個。',
+        duplicateName: '已有同名擴充。',
+        replace: '啟用時替換「{name}」',
+        add: '啟用時新增一列',
+        copyTitle: '要改回原項目名稱嗎？',
+        copyMessage: '目前名稱是「{copy}」。改回「{name}」後，啟用擴充時會依同名規則套用。',
+        restoreName: '改回原名',
+        keepName: '保留副本名稱',
+        added: '新增 · {modes}',
+        replaced: '替換 · {modes}',
+        conflict: '這些模式無法決定「{name}」的計分方式。',
+        originalConflict: '原版已有「{name}」。請先改名再移回原版。',
+        saveFailed: '無法儲存計分項目。',
+        modeChangeFailed: '無法切換本局模式。',
+        notScored: '本局不計分',
+    },
+    en: {
+        modes: 'Expansions',
+        original: 'Base',
+        select: 'Play modes',
+        preview: 'Preview modes',
+        applies: 'Use when all selected expansions are active',
+        create: 'Add expansion',
+        name: 'Expansion name',
+        group: 'Exclusive group name (optional)',
+        groupHelp: 'Only one expansion in each group can be active.',
+        duplicateName: 'An expansion with that name already exists.',
+        replace: 'Replaces “{name}” when active',
+        add: 'Adds a row when active',
+        copyTitle: 'Use the original item name?',
+        copyMessage: 'This copy is named “{copy}”. Change it back to “{name}” to apply the matching-name rule when the expansion is active.',
+        restoreName: 'Use original name',
+        keepName: 'Keep copy name',
+        added: 'Added · {modes}',
+        replaced: 'Replaced · {modes}',
+        conflict: 'These modes have conflicting rules for “{name}”.',
+        originalConflict: '“{name}” already exists in the base game. Rename it before moving it back.',
+        saveFailed: 'Could not save the score item.',
+        modeChangeFailed: 'Could not switch play modes.',
+        notScored: 'Not scored in this play',
+    },
+};
+
+export function useScoreboardModesTranslation() {
+    const { language } = useTranslation();
+    return (key: keyof typeof messages.en, params: Record<string, string> = {}) =>
+        (messages[language] ?? messages['zh-TW'])[key].replace(/\{([^}]+)\}/g, (token, name: string) => params[name] ?? token);
+}
+
+export function getModeColumnLabels(
+    result: ReturnType<typeof resolveScoreboardModes>,
+    options: readonly ScoreboardMode[],
+    t: ReturnType<typeof useScoreboardModesTranslation>,
+): ReadonlyMap<string, string> | undefined {
+    if (!result.sources.size) return undefined;
+    return new Map([...result.sources].map(([id, source]) => [id,
+        t(source.replaced ? 'replaced' : 'added', {
+            modes: options.filter(option => source.requiredModeIds.includes(option.id)).map(option => option.name).join(' + '),
+        }) + (source.column.isScoring ? '' : ` · ${t('notScored')}`),
+    ]));
+}

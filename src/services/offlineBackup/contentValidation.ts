@@ -1,4 +1,5 @@
 import { isAppTheme } from '../../theme';
+import { isModeIdList, isScoreboardModes } from '../../utils/scoreboardModes';
 import { PREFERENCE_KEYS, BackupError, isObject, type Row, type Preferences, type ImageEntry, type Manifest } from './format';
 
 function invalid(detail = ''): never { throw new BackupError('invalid', detail); }
@@ -14,6 +15,7 @@ function validateTemplate(value: unknown, prefix = '') {
   if (!text(value.id)) invalid(`${prefix}id`);
   if (typeof value.name !== 'string') invalid(`${prefix}name`);
   if (!Array.isArray(value.columns)) invalid(`${prefix}columns`);
+  if (value.scoreboardModes !== undefined && !isScoreboardModes(value.scoreboardModes, value.columns)) invalid(`${prefix}scoreboardModes`);
   validateImageReference(value, prefix);
   const ids = new Set<string>();
   for (const [index, col] of (value.columns as unknown[]).entries()) {
@@ -51,6 +53,7 @@ export function validateBackupRows(table: string, rows: unknown, onRow: (index: 
     ids.add(row[key] as string);
     if (table === 'templates') validateTemplate(row);
     if (table === 'history' || table === 'sessions') {
+      if (row.enabledModeIds !== undefined && !isModeIdList(row.enabledModeIds)) invalid('enabledModeIds');
       if (!text(row.templateId)) invalid('templateId');
       if (!number(row.startTime)) invalid('startTime');
       if (!Array.isArray(row.players)) invalid('players');

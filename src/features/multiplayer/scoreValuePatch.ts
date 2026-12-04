@@ -1,5 +1,6 @@
 import { GameSession, GameTemplate, Player, ScoreColumn, ScoreValue } from '../../types';
 import { recalculateScoreSession } from '../../utils/sessionScoring';
+import { getScoringTemplate } from '../../utils/scoreboardModes';
 
 export type ScorePatchActor =
   | { role: 'host' }
@@ -106,7 +107,7 @@ export const applyScoreValueInputs = (
   template: GameTemplate,
   patch: ScoreValuePatch
 ): ScoreValuePatchResult => {
-  const column = template.columns.find((col) => col.id === patch.colId);
+  const column = getScoringTemplate(template, session.enabledModeIds).columns.find((col) => col.id === patch.colId);
   if (!column) return { ok: false, reason: 'column_not_found' };
 
   const targetPlayer = session.players.find((player) => player.id === patch.targetPlayerId);

@@ -1,6 +1,7 @@
 import type { GameSession, GameTemplate } from '../types';
 import { calculatePlayerTotal } from './scoring';
 import { calculateWinners } from './templateUtils';
+import { getPlayableModeOptions, getScoringTemplate, normalizeModeIds } from './scoreboardModes';
 
 /** Pure derivation: receiving or restoring a board must not invent an edit timestamp. */
 export const calculateScoreSession = (
@@ -8,10 +9,14 @@ export const calculateScoreSession = (
   template: GameTemplate,
   previouslyCalculated?: GameSession,
 ): GameSession => {
+  if (template.scoreboardModes || session.enabledModeIds) {
+    session = { ...session, enabledModeIds: normalizeModeIds(getPlayableModeOptions(template.scoreboardModes), session.enabledModeIds) };
+  }
   // Callers may reuse results only while the scoring template is unchanged.
   // Host totals/winners are deliberately excluded from this comparison.
   const sameInputs = previouslyCalculated &&
     session.scoringRule === previouslyCalculated.scoringRule &&
+    JSON.stringify(session.enabledModeIds ?? []) === JSON.stringify(previouslyCalculated.enabledModeIds ?? []) &&
     session.players.length === previouslyCalculated.players.length &&
     session.players.every((player, index) => {
       const previous = previouslyCalculated.players[index];
@@ -28,9 +33,10 @@ export const calculateScoreSession = (
       winnerIds: previouslyCalculated.winnerIds,
     };
   }
+  const effective = getScoringTemplate(template, session.enabledModeIds);
   const playersWithTotals = session.players.map((player) => ({
     ...player,
-    totalScore: calculatePlayerTotal(player, template, session.players),
+    totalScore: calculatePlayerTotal(player, effective, session.players),
   }));
 
   return {

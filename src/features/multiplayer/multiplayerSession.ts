@@ -1,5 +1,6 @@
 import { GameSession, GameTemplate, ScoreValue } from '../../types';
 import { calculatePlayerTotal } from '../../utils/scoring';
+import { getScoringTemplate } from '../../utils/scoreboardModes';
 import { calculateScoreSession, recalculateScoreSession } from '../../utils/sessionScoring';
 import {
   BootstrapPackageMessage,
@@ -281,7 +282,9 @@ export const createMultiplayerPlayerSessionFromBootstrap = (options: {
       if (!player || !Number.isFinite(message.targetTotal) || message.actor.role !== 'player' || message.actor.playerId !== player.id) return false;
       const projected = restoring ? projectInputs() : state.session;
       const projectedPlayer = projected.players.find(item => item.id === player.id)!;
-      const total = restoring ? calculatePlayerTotal(projectedPlayer, state.template, projected.players) : player.totalScore;
+      const total = restoring
+        ? calculatePlayerTotal(projectedPlayer, getScoringTemplate(state.template, projected.enabledModeIds), projected.players)
+        : player.totalScore;
       const baseTotal = total - (projectedPlayer.bonusScore ?? 0);
       state.pending.set(message.opId, { message: cloneJson(message), bonusScore: message.targetTotal - baseTotal, order: ++state.nextPendingOrder, durable: restoring });
     }

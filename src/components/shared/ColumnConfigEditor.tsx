@@ -18,15 +18,19 @@ import { useColumnEditorTranslation } from '../../i18n/column_editor'; // Change
 import { useCommonTranslation } from '../../i18n/common';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { isSumPartsFormula } from '../../utils/scoreColumnFormula';
+import ColumnModePicker, { type ColumnModeAssignment } from './column-editor/ColumnModePicker';
+import { useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
 
 interface ColumnConfigEditorProps {
     column: ScoreColumn;
     allColumns?: ScoreColumn[];
-    onSave: (updates: Partial<ScoreColumn>) => void;
+    onSave: (updates: Partial<ScoreColumn>, assignment?: ColumnModeAssignment) => void | Promise<void>;
     onDelete: () => void;
     onDeleteAll?: () => void;
     onClose: () => void;
     baseImage?: string;
+    modeAssignment?: ColumnModeAssignment;
+    describeModeAssignment?: (name: string, assignment: ColumnModeAssignment) => string | undefined;
 }
 
 type EditorTab = 'basic' | 'mapping' | 'select' | 'auto';
@@ -66,10 +70,18 @@ const TabButton = ({ id, activeTab, setActiveTab, label, icon: Icon, isSpecial }
     );
 };
 
-const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColumns = [], onSave, onDelete, onClose, baseImage }) => {
+const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
+    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment,
+}) => {
     const { t } = useColumnEditorTranslation(); // Use New Hook
     const { t: tCommon } = useCommonTranslation();
     const { confirm } = useConfirm();
+    const tModes = useScoreboardModesTranslation();
+    const [assignment, setAssignment] = useState(modeAssignment);
+    const [showModePicker, setShowModePicker] = useState(false);
+    const [pendingCopy, setPendingCopy] = useState<{ updates: Partial<ScoreColumn>; copy: NonNullable<ScoreColumn['copySource']> }>();
+    const saving = useRef(false);
+    const [isSaving, setIsSaving] = useState(false);
 
     const getInitialState = (): ScoreColumn => {
         // 關鍵修改：初始化時整合 functions 結構
@@ -140,9 +152,11 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
     const { isKeyboardOpen, offset } = useKeyboardStatus();
     const bottomOffset = isKeyboardOpen ? `${offset}px` : 'var(--bottom-ui-safe-gap)';
 
-    const hasUnsavedChanges = () => JSON.stringify(editedCol) !== initialStringifiedRef.current;
+    const hasUnsavedChanges = () => JSON.stringify(editedCol) !== initialStringifiedRef.current ||
+        JSON.stringify(assignment) !== JSON.stringify(modeAssignment);
 
     const handleAttemptClose = async (triggerCloseEditor?: (steps?: number) => void) => {
+        if (saving.current) return;
         if (hasUnsavedChanges()) {
             const agreed = await confirm({
                 title: t('col_discard_title'),
@@ -182,8 +196,24 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
         }
     }, 'col-config-editor');
 
+    const saveUpdates = async (updates: Partial<ScoreColumn>) => {
+        if (!assignment) {
+            onSave(updates);
+            return;
+        }
+        saving.current = true;
+        setIsSaving(true);
+        try {
+            await onSave(updates, assignment);
+        } finally {
+            saving.current = false;
+            setIsSaving(false);
+        }
+    };
+
     const handleSave = () => {
-        let finalUpdates: Partial<ScoreColumn> = { ...editedCol };
+        if (saving.current) return;
+        const finalUpdates: Partial<ScoreColumn> = { ...editedCol };
 
         if (activeTab === 'auto') {
             finalUpdates.inputType = 'auto';
@@ -255,7 +285,13 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
             finalUpdates.inputType = sumPartsInputTypeCache.current || 'keypad';
         }
 
-        onSave(finalUpdates);
+        const copy = finalUpdates.copySource;
+        if (assignment?.requiredModeIds.length && copy && finalUpdates.name === copy.generatedName) {
+            setShowModePicker(false);
+            setPendingCopy({ updates: finalUpdates, copy });
+            return;
+        }
+        void saveUpdates(finalUpdates);
     };
 
     const handleColumnUpdate = (updates: Partial<ScoreColumn>) => {
@@ -445,13 +481,38 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({ column, allColu
                 </div>
                 <div className="p-4 pb-4">{renderTabContent()}</div>
             </main>
-            {!isKeyboardOpen && (
+            {pendingCopy ? (
+                <footer className="flex-none space-y-2 p-4 bg-modal-bg border-t border-surface-border" aria-live="polite">
+                    <p className="text-sm font-semibold text-txt-primary">{tModes('copyTitle')}</p>
+                    <p className="text-xs text-txt-secondary">{tModes('copyMessage', { copy: pendingCopy.copy.generatedName, name: pendingCopy.copy.name })}</p>
+                    <div className="flex gap-2">
+                        <button type="button" className="btn-modal-secondary" onClick={() => applyCopyName(pendingCopy.copy.generatedName)}>{tModes('keepName')}</button>
+                        <button type="button" className="flex-1 rounded-xl bg-brand-primary px-2 py-3 font-semibold text-txt-on-color" onClick={() => applyCopyName(pendingCopy.copy.name)}>{tModes('restoreName')}</button>
+                    </div>
+                    <button type="button" className="text-sm text-txt-secondary" onClick={() => setPendingCopy(undefined)}>{tCommon('cancel')}</button>
+                </footer>
+            ) : (!isKeyboardOpen || showModePicker) && (
                 <footer className="flex-none p-4 bg-modal-bg/80 backdrop-blur-sm border-t border-surface-border">
-                    <button onClick={handleSave} className="w-full py-3 bg-brand-primary-deep hover:bg-brand-primary text-txt-on-color font-bold rounded-xl shadow-lg shadow-brand-primary/50 flex items-center justify-center gap-2"><Save size={20} /> {t('col_btn_save')}</button>
+                    {assignment && !showModePicker && describeModeAssignment?.(editedCol.name, assignment) &&
+                        <p className="mb-2 text-xs text-txt-muted">{describeModeAssignment(editedCol.name, assignment)}</p>}
+                    <div className={assignment ? 'grid grid-cols-4 gap-2' : undefined}>
+                        {assignment && <ColumnModePicker assignment={assignment} open={showModePicker}
+                            onToggle={() => setShowModePicker(value => !value)} onChange={setAssignment}
+                            summary={describeModeAssignment?.(editedCol.name, assignment)} />}
+                        <button onClick={handleSave} disabled={isSaving}
+                            className="col-span-3 w-full py-3 bg-brand-primary-deep hover:bg-brand-primary text-txt-on-color font-bold rounded-xl shadow-lg shadow-brand-primary/50 flex items-center justify-center gap-2 disabled:opacity-50"><Save size={20} /> {t('col_btn_save')}</button>
+                    </div>
                 </footer>
             )}
         </div>
     );
+
+    function applyCopyName(name: string) {
+        if (!pendingCopy || saving.current) return;
+        setPendingCopy(undefined);
+        setEditedCol(current => ({ ...current, name }));
+        void saveUpdates({ ...pendingCopy.updates, name });
+    }
 
     function renderTabContent() {
         switch (activeTab) {

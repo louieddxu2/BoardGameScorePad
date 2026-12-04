@@ -1,0 +1,129 @@
+import type { GameTemplate, ScoreboardMode, ScoreboardModes, ScoreColumn } from '../types';
+
+export const EMPTY_MODE_IDS: readonly string[] = [];
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === 'object' && !Array.isArray(value);
+
+export const isModeIdList = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every(id => typeof id === 'string' && id.length > 0) && value.length === new Set(value).size;
+
+export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[] = []): value is ScoreboardModes {
+    if (!isObject(value) || !Array.isArray(value.options) || !Array.isArray(value.columns)) return false;
+    const options = value.options;
+    const ids = options.map(option => option?.id);
+    if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0 &&
+        (option.group == null || typeof option.group === 'string'))) return false;
+    const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));
+    return value.columns.every(entry => {
+        if (!isObject(entry) || !isModeIdList(entry.requiredModeIds) || !entry.requiredModeIds.length ||
+            !entry.requiredModeIds.every(id => ids.includes(id))) return false;
+        const column = entry.column;
+        if (!isObject(column) || typeof column.id !== 'string' || !column.id || columnIds.has(column.id) ||
+            typeof column.name !== 'string' || typeof column.formula !== 'string') return false;
+        columnIds.add(column.id);
+        return true;
+    });
+}
+
+interface ModeColumnSource {
+    column: ScoreColumn;
+    requiredModeIds: string[];
+    replaced: boolean;
+}
+
+export function getPlayableModeOptions(config: ScoreboardModes | undefined): readonly ScoreboardMode[] {
+    if (!config) return [];
+    const used = new Set(config.columns.flatMap(entry => entry.requiredModeIds));
+    return config.options.filter(option => used.has(option.id));
+}
+
+export function getDefinedColumns(template: GameTemplate): ScoreColumn[] {
+    const config = template.scoreboardModes;
+    return config?.columns.length ? [...template.columns, ...config.columns.map(entry => entry.column)] : template.columns;
+}
+
+export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {
+    const groups = new Set<string>();
+    return options.filter(option => {
+        if (!ids.includes(option.id) || (option.group && groups.has(option.group))) return false;
+        if (option.group) groups.add(option.group);
+        return true;
+    }).map(option => option.id);
+}
+
+export function toggleMode(options: readonly ScoreboardMode[], ids: readonly string[], modeId: string): string[] {
+    const target = options.find(option => option.id === modeId);
+    if (modeId === '') return [];
+    if (!target) return normalizeModeIds(options, ids);
+    if (ids.includes(modeId)) return normalizeModeIds(options, ids.filter(id => id !== modeId));
+    const remaining = target.group
+        ? options.filter(option => option.group !== target.group && ids.includes(option.id)).map(option => option.id)
+        : ids;
+    return normalizeModeIds(options, [...remaining, modeId]);
+}
+
+const covers = (required: readonly string[], selected: readonly string[]) => required.every(id => selected.includes(id));
+const isSingleQuantity = (column: ScoreColumn) =>
+    column.inputType === 'keypad' && !column.isAuto && !column.isMultiSelect &&
+    (column.formula === 'a1' || column.formula === 'a1×c1' || column.formula?.startsWith('f1('));
+
+export function canShareModeInput(first: ScoreColumn, second: ScoreColumn): boolean {
+    return first.name === second.name && (first.unit ?? '') === (second.unit ?? '') &&
+        Boolean(first.isShared) === Boolean(second.isShared) && isSingleQuantity(first) && isSingleQuantity(second);
+}
+
+export function resolveScoreboardModes(template: GameTemplate, ids: readonly string[] = EMPTY_MODE_IDS) {
+    const sources = new Map<string, ModeColumnSource>();
+    const conflicts: string[] = [];
+    const config = template.scoreboardModes;
+    const enabled = normalizeModeIds(getPlayableModeOptions(config), ids);
+    if (!config || !enabled.length) return { template, sources, conflicts, enabled };
+
+    const active = config.columns.filter(entry => entry.requiredModeIds.length > 0 && covers(entry.requiredModeIds, enabled));
+    const groups = new Map<string, typeof active>();
+    for (const entry of active) {
+        const group = groups.get(entry.column.name) ?? [];
+        group.push(entry);
+        groups.set(entry.column.name, group);
+    }
+    const resolved = [...template.columns];
+    const aliases = new Map<string, string>();
+
+    for (const [name, entries] of groups) {
+        const baseRows = template.columns.filter(column => column.name === name);
+        const winners = entries.filter(entry => !entries.some(other =>
+            other.requiredModeIds.length > entry.requiredModeIds.length && covers(entry.requiredModeIds, other.requiredModeIds)));
+        if (baseRows.length > 1 || winners.length !== 1) {
+            conflicts.push(name);
+            continue;
+        }
+        const winner = winners[0];
+        const base = baseRows[0];
+        const anchor = base && canShareModeInput(base, winner.column) ? base
+            : config.columns.find(entry => canShareModeInput(entry.column, winner.column))?.column;
+        const column = anchor && anchor.id !== winner.column.id ? { ...winner.column, id: anchor.id } : winner.column;
+        if (base) resolved[resolved.indexOf(base)] = column;
+        else resolved.push(column);
+        if (base) aliases.set(base.id, column.id);
+        for (const entry of entries) aliases.set(entry.column.id, column.id);
+        sources.set(column.id, {
+            ...winner,
+            replaced: !!base,
+        });
+    }
+
+    const columns = resolved.map(column => {
+        if (!column.variableMap) return column;
+        const entries = Object.entries(column.variableMap);
+        if (!entries.some(([, value]) => aliases.has(value.id) && aliases.get(value.id) !== value.id)) return column;
+        return { ...column, variableMap: Object.fromEntries(entries.map(([key, value]) => [
+            key, { ...value, id: aliases.get(value.id) ?? value.id },
+        ])) };
+    });
+    return { template: { ...template, columns }, sources, conflicts, enabled };
+}
+
+export function getScoringTemplate(template: GameTemplate, ids?: readonly string[]): GameTemplate {
+    return resolveScoreboardModes(template, ids).template;
+}

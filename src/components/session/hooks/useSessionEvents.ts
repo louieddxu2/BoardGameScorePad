@@ -17,10 +17,16 @@ import { sessionHasPlayData } from '../../../hooks/sessionRecords';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
+import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
+import { saveModeColumn, useScoreboardModeEditing } from './useScoreboardModeEditing';
+import { resolveScoreboardModes } from '../../../utils/scoreboardModes';
 
 interface SessionViewProps {
   session: GameSession;
   template: GameTemplate;
+  inputTemplate?: GameTemplate;
+  canConfigureModes?: boolean;
+  onPreviewModes?: (ids: string[]) => void;
   savedPlayers: SavedListItem[]; // Renamed
   allSavedPlayers?: SavedListItem[];
   onUpdateSession: (session: GameSession) => void;
@@ -52,17 +58,19 @@ export const useSessionEvents = (
   const { showToast } = useToast();
   const { t } = useSessionTranslation();
   const { language } = useTranslation();
+  const modeEditor = useScoreboardModeEditing(template);
+  const inputTemplate = props.inputTemplate ?? template;
 
   const navigation = useSessionNavigation({
     session,
-    template,
+    template: inputTemplate,
     editingCell: uiState.editingCell,
     editingPlayerId: uiState.editingPlayerId,
     setEditingCell: (cell) => setUiState(prev => ({
       ...prev,
       editingCell: cell,
       editingPlayerId: null,
-      previewValue: getInitialScoreInputPreviewValue(session, template, cell),
+      previewValue: getInitialScoreInputPreviewValue(session, inputTemplate, cell),
       ...(cell ? { overwriteMode: true } : {}),
     })),
     setEditingPlayerId: (id) => setUiState(prev => ({ ...prev, editingPlayerId: id, editingCell: null, previewValue: 0 })),
@@ -91,7 +99,7 @@ export const useSessionEvents = (
     language,
     uiState,
     session,
-    template,
+    template: inputTemplate,
     t
   });
 
@@ -222,7 +230,7 @@ export const useSessionEvents = (
         ...p,
         editingCell: { playerId, colId },
         editingPlayerId: null,
-        previewValue: getInitialScoreInputPreviewValue(session, template, { playerId, colId }),
+        previewValue: getInitialScoreInputPreviewValue(session, inputTemplate, { playerId, colId }),
         overwriteMode: true,
       }));
     }
@@ -326,9 +334,34 @@ export const useSessionEvents = (
     }
   };
 
-  const handleSaveColumn = (updates: Partial<ScoreColumn>) => {
+  const handleSaveColumn = async (updates: Partial<ScoreColumn>, assignment?: ColumnModeAssignment) => {
     if (!uiState.editingColumn) return;
     const colId = uiState.editingColumn.id;
+    const modeEdit = assignment && (assignment.requiredModeIds.length > 0 || !template.columns.some(col => col.id === colId));
+    if (modeEdit) {
+      const result = saveModeColumn(template, uiState.editingColumn, updates, assignment);
+      const liveConflict = result.template && resolveScoreboardModes(result.template, session.enabledModeIds).conflicts[0];
+      if (result.error || liveConflict !== undefined) {
+        showToast({ message: modeEditor.error(result.error ?? 'conflict', { name: result.name ?? liveConflict ?? '' }), type: 'error' });
+        return;
+      }
+      try {
+        await onUpdateTemplate(result.template!);
+        props.onPreviewModes?.(assignment.requiredModeIds);
+        setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
+      } catch {
+        showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
+      }
+      return;
+    }
+
+    if (updates.copySource && updates.name !== updates.copySource.generatedName) updates = { ...updates, copySource: undefined };
+    const nextTemplate = { ...template, columns: template.columns.map(col => col.id === colId ? { ...col, ...updates } : col) };
+    const conflict = resolveScoreboardModes(nextTemplate, session.enabledModeIds).conflicts[0];
+    if (conflict !== undefined) {
+      showToast({ message: modeEditor.error('conflict', { name: conflict }), type: 'error' });
+      return;
+    }
 
     // [New] Data Copy Logic (Single <=> Multi)
     // Perform copy ONLY when mode is explicitly toggled.
@@ -365,9 +398,32 @@ export const useSessionEvents = (
       onUpdateSession({ ...session, players: updatedPlayers });
     }
 
-    const newCols = template.columns.map(c => c.id === colId ? { ...c, ...updates } : c);
-    onUpdateTemplate({ ...template, columns: newCols });
+    onUpdateTemplate(nextTemplate);
     setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
+  };
+
+  const handleDeleteColumn = async (columnId: string) => {
+    const modes = template.scoreboardModes;
+    const columns = template.columns.filter(column => column.id !== columnId);
+    const conditional = modes?.columns.filter(entry => entry.column.id !== columnId);
+    if (columns.length !== template.columns.length || conditional?.length !== modes?.columns.length) {
+      const nextTemplate = {
+        ...template, columns,
+        scoreboardModes: modes && conditional && { ...modes, columns: conditional },
+      };
+      const conflict = resolveScoreboardModes(nextTemplate, session.enabledModeIds).conflicts[0];
+      if (conflict !== undefined) {
+        showToast({ message: modeEditor.error('conflict', { name: conflict }), type: 'error' });
+        return;
+      }
+      try {
+        await onUpdateTemplate(nextTemplate);
+      } catch {
+        showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
+        return;
+      }
+    }
+    setUiState(p => ({ ...p, editingColumn: null }));
   };
 
   const handleAddBlankColumn = () => {
@@ -383,21 +439,31 @@ export const useSessionEvents = (
       rounding: 'none',
       unit: lastUnit
     };
+    if (props.canConfigureModes) {
+      setUiState(p => ({ ...p, isAddColumnModalOpen: false, editingColumn: newCol }));
+      return;
+    }
     onUpdateTemplate({ ...template, columns: [...template.columns, newCol] });
     showToast({ message: t('toast_add_column_success'), type: 'success' });
   };
 
   const handleCopyColumns = (selectedIds: string[]) => {
     const newColumns = selectedIds.map(idToCopy => {
-      const original = template.columns.find(c => c.id === idToCopy);
+      const original = inputTemplate.columns.find(c => c.id === idToCopy);
       if (!original) return null;
       const newColumn = JSON.parse(JSON.stringify(original));
       newColumn.id = generateId(DATA_LIMITS.ID_LENGTH.DEFAULT);
       newColumn.name = `${original.name}${t('col_copy_suffix')}`;
+      if (props.canConfigureModes) newColumn.copySource = { name: original.name, generatedName: newColumn.name };
       return newColumn;
     }).filter((c): c is ScoreColumn => c !== null);
 
     if (newColumns.length > 0) {
+      // A single copy can be assigned to an expansion before any row is added.
+      if (props.canConfigureModes && newColumns.length === 1) {
+        setUiState(p => ({ ...p, isAddColumnModalOpen: false, editingColumn: newColumns[0] }));
+        return;
+      }
       onUpdateTemplate({ ...template, columns: [...template.columns, ...newColumns] });
       showToast({ message: t('toast_copy_columns_success', { count: newColumns.length }), type: 'success' });
     }
@@ -474,6 +540,8 @@ export const useSessionEvents = (
     titleEditTapGuard,
     handlePlayerNameSubmit,
     handleSaveColumn,
+    handleDeleteColumn,
+    describeModeAssignment: modeEditor.describe,
     handleAddBlankColumn,
     handleCopyColumns,
     handleScreenshotRequest,

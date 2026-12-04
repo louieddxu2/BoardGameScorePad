@@ -103,7 +103,8 @@ export const resolveBootstrapImport = (
       name: bootstrap.session.name || templateForSession.name,
       bggId: bootstrap.session.bggId ?? templateForSession.bggId,
       status: 'active',
-    }, templateForSession, calculated && JSON.stringify(calculated.template.columns) === JSON.stringify(templateForSession.columns)
+    }, templateForSession, calculated && JSON.stringify(calculated.template.columns) === JSON.stringify(templateForSession.columns) &&
+      JSON.stringify(calculated.template.scoreboardModes) === JSON.stringify(templateForSession.scoreboardModes)
       ? calculated.session : undefined),
   };
 };

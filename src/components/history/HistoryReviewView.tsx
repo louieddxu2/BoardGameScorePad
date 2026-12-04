@@ -19,6 +19,8 @@ import ShareMenu from '../session/modals/ShareMenu';
 import PhotoGalleryModal from '../session/modals/PhotoGalleryModal';
 import CameraView from '../scanner/CameraView';
 import { getRecordScoringRule, getRecordTemplate } from '../../utils/historyUtils';
+import { resolveScoreboardModes } from '../../utils/scoreboardModes';
+import { getModeColumnLabels, useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
 import { usePhotoManager } from '../../hooks/usePhotoManager';
 import { useToolboxBoundaryGesture } from '../../hooks/useToolboxBoundaryGesture';
 import SmartSpacer from '../session/parts/SmartSpacer';
@@ -38,6 +40,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
     const [record, setRecord] = useState<HistoryRecord>(initialRecord);
     const { savedLocations, updateSavedLocation, saveTemplate } = useAppData(); // Renamed properties
     const { t } = useHistoryTranslation();
+    const tModes = useScoreboardModesTranslation();
 
     // Track if data has been modified to trigger cloud sync on exit
     const isDirtyRef = useRef(false);
@@ -61,6 +64,9 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
 
     // Use helper to safely get template (handles missing/empty snapshot via virtual template)
     const template = useMemo(() => getRecordTemplate(record), [record]);
+    const modeResult = useMemo(() => record.snapshotTemplate?.scoreboardModes
+        ? resolveScoreboardModes(record.snapshotTemplate, record.enabledModeIds) : undefined,
+    [record.snapshotTemplate, record.enabledModeIds]);
 
     const { downloadCloudImage, isAutoConnectEnabled, isConnected } = useGoogleDrive();
     const [baseImage, setBaseImage] = useState<string | null>(null);
@@ -298,10 +304,10 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         date: record.startTime,
         endTime: record.endTime, // Pass endTime for accurate history timestamp
         players: record.players,
-        columns: record.snapshotTemplate?.columns,
+        columns: record.snapshotTemplate ? template.columns : undefined,
         winners: winners,
         scoringRule: getRecordScoringRule(record),
-    }), [record.gameName, record.startTime, record.endTime, record.players, winners, record.scoringRule, record.snapshotTemplate]);
+    }), [record.gameName, record.startTime, record.endTime, record.players, winners, record.scoringRule, record.snapshotTemplate, template.columns]);
 
     const handleScreenshotRequest = (mode: 'full' | 'simple') => {
         setShowShareMenu(false);
@@ -478,6 +484,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                     onToggleToolbox={handleToggleToolbox}
                     isToolboxOpen={isToolboxVisible}
                     panelDockOffset={panelDockOffset}
+                    columnModeLabels={modeResult && getModeColumnLabels(modeResult, template.scoreboardModes?.options ?? [], tModes)}
                 />
             </div>
 

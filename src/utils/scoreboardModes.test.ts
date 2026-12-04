@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { saveModeColumn } from '../components/session/hooks/useScoreboardModeEditing';
+import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
+import { loadSessionActivation } from '../hooks/sessionActivation';
+import type { GameSession, GameTemplate, ScoreColumn } from '../types';
+import { calculateScoreSession } from './sessionScoring';
+import { isScoreboardModes, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+
+const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
+const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
+const bonus: ScoreColumn = { ...shards, id: 'bonus-b', name: 'Bonus' };
+const multiply = (column: ScoreColumn, id: string, factor: number): ScoreColumn => ({
+    ...column, id, formula: 'a1×c1', constants: { c1: factor },
+});
+const options = [
+    { id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' },
+];
+const table: ScoreColumn = {
+    ...shards, id: 'shards-a', formula: 'f1(a1)', f1: [{ min: 6, score: 11 }],
+};
+const incompatible: ScoreColumn = { ...shards, id: 'shards-d', unit: 'sets' };
+const board: GameTemplate = {
+    id: 'test', name: 'Test board', createdAt: 1, columns: [shards],
+    scoreboardModes: {
+        options,
+        columns: [
+            { requiredModeIds: ['a'], column: table },
+            { requiredModeIds: ['a'], column: extra },
+            { requiredModeIds: ['b'], column: multiply(shards, 'shards-b', 2) },
+            { requiredModeIds: ['b'], column: bonus },
+            { requiredModeIds: ['a', 'b'], column: multiply(shards, 'shards-ab', 3) },
+            { requiredModeIds: ['a', 'b'], column: multiply(extra, 'award-ab', 4) },
+            { requiredModeIds: ['c'], column: { ...bonus, id: 'side-c', name: 'Side' } },
+            { requiredModeIds: ['d'], column: incompatible },
+        ],
+    },
+};
+const play: GameSession = {
+    id: 'play', name: board.name, templateId: board.id, startTime: 1, status: 'active',
+    players: [{
+        id: 'player', name: 'Player', color: '#fff', totalScore: 0,
+        scores: { shards: { parts: [6] }, 'shards-d': { parts: [2] }, 'award-a': { parts: [2] }, 'bonus-b': { parts: [3] } },
+    }],
+};
+
+describe('scoreboard expansions', () => {
+    it('uses A and B together, with explicit A+B rules taking precedence over either condition', () => {
+        const result = resolveScoreboardModes(board, ['c', 'b', 'a']);
+        expect(result.enabled).toEqual(['a', 'b', 'c']);
+        expect(result.conflicts).toEqual([]);
+        expect(result.template.columns.map(column => column.id)).toEqual(['shards', 'award-a', 'bonus-b', 'side-c']);
+        expect(result.sources.get('shards')).toMatchObject({ requiredModeIds: ['a', 'b'], replaced: true });
+        expect(result.sources.get('award-a')).toMatchObject({ requiredModeIds: ['a', 'b'], replaced: false });
+        expect(calculateScoreSession({ ...play, enabledModeIds: result.enabled }, board).players[0].totalScore).toBe(29);
+    });
+
+    it('rejects ambiguous overlaps and keeps the base rule available', () => {
+        const config = board.scoreboardModes!;
+        const withoutCombination = {
+            ...board, scoreboardModes: { ...config, columns: config.columns.filter(entry => entry.requiredModeIds.length === 1) },
+        };
+        const result = resolveScoreboardModes(withoutCombination, ['b', 'a']);
+        expect(result.conflicts).toEqual(['Shards']);
+        expect(result.template.columns[0]).toBe(shards);
+    });
+
+    it('uses the same quantity for base points, lookups and multipliers, with separate input for a different unit', async () => {
+        const base = calculateScoreSession(play, board);
+        expect(base.players[0].totalScore).toBe(6);
+        const table = calculateScoreSession({ ...base, enabledModeIds: ['a'] }, board, base);
+        expect(table.players[0].totalScore).toBe(13);
+        const times = calculateScoreSession({ ...table, enabledModeIds: ['b'] }, board, table);
+        expect(times.players[0].totalScore).toBe(15);
+        const alternate = await loadSessionActivation({ ...times, enabledModeIds: ['d'] }, async () => board, () => true);
+        expect(alternate?.session.players[0].totalScore).toBe(2);
+        expect(alternate?.session.players[0].scores).toEqual(play.players[0].scores);
+        expect(calculateScoreSession({ ...alternate!.session, enabledModeIds: [] }, board).players[0].totalScore).toBe(6);
+    });
+
+    it('points automatic formula bindings to the active row even when its input is separate', () => {
+        const linked: ScoreColumn = {
+            ...shards, id: 'auto', name: 'Automatic', isScoring: true, isAuto: true, inputType: 'auto', formula: 'x1 * 2',
+            variableMap: { x1: { id: shards.id, name: shards.name, mode: 'value' } },
+        };
+        const automatic = { ...board, columns: [shards, linked] };
+        const result = resolveScoreboardModes(automatic, ['d']);
+        expect(result.template.columns[1].variableMap?.x1.id).toBe(incompatible.id);
+        expect(calculateScoreSession({ ...play, enabledModeIds: ['d'] }, automatic).players[0].totalScore).toBe(6);
+    });
+
+    it('moves a copy between a new expansion row, an exact-name replacement and the base game', () => {
+        const copy = { ...shards, id: 'copy', name: 'Shards (Copy)', copySource: { name: shards.name, generatedName: 'Shards (Copy)' } };
+        const simple = { ...board, columns: [shards, copy], scoreboardModes: undefined };
+        const assignment = { options, requiredModeIds: ['a'] };
+        const added = saveModeColumn(simple, copy, {}, assignment).template!;
+        expect(added.columns).toEqual([shards]);
+        expect(resolveScoreboardModes(added, ['a']).template.columns.map(column => column.name)).toEqual(['Shards', 'Shards (Copy)']);
+        const stored = added.scoreboardModes!.columns[0].column;
+        const replacement = saveModeColumn(added, stored, { name: 'Shards' }, assignment).template!;
+        expect(resolveScoreboardModes(replacement, ['a']).sources.get(shards.id)?.column.id).toBe(copy.id);
+        expect(saveModeColumn(replacement, replacement.scoreboardModes!.columns[0].column, {}, { options, requiredModeIds: [] }).error)
+            .toBe('originalConflict');
+        const moved = saveModeColumn(replacement, stored, { name: 'More shards' }, { options, requiredModeIds: [] }).template!;
+        expect(moved.columns.map(column => column.name)).toEqual(['Shards', 'More shards']);
+        expect(moved.scoreboardModes?.columns).toEqual([]);
+    });
+
+    it('switches one choice in an exclusive group without affecting independent options', () => {
+        const choices = [options[0], { ...options[1], group: 'version' }, { ...options[2], group: 'version' }];
+        expect(toggleMode(choices, ['a', 'b'], 'c')).toEqual(['a', 'c']);
+        expect(toggleMode(choices, ['a', 'c'], 'c')).toEqual(['a']);
+        expect(isScoreboardModes(board.scoreboardModes)).toBe(true);
+        expect(isScoreboardModes({ options, columns: [{ requiredModeIds: ['missing'], column: shards }] })).toBe(false);
+    });
+
+    it('accepts a multiplayer score patch only for an active input', () => {
+        const patch = {
+            actor: { role: 'player' as const, playerId: 'player' },
+            targetPlayerId: 'player', colId: incompatible.id, scoreValue: { parts: [7] },
+        };
+        expect(applyScoreValuePatch(play, board, patch)).toEqual({ ok: false, reason: 'column_not_found' });
+        const result = applyScoreValuePatch({ ...play, enabledModeIds: ['d'] }, board, patch);
+        expect(result).toMatchObject({ ok: true, session: { players: [{ totalScore: 7, scores: { shards: { parts: [6] } } }] } });
+    });
+});

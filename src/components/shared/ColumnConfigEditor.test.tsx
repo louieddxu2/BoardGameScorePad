@@ -5,6 +5,7 @@ import type { ScoreColumn } from '../../types';
 import { ConfirmationProvider } from '../../hooks/useConfirm';
 import { LanguageContext } from '../../i18n';
 import ColumnConfigEditor from './ColumnConfigEditor';
+import type { ColumnModeAssignment } from './column-editor/ColumnModePicker';
 
 const trees: ScoreColumn = {
     id: 'trees', name: 'Trees', formula: 'a1', inputType: 'keypad', isScoring: true,
@@ -13,12 +14,12 @@ const automatic: ScoreColumn = {
     id: 'automatic', name: 'Automatic', formula: '', inputType: 'auto', isAuto: true, isScoring: true,
 };
 
-const renderEditor = (column = automatic) => {
+const renderEditor = (column = automatic, modeAssignment?: ColumnModeAssignment) => {
     const onSave = vi.fn();
     render(
         <LanguageContext.Provider value={{ language: 'en', setLanguage: vi.fn() }}>
             <ConfirmationProvider>
-                <ColumnConfigEditor column={column} allColumns={[trees, column]}
+                <ColumnConfigEditor column={column} allColumns={[trees, column]} modeAssignment={modeAssignment}
                     onSave={onSave} onDelete={vi.fn()} onClose={vi.fn()} />
             </ConfirmationProvider>
         </LanguageContext.Provider>,
@@ -30,6 +31,38 @@ const getFormulaInput = () => screen.getByPlaceholderText<HTMLInputElement>('f1(
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
 afterEach(cleanup);
+
+describe('expansion editor', () => {
+    const copy = { ...trees, id: 'copy', name: 'Trees (Copy)', copySource: { name: 'Trees', generatedName: 'Trees (Copy)' } };
+    const a = { id: 'a', name: 'A' };
+    const b = { id: 'b', name: 'B' };
+
+    it('asks about an untouched copy name on save and creates an A+B rule', async () => {
+        const onSave = renderEditor(copy, { options: [a], requiredModeIds: [] });
+        fireEvent.click(screen.getByRole('button', { name: 'Expansions' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'A' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Expansion name' }), { target: { value: 'B' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add expansion' }));
+        save();
+        expect(onSave).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(onSave).not.toHaveBeenCalled();
+        save();
+        fireEvent.click(screen.getByRole('button', { name: 'Use original name' }));
+        expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Trees' }), {
+            options: [a, expect.objectContaining({ name: 'B' })],
+            requiredModeIds: ['a', expect.any(String)],
+        });
+    });
+
+    it('saves an already renamed copy without another prompt', () => {
+        const onSave = renderEditor({ ...copy, name: 'Pines' }, { options: [b], requiredModeIds: ['b'] });
+        save();
+        expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Pines' }), {
+            options: [b], requiredModeIds: ['b'],
+        });
+    });
+});
 
 describe('list options', () => {
     it.each([

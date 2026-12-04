@@ -73,7 +73,7 @@ export const isDisposableTemplate = (template: GameTemplate, pinnedIds: string[]
     // 1. 無結構
     // 由於我們現在是在 extractDataSummaries 產生摘要前就呼叫此函式，
     // 傳入的 template 保證是完整的，因此直接檢查 columns 長度即可。
-    if (template.columns && template.columns.length > 0) {
+    if (template.columns?.length || template.scoreboardModes?.columns.length) {
         return false;
     }
 

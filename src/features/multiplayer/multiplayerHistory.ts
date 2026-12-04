@@ -25,6 +25,7 @@ export const createHistoryRecordFromFinalSnapshot = (options: {
     players: cloneJson(options.session.players),
     winnerIds: calculateWinners(options.session.players, rule),
     snapshotTemplate: isDisposableTemplate(options.template) ? undefined : cloneJson(options.template),
+    ...(options.session.enabledModeIds?.length ? { enabledModeIds: [...options.session.enabledModeIds] } : {}),
     location: trimmedLocation,
     locationId: options.session.locationId,
     note: options.session.note || '',

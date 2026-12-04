@@ -185,6 +185,28 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(modalStack()).toEqual([]);
   });
 
+  it('previews expansions in edit mode and saves only a play-mode selection', async () => {
+    const template = makeTemplate();
+    template.scoreboardModes = {
+      options: [{ id: 'a', name: 'Expansion A' }],
+      columns: [{
+        requiredModeIds: ['a'],
+        column: { ...template.columns[0], id: 'extra', name: 'Extra points' },
+      }],
+    };
+    const onUpdateSession = vi.fn();
+    renderSession({ template, onUpdateSession });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion A' })); });
+    expect(document.getElementById('row-extra')).toBeInTheDocument();
+    expect(screen.getByText('Added · Expansion A')).toBeInTheDocument();
+    expect(onUpdateSession).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.click(screen.getByTitle('Lock Edit (Switch to Play Mode)')); });
+    expect(document.getElementById('row-extra')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion A' })); });
+    expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['a'] }));
+  });
+
   it('opens a header menu only after the title history entry is gone', async () => {
     const onUpdateTemplate = vi.fn();
     renderSession({ onUpdateTemplate });

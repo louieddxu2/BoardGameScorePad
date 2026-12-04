@@ -66,7 +66,7 @@ export function createNewSession(template: GameTemplate, playerCount: number, de
 
 /**
  * Whether anything was played or entered: scores, player flags, named or linked players,
- * photos or a note. The location alone does not count, since it is often set during setup.
+ * photos, a note or selected expansions. The location alone does not count.
  */
 export function sessionHasPlayData(session: GameSession): boolean {
     const hasPlayerData = session.players.some(p =>
@@ -80,7 +80,7 @@ export function sessionHasPlayData(session: GameSession): boolean {
     );
     const hasPhotos = !!session.photos && session.photos.length > 0;
     const hasNote = !!session.note && session.note.trim().length > 0;
-    return hasPlayerData || hasPhotos || hasNote;
+    return hasPlayerData || hasPhotos || hasNote || !!session.enabledModeIds?.length;
 }
 
 /** The finished play saved to history, with winners and a scoreboard snapshot unless the board is disposable. */
@@ -103,6 +103,7 @@ export function createHistoryRecord(
         players: session.players,
         winnerIds: calculateWinners(session.players, rule),
         snapshotTemplate,
+        ...(session.enabledModeIds?.length ? { enabledModeIds: [...session.enabledModeIds] } : {}),
         location: effectiveLocation?.trim(),
         locationId: session.locationId,
         note: session.note || '',

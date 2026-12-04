@@ -33,13 +33,14 @@ interface ScoreGridRowsOptions {
   previewValue?: any;
   canEditScore: (playerId: string, column: ScoreColumn | undefined) => boolean;
   editablePlayerIds: string[];
+  columnModeLabels?: ReadonlyMap<string, string>;
 }
 
 /** Preserve row keys, DOM nesting and event handlers while separating row rendering. */
 export function buildScoreGridRows({
   processedColumns, session, template, dnd, dragIndex, isEditMode, isTextureMode, headerRowWidth, baseImage,
   itemColStyle, getDragHandlers, renderIndicators, aiStatus, onColumnHeaderClick, onCellClick, editingCell,
-  leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds
+  leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds, columnModeLabels
 }: ScoreGridRowsOptions) {
   const readColor = createColorReader();
   return processedColumns.map((col, index) => {
@@ -107,6 +108,11 @@ export function buildScoreGridRows({
               >
                 {injectSoftHyphens(col.name)}
               </ContrastText>
+              {columnModeLabels?.get(col.id) && (
+                <span className="mt-1 text-[10px] leading-tight text-txt-secondary text-center break-words">
+                  {columnModeLabels.get(col.id)}
+                </span>
+              )}
               {col.isScoring && (
                 <div className="text-[10px] text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
                   {(() => {

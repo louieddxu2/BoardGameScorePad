@@ -4,7 +4,7 @@ import { db } from '../db';
 import { createMultiplayerLocalStore } from '../features/multiplayer/multiplayerLocalStore';
 import { persistMultiplayerCompletion } from '../features/multiplayer/multiplayerPersistence';
 import type { GameTemplate, HistoryRecord } from '../types';
-import { createTemplateFromHistorySnapshot } from '../utils/historyUtils';
+import { createTemplateFromHistorySnapshot, getRecordTemplate } from '../utils/historyUtils';
 import {
     deleteHistoryRecordWithSnapshot, getHistoryRecord, getHistoryRecords, getLocalHistoryVersions,
     prepareHistoryReplacement, prepareHistoryWrite, putHistoryRecord, putRestoredHistoryRecord, writePreparedHistory,
@@ -62,6 +62,26 @@ it('keeps each play’s own BGG ID while sharing one snapshot', async () => {
     expect(await getHistoryRecord('linked')).toEqual(linked);
     expect((await getHistoryRecord('linked'))?.snapshotTemplate?.bggId).toBe('266192');
     expect((await getHistoryRecord('unlinked'))?.snapshotTemplate?.bggId).toBeUndefined();
+});
+
+it('shares expansion definitions while restoring each play’s effective columns and the full board', async () => {
+    const withExpansion: GameTemplate = {
+        ...board,
+        scoreboardModes: {
+            options: [{ id: 'a', name: 'A' }],
+            columns: [{ requiredModeIds: ['a'], column: { ...board.columns[1], id: 'extra', name: 'Extra' } }],
+        },
+    };
+    await putHistoryRecord(play('base', withExpansion));
+    await putHistoryRecord({ ...play('expanded', withExpansion), enabledModeIds: ['a'] });
+
+    const [base, expanded] = await db.history.bulkGet(['base', 'expanded']);
+    expect(expanded?.snapshotId).toBe(base?.snapshotId);
+    expect(await db.historySnapshots.count()).toBe(1);
+    expect(getRecordTemplate((await getHistoryRecord('base'))!).columns).toEqual(board.columns);
+    const expandedPlay = (await getHistoryRecord('expanded'))!;
+    expect(getRecordTemplate(expandedPlay).columns.map(column => column.id)).toEqual(['tree', 'hill', 'extra']);
+    expect(createTemplateFromHistorySnapshot(expandedPlay, 'Restored')?.scoreboardModes).toEqual(withExpansion.scoreboardModes);
 });
 
 it('saves scoring and ordering changes separately, and reuses the original after reverting', async () => {

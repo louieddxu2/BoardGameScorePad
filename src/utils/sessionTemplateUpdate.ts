@@ -1,5 +1,6 @@
 import type { GameSession, GameTemplate } from '../types';
 import { recalculateScoreSession } from './sessionScoring';
+import { getDefinedColumns } from './scoreboardModes';
 
 /** Prepare a reusable raw-input migration; totals and winners remain untouched. */
 export function createTemplateSelectionMigration(
@@ -8,8 +9,8 @@ export function createTemplateSelectionMigration(
 ): (session: GameSession) => GameSession {
     const migrations: Array<{ colId: string; toMulti: boolean }> = [];
     if (oldTemplate) {
-        const oldColumns = new Map(oldTemplate.columns.map(col => [col.id, col]));
-        finalTemplate.columns.forEach(newCol => {
+        const oldColumns = new Map(getDefinedColumns(oldTemplate).map(col => [col.id, col]));
+        getDefinedColumns(finalTemplate).forEach(newCol => {
             const oldCol = oldColumns.get(newCol.id);
             if (oldCol && !!newCol.isMultiSelect !== !!oldCol.isMultiSelect) {
                 migrations.push({ colId: newCol.id, toMulti: !!newCol.isMultiSelect });

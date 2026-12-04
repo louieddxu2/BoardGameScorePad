@@ -106,13 +106,15 @@ export const migrateColumn = (oldCol: any): ScoreColumn => {
     variableMap: oldCol.variableMap,
     isShared: oldCol.isShared,
     showInPhoto: oldCol.showInPhoto,
-    isMultiSelect: oldCol.isMultiSelect
+    isMultiSelect: oldCol.isMultiSelect,
+    ...(typeof oldCol.copySource?.name === 'string' && typeof oldCol.copySource?.generatedName === 'string'
+      ? { copySource: oldCol.copySource } : {}),
   };
   return newCol;
 };
 
 export const migrateTemplate = (template: any): GameTemplate => {
-  if (!template || !template.columns?.length) return template;
+  if (!template || (!template.columns?.length && !template.scoreboardModes?.columns.length)) return template;
 
   // [Updated] Removed isPinned from migrated structure
   return {
@@ -121,11 +123,17 @@ export const migrateTemplate = (template: any): GameTemplate => {
     supportedColors: template.supportedColors || [], // [New] Initialize supportedColors
     hasImage: template.hasImage || false,
     columns: template.columns.map(migrateColumn),
+    ...(template.scoreboardModes ? {
+      scoreboardModes: {
+        ...template.scoreboardModes,
+        columns: (template as GameTemplate).scoreboardModes!.columns.map(entry => ({ ...entry, column: migrateColumn(entry.column) })),
+      },
+    } : {}),
     updatedAt: template.updatedAt || template.createdAt,
   };
 };
 
-export const migrateScores = (scores: Record<string, any>, template: GameTemplate): Record<string, ScoreValue> => {
+export const migrateScores = (scores: Record<string, any>, template: Pick<GameTemplate, 'columns'>): Record<string, ScoreValue> => {
   const newScores: Record<string, ScoreValue> = {};
   Object.keys(scores).forEach(colId => {
     const oldScore = scores[colId];

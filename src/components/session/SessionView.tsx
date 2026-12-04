@@ -33,11 +33,18 @@ import { createPlayerSessionCapabilities, hostSessionCapabilities } from '../../
 import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 import { routeMultiplayerSessionUpdate } from '../../features/multiplayer/multiplayerSessionUpdateRouter';
 import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules';
+import { getPlayableModeOptions, resolveScoreboardModes, toggleMode } from '../../utils/scoreboardModes';
+import { calculateScoreSession } from '../../utils/sessionScoring';
+import { getModeColumnLabels, useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
+import ScoreboardModeBar from './parts/ScoreboardModeBar';
 
 const SessionView: React.FC<SessionViewProps> = (props) => {
   const { template, zoomLevel, baseImage } = props;
   const { t: tSession } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
+  const tModes = useScoreboardModesTranslation();
+  const [previewModeIds, setPreviewModeIds] = useState<string[] | null>(null);
+  const modeChangePending = React.useRef(false);
 
   const aiTools = useSessionAiTools();
   const {
@@ -49,6 +56,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const manager = props.multiplayerManager ?? multiplayerSessionManager;
   const [managedRoomState, setManagedRoomState] = React.useState(() => props.multiplayerRoomId ? manager.get(props.multiplayerRoomId) : null);
   const session = managedRoomState?.session ?? props.session;
+  const activeModes = useMemo(() => resolveScoreboardModes(template, session.enabledModeIds), [template, session.enabledModeIds]);
 
   const handleTemplateUpdate = React.useCallback(async (nextTemplate: GameTemplate) => {
     // The parent template save derives its session result from props.session,
@@ -69,7 +77,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     return result;
   }, [managedRoomState?.runtime, manager, props.multiplayerRoomId, props.onUpdateTemplate, props.onUpdateSession, props.session, template]);
 
-  const sessionState = useSessionState({ ...props, session, onUpdateTemplate: handleTemplateUpdate });
+  const sessionState = useSessionState({ ...props, session, template: activeModes.template, onUpdateTemplate: handleTemplateUpdate });
   const gameRules = useSessionRules(template.bggId);
   const [isToolboxInputFocused, setIsToolboxInputFocused] = useState(false);
   const capabilities = useMemo(() => {
@@ -77,6 +85,19 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
+  const isModePreview = sessionState.uiState.isEditMode && capabilities.canEditTemplate;
+  const previewing = isModePreview && previewModeIds !== null;
+  const displayedModes = useMemo(() => previewing
+    ? resolveScoreboardModes(template, previewModeIds) : activeModes,
+  [activeModes, previewing, previewModeIds, template]);
+  const displayTemplate = displayedModes.template;
+  const canConfigureModes = capabilities.canEditTemplate && !template.hasImage &&
+    !template.imageId && !template.cloudImageId && !template.globalVisuals && !baseImage;
+  const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
+  const dataSession = useMemo(() => previewing
+    ? calculateScoreSession({ ...session, enabledModeIds: displayedModes.enabled }, template)
+    : session, [displayedModes.enabled, previewing, session, template]);
+  const modeLabels = getModeColumnLabels(displayedModes, modeOptions, tModes);
   const multiplayerPreviewLabel = capabilities.role === 'host'
     ? 'Multiplayer test: host'
     : `Multiplayer test: player ${session.players.findIndex(player => player.id === capabilities.playerId) + 1}`;
@@ -96,6 +117,9 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const eventHandlers = useSessionEvents({
     ...props,
     session,
+    inputTemplate: displayTemplate,
+    canConfigureModes,
+    onPreviewModes: setPreviewModeIds,
     onUpdateTemplate: handleTemplateUpdate,
     isMultiplayerRoomActive: Boolean(props.multiplayerRoomId),
   }, sessionState);
@@ -165,6 +189,28 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     }
   }, [managedRoomState?.runtime, props.multiplayerCapabilities, props.multiplayerRoomId, props.onUpdateSession, session]);
 
+  const handleModeSelect = async (id: string) => {
+    if (!capabilities.canManageSession || modeChangePending.current) return;
+    const ids = toggleMode(modeOptions, displayedModes.enabled, id);
+    const conflict = resolveScoreboardModes(template, ids).conflicts[0];
+    if (isModePreview) setPreviewModeIds(ids);
+    if (conflict !== undefined) {
+      showToast({ message: tModes('conflict', { name: conflict }), type: 'error' });
+      if (!isModePreview) return;
+    }
+    setUiState(current => ({ ...current, editingCell: null, editingPlayerId: null, previewValue: 0 }));
+    if (!isModePreview) {
+      modeChangePending.current = true;
+      try {
+        await handleSessionUpdate({ ...session, enabledModeIds: ids });
+      } catch {
+        showToast({ message: tModes('modeChangeFailed'), type: 'error' });
+      } finally {
+        modeChangePending.current = false;
+      }
+    }
+  };
+
   const {
     editingCell,
     editingPlayerId,
@@ -186,6 +232,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
   const isPanelOpen = editingCell !== null || editingPlayerId !== null;
   const isTotalsBarHidden = isInputFocused || isEditingTitle; // Shared by TotalsBar and its empty-score hint
+  const showModeBar = modeOptions.length > 0 && !isTotalsBarHidden && !isPanelOpen && !isAiWorking;
 
   const isInputInterfaceOpen =
     editingCell !== null ||
@@ -204,7 +251,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     sessionState.uiState.isScoreDisplayOpen ||
     showShareMenu;
 
-  const canAutoOpenToolbox = !!baseImage || template.columns.length >= 5;
+  const canAutoOpenToolbox = !!baseImage || displayTemplate.columns.length >= 5;
 
   React.useEffect(() => {
     if (!isToolboxOpen) setIsToolboxInputFocused(false);
@@ -222,7 +269,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const { sessionSurfaceRef, touchDiagnosticStateRef } = useSessionTouchDiagnostics(sessionState.uiState);
 
   // Winners Logic - Use pre-calculated winners from session to stabilize references
-  const winners = useMemo(() => session.winnerIds || [], [session.winnerIds]);
+  const winners = useMemo(() => dataSession.winnerIds || [], [dataSession.winnerIds]);
 
   const isScoresEmpty = useMemo(() => {
     return session.players.every(p => {
@@ -250,7 +297,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   useSessionAiFeedback({ aiGenerator, aiSimpleGenerator, isAiPromptOpen, showToast, tSession });
 
   const { handleCellClickSafe, handleColumnHeaderClickSafe } = useSessionScoreHandlers({
-    touchDiagnosticStateRef, isAiWorking, template, capabilities, eventHandlers,
+    touchDiagnosticStateRef, isAiWorking, template: displayTemplate, capabilities, eventHandlers,
     onRequestMultiplayerPlayerClaim: props.onRequestMultiplayerPlayerClaim
   });
 
@@ -258,14 +305,14 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const overlayData = useMemo(() => ({
     gameName: session.name || template.name, // [Identity Upgrade] Use Session Name
     date: session.startTime,
-    players: session.players,
-    columns: template.columns,
+    players: dataSession.players,
+    columns: displayTemplate.columns,
     winners: winners,
     scoringRule: session.scoringRule,
-  }), [session.name, template.name, session.startTime, session.players, template.columns, winners, session.scoringRule]);
+  }), [session.name, template.name, session.startTime, dataSession.players, displayTemplate.columns, winners, session.scoringRule]);
 
   const handleScreenshotRequest = useCallback((mode: 'full' | 'simple') => {
-    const measuredLayout = measureSessionScreenshotLayout(template.columns);
+    const measuredLayout = measureSessionScreenshotLayout(displayTemplate.columns);
     if (!measuredLayout) {
       showToast({ message: tSession('photo_msg_capture_fail'), type: 'error' });
       return;
@@ -279,7 +326,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
       screenshotModal: { isOpen: true, mode, layout: measuredLayout }
     }));
 
-  }, [setUiState, showToast, template.columns]);
+  }, [setUiState, showToast, displayTemplate.columns]);
 
   useSessionGridAlignment(sessionState);
 
@@ -288,7 +335,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   });
 
   const dialogViews = buildSessionDialogViews({
-    props, session, template, baseImage, sessionState, setUiState, eventHandlers, media,
+    props, session: dataSession, template, displayTemplate, canConfigureModes, baseImage, sessionState, setUiState, eventHandlers, media,
     isOnlineSearchOpen, setIsOnlineSearchOpen, isAiPromptOpen, setIsAiPromptOpen, isAdvancedAiOpen,
     setIsAdvancedAiOpen, advancedInitialFiles, setAdvancedInitialFiles, aiSimpleGenerator, aiGenerator,
     elapsedTime, handleApplyTemplate, handleAiSuccess, handleTemplateUpdate, overlayData, confirm, tSession, tCommon
@@ -360,7 +407,10 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         onExit={headerActions.onExit}
         onShareMenuToggle={headerActions.onShareMenuToggle}
         onScreenshotRequest={handleScreenshotRequest}
-        onToggleEditMode={headerActions.onToggleEditMode}
+        onToggleEditMode={() => {
+          setPreviewModeIds(null);
+          headerActions.onToggleEditMode();
+        }}
         onUploadImage={headerActions.onUploadImage}
         onCloudDownload={media.handleCloudDownload}
         onOpenGallery={headerActions.onOpenGallery}
@@ -384,11 +434,11 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         )}
 
         <ScoreGrid
-          session={session}
-          template={template}
+          session={dataSession}
+          template={displayTemplate}
           editingCell={editingCell}
           editingPlayerId={editingPlayerId}
-          onCellClick={handleCellClickSafe}
+          onCellClick={previewing ? () => undefined : handleCellClickSafe}
           onPlayerHeaderClick={(playerId, event) => {
             if (capabilities.role === 'player') {
               props.onRequestMultiplayerPlayerClaim?.(playerId);
@@ -398,7 +448,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
             eventHandlers.handlePlayerHeaderClick(playerId, event);
           }}
           canManageParticipantClaims={capabilities.role === 'player'}
-          onColumnHeaderClick={handleColumnHeaderClickSafe}
+          onColumnHeaderClick={(event, column) =>
+            handleColumnHeaderClickSafe(event, displayedModes.sources.get(column.id)?.column ?? column)}
           onUpdateTemplate={capabilities.canEditTemplate ? handleTemplateUpdate : () => undefined}
           onAddColumn={capabilities.canEditTemplate ? eventHandlers.handleAddBlankColumn : () => undefined}
           onOpenBatchAdd={capabilities.canEditTemplate && !isAiWorking ? () => {
@@ -419,11 +470,13 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           simpleFlashStatus={aiSimpleGenerator.flashStatus}
           simpleGemmaStatus={aiSimpleGenerator.gemmaStatus}
           elapsedTime={elapsedTime}
-          panelDockOffset={panelDockOffset}
+          panelDockOffset={showModeBar ? `calc(${panelDockOffset} + 40px)` : panelDockOffset}
           canEditScore={capabilities.canEditScore}
           participantClaimCounts={managedRoomState?.role === 'host' ? managedRoomState.participantClaims : undefined}
           editablePlayerIds={capabilities.role === 'player' ? capabilities.playerIds : undefined}
           rulesEntry={gameRules.entry}
+          columnModeLabels={modeLabels}
+          canReorderColumns={!displayedModes.enabled.length}
         />
       </div>
       {gameRules.drawer}
@@ -434,7 +487,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
             (isTotalsBarHidden || editingCell?.colId === '__TOTAL__' || isToolboxOpen) ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
           }`}
           style={{
-            bottom: `calc(${occupiedBottom} + 40px + 8px)`,
+            bottom: `calc(${occupiedBottom} + ${showModeBar ? 80 : 40}px + 8px)`,
             paddingLeft: `${leftColWidth}px`,
             paddingRight: '16px'
           }}
@@ -448,21 +501,24 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         </div>
       )}
 
+      {showModeBar && <ScoreboardModeBar options={modeOptions} selected={displayedModes.enabled} preview={isModePreview}
+        readOnly={!capabilities.canManageSession} bottom={`calc(${occupiedBottom} + 40px)`} onSelect={handleModeSelect} />}
+
       <div className={isAiWorking ? "pointer-events-none opacity-50 select-none filter grayscale-[20%] transition-all duration-300" : ""}>
         <TotalsBar
-          players={session.players}
+          players={dataSession.players}
           winners={winners}
           isPanelOpen={isPanelOpen}
           panelHeight={occupiedBottom}
           scrollRef={sessionState.totalBarScrollRef}
           contentRef={sessionState.totalContentRef}
           isHidden={isTotalsBarHidden}
-          template={template}
+          template={displayTemplate}
           baseImage={baseImage || undefined}
           editingCell={editingCell}
           previewValue={previewValue}
           onTotalClick={(playerId) => {
-            if (isAiWorking) return;
+            if (isAiWorking || previewing) return;
             if (!capabilities.canEditTotal(playerId)) {
               return;
             }
@@ -479,7 +535,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         sessionState={sessionState}
         eventHandlers={eventHandlers}
         session={session}
-        template={template}
+        template={activeModes.template}
         savedPlayers={props.savedPlayers} // Updated Prop Name
         allSavedPlayers={props.allSavedPlayers}
         onUpdateSession={handleSessionUpdate}
@@ -518,8 +574,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         isOpen={screenshotModal.isOpen}
         onClose={() => setUiState(p => ({ ...p, screenshotModal: { ...p.screenshotModal, isOpen: false } }))}
         initialMode={screenshotModal.mode}
-        session={session}
-        template={template}
+        session={dataSession}
+        template={displayTemplate}
         zoomLevel={zoomLevel}
         layout={screenshotModal.layout}
         baseImage={baseImage || undefined}

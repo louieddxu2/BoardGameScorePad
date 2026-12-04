@@ -45,6 +45,8 @@ export interface ScoreColumn {
   id: string;
   name: string;
   color?: string;
+  /** The original name of a copy whose generated name has not been edited. */
+  copySource?: { name: string; generatedName: string };
 
   // Core Calculation Logic
   formula: string; // e.g., "a1", "a1×c1", "a1+next", "f1(a1)", "a1×a2"
@@ -173,6 +175,18 @@ export interface GameIdentity {
   bggId?: string;    // BoardGameGeek ID (外部關聯鍵)
 }
 
+export interface ScoreboardMode {
+  id: string;
+  name: string;
+  /** Options with the same group are mutually exclusive. */
+  group?: string;
+}
+
+export interface ScoreboardModes {
+  options: ScoreboardMode[];
+  columns: { requiredModeIds: string[]; column: ScoreColumn }[];
+}
+
 export interface GameTemplate extends GameIdentity {
   id: string;
   // name: string; // Inherited from GameIdentity
@@ -182,6 +196,7 @@ export interface GameTemplate extends GameIdentity {
 
   supportedColors?: string[]; // [New] Custom color palette sequence for this game
   columns: ScoreColumn[];
+  scoreboardModes?: ScoreboardModes;
   createdAt: number;
   updatedAt?: number;
   lastSyncedAt?: number;
@@ -215,6 +230,7 @@ export interface GameSession extends GameIdentity {
   startTime: number;
   lastUpdatedAt?: number; // [New] 最後操作時間，用於排序與同步
   players: Player[];
+  enabledModeIds?: string[];
   status: 'active' | 'completed';
   scoringRule?: ScoringRule; // 當次遊戲的勝利條件
   winnerIds?: string[]; // [New] 預計算的贏家列表，用於穩定渲染引用與防止無窮重新渲染
@@ -307,6 +323,7 @@ export interface HistoryRecord {
   players: Player[]; // 包含最終分數的玩家資料 (快照)
   winnerIds: string[]; // 贏家 ID 列表
   snapshotTemplate?: GameTemplate;
+  enabledModeIds?: string[];
   /** Set on a loaded play whose stored scoreboard snapshot is missing; never stored or backed up. */
   snapshotUnavailable?: true;
   location?: string; // 地點

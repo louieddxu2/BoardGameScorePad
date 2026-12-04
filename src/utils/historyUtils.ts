@@ -2,6 +2,7 @@
 import { HistoryRecord, ScoringRule, GameTemplate } from '../types';
 import { createVirtualTemplate } from './templateUtils';
 import { generateId } from './idGenerator';
+import { getScoringTemplate } from './scoreboardModes';
 
 export const createTemplateFromHistorySnapshot = (record: HistoryRecord, name: string): GameTemplate | undefined => {
   if (!record.snapshotTemplate) return undefined;
@@ -63,7 +64,7 @@ export const getRecordTemplate = (record: HistoryRecord): GameTemplate => {
     if (snapshot.columns.length === 0 && Array.isArray(snapshot)) {
        // 跳過，去執行下方的虛擬模板邏輯
     } else {
-       return snapshot as GameTemplate;
+       return getScoringTemplate(snapshot as GameTemplate, record.enabledModeIds);
     }
   }
 

@@ -46,6 +46,8 @@ interface ScoreGridProps {
   canManageParticipantClaims?: boolean;
   /** The game-rules entry, shown in the footer row beside the toolbox button. */
   rulesEntry?: React.ReactNode;
+  columnModeLabels?: ReadonlyMap<string, string>;
+  canReorderColumns?: boolean;
 }
 
 const ScoreGrid: React.FC<ScoreGridProps> = ({
@@ -80,6 +82,8 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   editablePlayerIds = [],
   canManageParticipantClaims = false,
   rulesEntry,
+  columnModeLabels,
+  canReorderColumns = true,
 }) => {
   const { t } = useSessionTranslation();
   const dnd = useColumnDragAndDrop({ template, onUpdateTemplate, scrollRef: scrollContainerRef });
@@ -166,7 +170,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   const lastColId = processedColumns.length > 0 ? processedColumns[processedColumns.length - 1].id : null;
 
   const getDragHandlers = (colId: string) => {
-    if (!isEditMode) return {};
+    if (!isEditMode || !canReorderColumns) return {};
     return {
       draggable: true,
       onDragStart: (e: any) => dnd.handleDragStart(e, colId),
@@ -265,7 +269,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
         <div className={(aiStatus === 'compressing' || aiStatus === 'generating') ? "pointer-events-none opacity-50 select-none filter grayscale-[20%] transition-all duration-300" : ""}>
 
           {buildScoreGridRows({
-            processedColumns, session, template, dnd, dragIndex, isEditMode, isTextureMode, headerRowWidth, baseImage, itemColStyle, getDragHandlers,
+            processedColumns, session, template, dnd, dragIndex, isEditMode, isTextureMode, headerRowWidth, baseImage, itemColStyle, getDragHandlers, columnModeLabels,
             renderIndicators, aiStatus, onColumnHeaderClick, onCellClick, editingCell, leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds
           })}
 

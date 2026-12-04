@@ -1,5 +1,6 @@
 import { GameSession, GameTemplate } from '../../types';
 import { ScorePatchActor, ScoreValuePatch, isValidScoreValue } from './scoreValuePatch';
+import { isModeIdList, isScoreboardModes } from '../../utils/scoreboardModes';
 
 export const MULTIPLAYER_PROTOCOL_VERSION = 1 as const;
 
@@ -167,6 +168,7 @@ export const isGameTemplateLike = (value: unknown): value is GameTemplate => {
   return hasString(value, 'id') &&
     hasString(value, 'name') &&
     Array.isArray(value.columns) &&
+    (value.scoreboardModes === undefined || isScoreboardModes(value.scoreboardModes, value.columns)) &&
     hasNumber(value, 'createdAt');
 };
 
@@ -176,6 +178,7 @@ export const isGameSessionLike = (value: unknown): value is GameSession => {
     hasString(value, 'templateId') &&
     hasNumber(value, 'startTime') &&
     Array.isArray(value.players) &&
+    (value.enabledModeIds === undefined || isModeIdList(value.enabledModeIds)) &&
     (value.status === 'active' || value.status === 'completed');
 };
 

@@ -27,6 +27,8 @@ interface SessionDialogViewOptions {
   props: SessionViewProps;
   session: GameSession;
   template: GameTemplate;
+  displayTemplate?: GameTemplate;
+  canConfigureModes?: boolean;
   baseImage: string | null;
   sessionState: ReturnType<typeof useSessionState>;
   setUiState: ReturnType<typeof useSessionState>['setUiState'];
@@ -54,7 +56,7 @@ interface SessionDialogViewOptions {
 
 /** Return individual slots to keep dialogs in their original reconciliation positions. */
 export function buildSessionDialogViews({
-  props, session, template, baseImage, sessionState, setUiState, eventHandlers, media, isOnlineSearchOpen,
+  props, session, template, displayTemplate = template, canConfigureModes, baseImage, sessionState, setUiState, eventHandlers, media, isOnlineSearchOpen,
   setIsOnlineSearchOpen, isAiPromptOpen, setIsAiPromptOpen, isAdvancedAiOpen, setIsAdvancedAiOpen,
   advancedInitialFiles, setAdvancedInitialFiles, aiSimpleGenerator, aiGenerator, elapsedTime,
   handleApplyTemplate, handleAiSuccess, handleTemplateUpdate, overlayData, confirm, tSession, tCommon
@@ -183,8 +185,14 @@ export function buildSessionDialogViews({
     columnEditor: (
       editingColumn && (
         <ColumnConfigEditor
+          key={editingColumn.id}
           column={editingColumn}
-          allColumns={template.columns}
+          allColumns={displayTemplate.columns}
+          modeAssignment={canConfigureModes ? {
+            options: template.scoreboardModes?.options ?? [],
+            requiredModeIds: template.scoreboardModes?.columns.find(entry => entry.column.id === editingColumn.id)?.requiredModeIds ?? [],
+          } : undefined}
+          describeModeAssignment={eventHandlers.describeModeAssignment}
           onSave={eventHandlers.handleSaveColumn}
           onDelete={async () => {
             if (await confirm({
@@ -193,9 +201,7 @@ export function buildSessionDialogViews({
               confirmText: tCommon('delete'),
               isDangerous: true
             })) {
-              const newCols = template.columns.filter(c => c.id !== editingColumn.id);
-              void handleTemplateUpdate({ ...template, columns: newCols });
-              setUiState(p => ({ ...p, editingColumn: null }));
+              await eventHandlers.handleDeleteColumn(editingColumn.id);
             }
           }}
           onClose={() => setUiState(prev => ({ ...prev, editingColumn: null }))}
@@ -206,7 +212,7 @@ export function buildSessionDialogViews({
     addColumn: (
       <AddColumnModal
         isOpen={isAddColumnModalOpen}
-        columns={template.columns}
+        columns={displayTemplate.columns}
         onClose={() => setUiState(prev => ({ ...prev, isAddColumnModalOpen: false }))}
         onAddBlank={eventHandlers.handleAddBlankColumn}
         onCopy={eventHandlers.handleCopyColumns}
@@ -217,7 +223,7 @@ export function buildSessionDialogViews({
         isOpen={sessionState.uiState.isScoreDisplayOpen}
         gameName={session.name || template.name}
         players={session.players}
-        columns={template.columns}
+        columns={displayTemplate.columns}
         scoringRule={session.scoringRule}
         onClose={() => setUiState(prev => ({ ...prev, isScoreDisplayOpen: false }))}
       />
