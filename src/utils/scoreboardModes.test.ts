@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { isScoreboardModes, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+import { findAmbiguousReplacement, isScoreboardModes, resolveScoreboardModes, toggleMode } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -112,6 +112,18 @@ describe('scoreboard expansions', () => {
         const moved = saveModeColumn(replacement, stored, { name: 'More shards' }, { options, requiredModeIds: [] }).template!;
         expect(moved.columns.map(column => column.name)).toEqual(['Shards', 'More shards']);
         expect(moved.scoreboardModes?.columns).toEqual([]);
+    });
+
+    it('tells a duplicate base name apart from a rule that ties with another', () => {
+        const simple = { ...board, scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: table }] } };
+        const twin = { ...shards, id: 'shards-twin' };
+        const ambiguous = saveModeColumn({ ...simple, columns: [shards, twin] }, { ...shards, id: 'new' }, {}, { options, requiredModeIds: ['b'] });
+        expect(ambiguous).toMatchObject({ error: 'conflict', name: 'Shards' });
+        expect(findAmbiguousReplacement({ ...simple, columns: [shards, twin] })).toBe('Shards');
+        expect(findAmbiguousReplacement(simple)).toBeUndefined();
+
+        const tie = saveModeColumn(simple, { ...table, id: 'other' }, {}, { options, requiredModeIds: ['a'] });
+        expect(tie).toMatchObject({ error: 'sameRule', name: 'Shards' });
     });
 
     it('switches one choice in an exclusive group without affecting independent options', () => {

@@ -19,7 +19,7 @@ import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
 import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
 import { saveModeColumn, useScoreboardModeEditing } from './useScoreboardModeEditing';
-import { resolveScoreboardModes } from '../../../utils/scoreboardModes';
+import { findAmbiguousReplacement } from '../../../utils/scoreboardModes';
 
 interface SessionViewProps {
   session: GameSession;
@@ -340,9 +340,8 @@ export const useSessionEvents = (
     const modeEdit = assignment && (assignment.requiredModeIds.length > 0 || !template.columns.some(col => col.id === colId));
     if (modeEdit) {
       const result = saveModeColumn(template, uiState.editingColumn, updates, assignment);
-      const liveConflict = result.template && resolveScoreboardModes(result.template, session.enabledModeIds).conflicts[0];
-      if (result.error || liveConflict !== undefined) {
-        showToast({ message: modeEditor.error(result.error ?? 'conflict', { name: result.name ?? liveConflict ?? '' }), type: 'error' });
+      if (result.error) {
+        showToast({ message: modeEditor.error(result.error, { name: result.name ?? '' }), type: 'error' });
         return;
       }
       try {
@@ -357,8 +356,9 @@ export const useSessionEvents = (
 
     if (updates.copySource && updates.name !== updates.copySource.generatedName) updates = { ...updates, copySource: undefined };
     const nextTemplate = { ...template, columns: template.columns.map(col => col.id === colId ? { ...col, ...updates } : col) };
-    const conflict = resolveScoreboardModes(nextTemplate, session.enabledModeIds).conflicts[0];
-    if (conflict !== undefined) {
+    // Renaming a row so the base game has two with a replaced name would leave expansions guessing.
+    const conflict = findAmbiguousReplacement(nextTemplate);
+    if (conflict !== undefined && conflict !== findAmbiguousReplacement(template)) {
       showToast({ message: modeEditor.error('conflict', { name: conflict }), type: 'error' });
       return;
     }
@@ -411,11 +411,7 @@ export const useSessionEvents = (
         ...template, columns,
         scoreboardModes: modes && conditional && { ...modes, columns: conditional },
       };
-      const conflict = resolveScoreboardModes(nextTemplate, session.enabledModeIds).conflicts[0];
-      if (conflict !== undefined) {
-        showToast({ message: modeEditor.error('conflict', { name: conflict }), type: 'error' });
-        return;
-      }
+      // Deleting can only remove an ambiguity; an uncovered combination becomes direct point entry.
       try {
         await onUpdateTemplate(nextTemplate);
       } catch {

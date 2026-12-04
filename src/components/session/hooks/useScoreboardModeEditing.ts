@@ -1,7 +1,7 @@
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { GameTemplate, ScoreColumn } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
-import { resolveScoreboardModes } from '../../../utils/scoreboardModes';
+import { findAmbiguousReplacement, resolveScoreboardModes } from '../../../utils/scoreboardModes';
 import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
 
 export function saveModeColumn(
@@ -36,10 +36,11 @@ export function saveModeColumn(
             ? { options: assignment.options, columns: conditional }
             : undefined,
     };
+    const ambiguous = findAmbiguousReplacement(next);
+    if (ambiguous !== undefined) return { error: 'conflict' as const, name: ambiguous };
     // A rule that ties with another for exactly its own expansions could never apply.
-    const resolved = resolveScoreboardModes(next, assignment.requiredModeIds);
-    const conflict = resolved.conflicts[0] ?? resolved.directInputs[0];
-    return conflict === undefined ? { template: next } : { error: 'conflict' as const, name: conflict };
+    const tie = resolveScoreboardModes(next, assignment.requiredModeIds).directInputs[0];
+    return tie === undefined ? { template: next } : { error: 'sameRule' as const, name: tie };
 }
 
 export function useScoreboardModeEditing(template: GameTemplate) {

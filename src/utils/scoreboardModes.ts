@@ -87,6 +87,15 @@ export function canShareModeInput(first: ScoreColumn, second: ScoreColumn): bool
         Boolean(first.isShared) === Boolean(second.isShared) && isSingleQuantity(first) && isSingleQuantity(second);
 }
 
+/**
+ * A name an expansion replaces while the base game has several rows with it, so no expansion
+ * combination can tell which row is meant. Checked for every combination, not just the active one.
+ */
+export function findAmbiguousReplacement(template: GameTemplate): string | undefined {
+    const names = new Set(template.scoreboardModes?.columns.map(entry => entry.column.name) ?? []);
+    return [...names].find(name => template.columns.filter(column => column.name === name).length > 1);
+}
+
 export function resolveScoreboardModes(template: GameTemplate, ids: readonly string[] = EMPTY_MODE_IDS) {
     const sources = new Map<string, ModeColumnSource>();
     /** Items that cannot be resolved at all: the base game has several rows with that name. */
