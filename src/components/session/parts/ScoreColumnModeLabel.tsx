@@ -37,7 +37,7 @@ export default function ScoreColumnModeLabel({ label, active }: { label: ModeCol
 
     return (
         // Reclaim 12px of the header padding. The 70px minimum row leaves room for six 10px full-width glyphs.
-        <span className={`-mx-1.5 mb-0.5 block self-stretch overflow-hidden text-[10px] leading-tight ${label.direct ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}
+        <span className={`-mx-1.5 mb-0.5 block self-stretch overflow-hidden text-[10px] leading-tight ${label.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}
             title={label.description}>
             <span ref={textRef} className="mx-auto block w-max max-w-full truncate">{label.name}</span>
         </span>

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { saveModeColumn } from '../components/session/hooks/useScoreboardModeEditing';
+import { deleteModeOption, saveModeColumn, saveModeOptions } from '../components/session/hooks/useScoreboardModeEditing';
 import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacement, isScoreboardModes, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+import { findAmbiguousReplacements, isScoreboardModes, resolveScoreboardModes, toggleMode } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -47,7 +47,6 @@ describe('scoreboard expansions', () => {
     it('uses A and B together, with explicit A+B rules taking precedence over either condition', () => {
         const result = resolveScoreboardModes(board, ['c', 'b', 'a']);
         expect(result.enabled).toEqual(['a', 'b', 'c']);
-        expect(result.conflicts).toEqual([]);
         expect(result.template.columns.map(column => column.id)).toEqual(['shards', 'award-a', 'bonus-b', 'side-c']);
         expect(result.sources.get('shards')).toMatchObject({ requiredModeIds: ['a', 'b'], replaced: true });
         expect(result.sources.get('award-a')).toMatchObject({ requiredModeIds: ['a', 'b'], replaced: false });
@@ -60,7 +59,6 @@ describe('scoreboard expansions', () => {
             ...board, scoreboardModes: { ...config, columns: config.columns.filter(entry => entry.requiredModeIds.length === 1) },
         };
         const result = resolveScoreboardModes(withoutCombination, ['b', 'a']);
-        expect(result.conflicts).toEqual([]);
         expect(result.directInputs).toEqual(['Shards']);
         expect(result.template.columns[0]).toMatchObject({ id: 'shards~direct', name: 'Shards', formula: 'a1', inputType: 'keypad' });
         expect(result.sources.get('shards~direct')).toMatchObject({ column: shards, direct: true, replaced: true });
@@ -101,29 +99,53 @@ describe('scoreboard expansions', () => {
         const copy = { ...shards, id: 'copy', name: 'Shards (Copy)', copySource: { name: shards.name, generatedName: 'Shards (Copy)' } };
         const simple = { ...board, columns: [shards, copy], scoreboardModes: undefined };
         const assignment = { options, requiredModeIds: ['a'] };
-        const added = saveModeColumn(simple, copy, {}, assignment).template!;
+        const added = saveModeColumn(simple, copy, {}, assignment);
         expect(added.columns).toEqual([shards]);
         expect(resolveScoreboardModes(added, ['a']).template.columns.map(column => column.name)).toEqual(['Shards', 'Shards (Copy)']);
         const stored = added.scoreboardModes!.columns[0].column;
-        const replacement = saveModeColumn(added, stored, { name: 'Shards' }, assignment).template!;
+        const replacement = saveModeColumn(added, stored, { name: 'Shards' }, assignment);
         expect(resolveScoreboardModes(replacement, ['a']).sources.get(shards.id)?.column.id).toBe(copy.id);
-        expect(saveModeColumn(replacement, replacement.scoreboardModes!.columns[0].column, {}, { options, requiredModeIds: [] }).error)
-            .toBe('originalConflict');
-        const moved = saveModeColumn(replacement, stored, { name: 'More shards' }, { options, requiredModeIds: [] }).template!;
+        // Moving it back under the same name is allowed; the base game just has two rows with that name.
+        const twice = saveModeColumn(replacement, replacement.scoreboardModes!.columns[0].column, {}, { options, requiredModeIds: [] });
+        expect(twice.columns.map(column => column.name)).toEqual(['Shards', 'Shards']);
+        const moved = saveModeColumn(replacement, stored, { name: 'More shards' }, { options, requiredModeIds: [] });
         expect(moved.columns.map(column => column.name)).toEqual(['Shards', 'More shards']);
         expect(moved.scoreboardModes?.columns).toEqual([]);
     });
 
-    it('tells a duplicate base name apart from a rule that ties with another', () => {
+    it('saves layouts no single rule decides and plays those items by direct point entry', () => {
         const simple = { ...board, scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: table }] } };
         const twin = { ...shards, id: 'shards-twin' };
-        const ambiguous = saveModeColumn({ ...simple, columns: [shards, twin] }, { ...shards, id: 'new' }, {}, { options, requiredModeIds: ['b'] });
-        expect(ambiguous).toMatchObject({ error: 'conflict', name: 'Shards' });
-        expect(findAmbiguousReplacement({ ...simple, columns: [shards, twin] })).toBe('Shards');
-        expect(findAmbiguousReplacement(simple)).toBeUndefined();
+        const duplicated = saveModeColumn({ ...simple, columns: [shards, twin] }, { ...shards, id: 'new' }, {}, { options, requiredModeIds: ['b'] });
+        expect(findAmbiguousReplacements(duplicated)).toEqual(['Shards']);
+        expect(findAmbiguousReplacements(simple)).toEqual([]);
+        // Both same-named base rows become one direct-entry row while an expansion replaces the name.
+        const played = resolveScoreboardModes(duplicated, ['a']);
+        expect(played.directInputs).toEqual(['Shards']);
+        expect(played.template.columns.map(column => column.id)).toEqual(['shards~direct']);
+        expect(resolveScoreboardModes(duplicated, []).template.columns.map(column => column.id)).toEqual(['shards', 'shards-twin']);
 
         const tie = saveModeColumn(simple, { ...table, id: 'other' }, {}, { options, requiredModeIds: ['a'] });
-        expect(tie).toMatchObject({ error: 'sameRule', name: 'Shards' });
+        expect(tie.scoreboardModes!.columns).toHaveLength(2);
+        expect(resolveScoreboardModes(tie, ['a']).directInputs).toEqual(['Shards']);
+    });
+
+    it('renames and deletes an expansion, keeping or removing its rows', () => {
+        const renamed = saveModeOptions(board, options.map(option => option.id === 'a' ? { ...option, name: 'Harbor' } : option));
+        expect(renamed.scoreboardModes!.options[0].name).toBe('Harbor');
+        expect(renamed.scoreboardModes!.columns).toEqual(board.scoreboardModes!.columns);
+
+        const kept = deleteModeOption(board, 'a', true);
+        expect(kept.scoreboardModes!.options.map(option => option.id)).toEqual(['b', 'c', 'd']);
+        // Rows only for A return to the base game; A+B rows keep their B condition.
+        expect(kept.columns.map(column => column.id)).toEqual(['shards', 'shards-a', 'award-a']);
+        expect(kept.scoreboardModes!.columns.filter(entry => entry.column.id.endsWith('-ab')).map(entry => entry.requiredModeIds))
+            .toEqual([['b'], ['b']]);
+
+        const removed = deleteModeOption(board, 'a', false);
+        expect(removed.columns).toEqual([shards]);
+        expect(removed.scoreboardModes!.columns.some(entry => entry.requiredModeIds.includes('a'))).toBe(false);
+        expect(removed.scoreboardModes!.columns).toHaveLength(4);
     });
 
     it('switches one choice in an exclusive group without affecting independent options', () => {

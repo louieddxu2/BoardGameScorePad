@@ -11,6 +11,7 @@ import type { useConfirm } from '../../../hooks/useConfirm';
 import type { useSessionTranslation } from '../../../i18n/session';
 import type { useCommonTranslation } from '../../../i18n/common';
 import ColumnConfigEditor from '../../shared/ColumnConfigEditor';
+import { countModeRows } from '../hooks/useScoreboardModeEditing';
 import AddColumnModal from '../modals/AddColumnModal';
 import SessionExitModal from '../modals/SessionExitModal';
 import ScoreDisplayModal from '../modals/ScoreDisplayModal';
@@ -193,6 +194,8 @@ export function buildSessionDialogViews({
             requiredModeIds: template.scoreboardModes?.columns.find(entry => entry.column.id === editingColumn.id)?.requiredModeIds ?? [],
           } : undefined}
           describeModeAssignment={eventHandlers.describeModeAssignment}
+          onModeOptionsChange={async change => !!await eventHandlers.handleModeOptionsChange(change)}
+          countModeRows={id => countModeRows(template, id)}
           onSave={eventHandlers.handleSaveColumn}
           onDelete={async () => {
             if (await confirm({

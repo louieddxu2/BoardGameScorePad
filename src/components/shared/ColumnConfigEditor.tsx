@@ -18,7 +18,7 @@ import { useColumnEditorTranslation } from '../../i18n/column_editor'; // Change
 import { useCommonTranslation } from '../../i18n/common';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { isSumPartsFormula } from '../../utils/scoreColumnFormula';
-import ColumnModePicker, { type ColumnModeAssignment } from './column-editor/ColumnModePicker';
+import ColumnModePicker, { type ColumnModeAssignment, type ModeOptionsChange } from './column-editor/ColumnModePicker';
 import { useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
 
 interface ColumnConfigEditorProps {
@@ -30,7 +30,9 @@ interface ColumnConfigEditorProps {
     onClose: () => void;
     baseImage?: string;
     modeAssignment?: ColumnModeAssignment;
-    describeModeAssignment?: (name: string, assignment: ColumnModeAssignment) => string | undefined;
+    describeModeAssignment?: (name: string, assignment: ColumnModeAssignment, columnId?: string) => { message: string; warning?: boolean } | undefined;
+    onModeOptionsChange?: (change: ModeOptionsChange) => Promise<boolean>;
+    countModeRows?: (id: string) => number;
 }
 
 type EditorTab = 'basic' | 'mapping' | 'select' | 'auto';
@@ -71,7 +73,7 @@ const TabButton = ({ id, activeTab, setActiveTab, label, icon: Icon, isSpecial }
 };
 
 const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
-    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment,
+    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment, onModeOptionsChange, countModeRows,
 }) => {
     const { t } = useColumnEditorTranslation(); // Use New Hook
     const { t: tCommon } = useCommonTranslation();
@@ -151,6 +153,8 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
 
     const { isKeyboardOpen, offset } = useKeyboardStatus();
     const bottomOffset = isKeyboardOpen ? `${offset}px` : 'var(--bottom-ui-safe-gap)';
+
+    const assignmentNote = assignment && describeModeAssignment?.(editedCol.name, assignment, column.id);
 
     const hasUnsavedChanges = () => JSON.stringify(editedCol) !== initialStringifiedRef.current ||
         JSON.stringify(assignment) !== JSON.stringify(modeAssignment);
@@ -492,13 +496,14 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
                     <button type="button" className="text-sm text-txt-secondary" onClick={() => setPendingCopy(undefined)}>{tCommon('cancel')}</button>
                 </footer>
             ) : (!isKeyboardOpen || showModePicker) && (
-                <footer className="flex-none p-4 bg-modal-bg/80 backdrop-blur-sm border-t border-surface-border">
-                    {assignment && !showModePicker && describeModeAssignment?.(editedCol.name, assignment) &&
-                        <p className="mb-2 text-xs text-txt-muted">{describeModeAssignment(editedCol.name, assignment)}</p>}
+                <footer className="relative z-20 flex-none p-4 bg-modal-bg/80 backdrop-blur-sm border-t border-surface-border">
+                    {assignmentNote && !showModePicker &&
+                        <p className={`mb-2 text-xs ${assignmentNote.warning ? 'font-bold text-status-warning' : 'text-txt-muted'}`}>{assignmentNote.message}</p>}
                     <div className={assignment ? 'grid grid-cols-4 gap-2' : undefined}>
                         {assignment && <ColumnModePicker assignment={assignment} open={showModePicker}
                             onToggle={() => setShowModePicker(value => !value)} onChange={setAssignment}
-                            summary={describeModeAssignment?.(editedCol.name, assignment)} />}
+                            onOptionsChange={onModeOptionsChange} countRows={countModeRows}
+                            summary={assignmentNote?.message} />}
                         <button onClick={handleSave} disabled={isSaving}
                             className="col-span-3 w-full py-3 bg-brand-primary-deep hover:bg-brand-primary text-txt-on-color font-bold rounded-xl shadow-lg shadow-brand-primary/50 flex items-center justify-center gap-2 disabled:opacity-50"><Save size={20} /> {t('col_btn_save')}</button>
                     </div>

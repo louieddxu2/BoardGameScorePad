@@ -4,7 +4,7 @@ import type { GameSession, GameTemplate } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
-import { getPlayableModeOptions, normalizeModeIds, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
+import { findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
 import { calculateScoreSession } from '../../../utils/sessionScoring';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
@@ -38,7 +38,18 @@ export function useSessionScoreboardModes({ template, session, activeModes, isMo
   const dataSession = useMemo(() => previewing
     ? calculateScoreSession({ ...session, enabledModeIds: displayedModes.enabled }, template)
     : session, [displayedModes.enabled, previewing, session, template]);
-  const modeLabels = getModeColumnLabels(displayedModes, modeOptions, t);
+  const modeLabels = useMemo(() => {
+    const labels = getModeColumnLabels(displayedModes, modeOptions, t);
+    // While editing, flag base rows that share a name an expansion replaces, so the fix is easy to find.
+    const ambiguous = isModePreview ? findAmbiguousReplacements(template) : [];
+    const flagged = displayedModes.template.columns.filter(column => ambiguous.includes(column.name) && !labels?.has(column.id));
+    if (!flagged.length) return labels;
+    const merged = new Map(labels);
+    for (const column of flagged) {
+      merged.set(column.id, { name: t('duplicateLabel'), description: t('conflict', { name: column.name }), warning: true });
+    }
+    return merged;
+  }, [displayedModes, isModePreview, modeOptions, t, template]);
 
   const handleModeSelect = async (id: string) => {
     if (!canManageSession || modeChangePending.current) return;
@@ -46,13 +57,9 @@ export function useSessionScoreboardModes({ template, session, activeModes, isMo
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
     const ids = toggleMode(allOptions, previewing ? displayedModes.enabled : applied, id);
-    const { conflicts, directInputs } = resolveScoreboardModes(template, ids);
-    const conflict = conflicts[0];
+    const { directInputs } = resolveScoreboardModes(template, ids);
     if (isModePreview) setPreviewModeIds(ids);
-    if (conflict !== undefined) {
-      showToast({ message: t('conflict', { name: conflict }), type: 'error' });
-      if (!isModePreview) return;
-    } else if (directInputs.length) {
+    if (directInputs.length) {
       showToast({ message: t('directNotice', { name: directInputs.join('、') }), type: 'info' });
     }
     setUiState(state => ({ ...state, editingCell: null, editingPlayerId: null, previewValue: 0 }));

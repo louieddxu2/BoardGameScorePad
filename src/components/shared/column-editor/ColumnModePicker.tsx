@@ -1,13 +1,19 @@
 import { useState } from 'react';
+import { Pencil } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
-import { toggleMode } from '../../../utils/scoreboardModes';
+import { normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
 
 export interface ColumnModeAssignment {
     options: ScoreboardMode[];
     requiredModeIds: string[];
 }
+
+/** A change to the expansion list itself, stored at once rather than with the row being edited. */
+export type ModeOptionsChange =
+    | { type: 'save'; options: ScoreboardMode[] }
+    | { type: 'delete'; id: string; keepRows: boolean };
 
 interface Props {
     assignment: ColumnModeAssignment;
@@ -15,26 +21,107 @@ interface Props {
     open: boolean;
     onToggle: () => void;
     onChange: (assignment: ColumnModeAssignment) => void;
+    /** Stores an expansion list change; resolves false when it could not be saved. */
+    onOptionsChange?: (change: ModeOptionsChange) => Promise<boolean>;
+    /** How many rows depend on an expansion, so deleting it can say what happens to them. */
+    countRows?: (id: string) => number;
 }
 
-export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange }: Props) {
+const inputClass = 'w-full rounded border border-surface-border bg-modal-bg p-2';
+const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
+
+export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, onOptionsChange, countRows }: Props) {
     const t = useScoreboardModesTranslation();
     const [name, setName] = useState('');
     const [group, setGroup] = useState('');
     const [duplicate, setDuplicate] = useState(false);
+    const [editing, setEditing] = useState<{ id: string; name: string; group: string; deleting: boolean }>();
+    const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
 
-    const addMode = () => {
-        if (!name.trim()) return;
-        if (options.some(option => option.name === name.trim())) {
+    const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
+
+    /** Stores the change first, so the list in the popup never shows an expansion the board does not have. */
+    const commit = async (change: ModeOptionsChange, next: ColumnModeAssignment) => {
+        if (busy) return false;
+        setBusy(true);
+        const saved = onOptionsChange ? await onOptionsChange(change) : true;
+        setBusy(false);
+        if (saved) onChange(next);
+        return saved;
+    };
+
+    const addMode = async () => {
+        const trimmed = name.trim();
+        if (!trimmed) return;
+        if (takenName(trimmed)) {
             setDuplicate(true);
             return;
         }
-        const option = { id: generateId(), name: name.trim(), group: group.trim() || undefined };
+        const option = { id: generateId(), name: trimmed, group: group.trim() || undefined };
         const nextOptions = [...options, option];
-        onChange({ options: nextOptions, requiredModeIds: toggleMode(nextOptions, requiredModeIds, option.id) });
-        setName('');
-        setGroup('');
+        if (await commit({ type: 'save', options: nextOptions },
+            { options: nextOptions, requiredModeIds: toggleMode(nextOptions, requiredModeIds, option.id) })) {
+            setName('');
+            setGroup('');
+        }
+    };
+
+    const saveEdit = async () => {
+        if (!editing) return;
+        const trimmed = editing.name.trim();
+        if (!trimmed) return;
+        if (takenName(trimmed, editing.id)) {
+            setDuplicate(true);
+            return;
+        }
+        const nextOptions = options.map(option => option.id === editing.id
+            ? { ...option, name: trimmed, group: editing.group.trim() || undefined } : option);
+        if (await commit({ type: 'save', options: nextOptions },
+            { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) })) setEditing(undefined);
+    };
+
+    const deleteMode = async (keepRows: boolean) => {
+        if (!editing) return;
+        const id = editing.id;
+        if (await commit({ type: 'delete', id, keepRows },
+            { options: options.filter(option => option.id !== id), requiredModeIds: requiredModeIds.filter(item => item !== id) })) {
+            setEditing(undefined);
+        }
+    };
+
+    const renderEditor = (option: ScoreboardMode) => {
+        if (!editing) return null;
+        const rows = countRows?.(option.id) ?? 0;
+        if (editing.deleting) return (
+            <div className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2 text-sm">
+                {rows > 0 && <p>{t('deleteAsk', { name: option.name, count: String(rows) })}</p>}
+                {rows > 0 && <p className="text-xs text-txt-muted">{t('keepHint')}</p>}
+                <div className="flex flex-wrap gap-2">
+                    {rows > 0 && <button type="button" disabled={busy} onClick={() => deleteMode(true)} className={smallButton}>{t('deleteKeepRows')}</button>}
+                    <button type="button" disabled={busy} onClick={() => deleteMode(false)} className={`${smallButton} text-status-danger`}>
+                        {rows > 0 ? t('deleteWithRows') : t('delete')}
+                    </button>
+                    <button type="button" onClick={() => setEditing({ ...editing, deleting: false })} className={smallButton}>{t('cancel')}</button>
+                </div>
+            </div>
+        );
+        return (
+            <div className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2">
+                <input aria-label={t('name')} value={editing.name} maxLength={60} placeholder={t('name')}
+                    onChange={event => { setEditing({ ...editing, name: event.target.value }); setDuplicate(false); }} className={inputClass} />
+                <input aria-label={t('group')} value={editing.group} maxLength={60} placeholder={t('group')}
+                    onChange={event => setEditing({ ...editing, group: event.target.value })} className={inputClass} />
+                {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={busy || !editing.name.trim()} onClick={saveEdit}
+                        className={`${smallButton} text-brand-primary font-bold disabled:opacity-50`}>{t('save')}</button>
+                    <button type="button" onClick={() => { setEditing(undefined); setDuplicate(false); }} className={smallButton}>{t('cancel')}</button>
+                    <button type="button" onClick={() => setEditing({ ...editing, deleting: true })}
+                        className={`${smallButton} ml-auto text-status-danger`}>{t('delete')}</button>
+                </div>
+            </div>
+        );
     };
 
     return (
@@ -53,23 +140,30 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                     </button>
                     {options.length > 0 && <fieldset className="mt-2">
                         <legend className="text-xs text-txt-muted">{t('applies')}</legend>
-                        {options.map(option => (
-                            <label key={option.id} className="flex min-h-10 items-center gap-2 p-1 break-all text-sm">
-                                <input type="checkbox" checked={requiredModeIds.includes(option.id)}
-                                    onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
-                                <span>{option.name}{option.group && <small className="text-txt-muted ml-1">({option.group})</small>}</span>
-                            </label>
+                        {options.map(option => editing?.id === option.id ? <div key={option.id} className="my-1">{renderEditor(option)}</div> : (
+                            <div key={option.id} className="flex min-h-10 items-center gap-1">
+                                <label className="flex flex-1 min-w-0 items-center gap-2 p-1 break-all text-sm">
+                                    <input type="checkbox" checked={requiredModeIds.includes(option.id)}
+                                        onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
+                                    <span>{option.name}{option.group && <small className="text-txt-muted ml-1">({option.group})</small>}</span>
+                                </label>
+                                {onOptionsChange && <button type="button" aria-label={t('edit', { name: option.name })} title={t('edit', { name: option.name })}
+                                    onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, group: option.group ?? '', deleting: false }); }}
+                                    className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
+                                    <Pencil size={14} />
+                                </button>}
+                            </div>
                         ))}
                     </fieldset>}
                     <div className="mt-2 flex flex-col gap-2 border-t border-surface-border pt-2">
                         <input aria-label={t('name')} value={name} maxLength={60} placeholder={t('name')}
                             onChange={event => { setName(event.target.value); setDuplicate(false); }}
-                            className="w-full rounded border border-surface-border bg-modal-bg p-2" />
+                            className={inputClass} />
                         <input aria-label={t('group')} value={group} maxLength={60} placeholder={t('group')}
                             onChange={event => setGroup(event.target.value)}
-                            className="w-full rounded border border-surface-border bg-modal-bg p-2" />
-                        {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
-                        <button type="button" disabled={!name.trim()} onClick={addMode}
+                            className={inputClass} />
+                        {duplicate && !editing && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
+                        <button type="button" disabled={busy || !name.trim()} onClick={addMode}
                             className="p-2 rounded-lg border border-surface-border text-brand-primary font-bold disabled:opacity-50">
                             {t('create')}
                         </button>

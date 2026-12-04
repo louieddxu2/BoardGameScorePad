@@ -225,7 +225,7 @@ describe('SessionView title editing history (UX-006)', () => {
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion B' })); });
     expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['a', 'b'] }));
-    expect(await screen.findByText('This combination has no rule for “Column 1”, so enter its points directly.')).toBeInTheDocument();
+    expect(await screen.findByText('No single rule decides “Column 1” in this combination, so enter its points directly.')).toBeInTheDocument();
 
     view.unmount();
     renderSession({ template, session: { ...session, enabledModeIds: ['a', 'b'] } });

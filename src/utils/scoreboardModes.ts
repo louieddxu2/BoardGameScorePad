@@ -88,23 +88,21 @@ export function canShareModeInput(first: ScoreColumn, second: ScoreColumn): bool
 }
 
 /**
- * A name an expansion replaces while the base game has several rows with it, so no expansion
- * combination can tell which row is meant. Checked for every combination, not just the active one.
+ * Names an expansion replaces while the base game has several rows with them, so no expansion
+ * can tell which row is meant. Play still works (the item takes points directly); the editor flags them.
  */
-export function findAmbiguousReplacement(template: GameTemplate): string | undefined {
+export function findAmbiguousReplacements(template: GameTemplate): string[] {
     const names = new Set(template.scoreboardModes?.columns.map(entry => entry.column.name) ?? []);
-    return [...names].find(name => template.columns.filter(column => column.name === name).length > 1);
+    return [...names].filter(name => template.columns.filter(column => column.name === name).length > 1);
 }
 
 export function resolveScoreboardModes(template: GameTemplate, ids: readonly string[] = EMPTY_MODE_IDS) {
     const sources = new Map<string, ModeColumnSource>();
-    /** Items that cannot be resolved at all: the base game has several rows with that name. */
-    const conflicts: string[] = [];
-    /** Items whose active expansions disagree; they become direct point entry. */
+    /** Items no single rule decides (rules tie, or the base game has that name twice); they take points directly. */
     const directInputs: string[] = [];
     const config = template.scoreboardModes;
     const enabled = normalizeModeIds(getPlayableModeOptions(config), ids);
-    if (!config || !enabled.length) return { template, sources, conflicts, directInputs, enabled };
+    if (!config || !enabled.length) return { template, sources, directInputs, enabled };
 
     const active = config.columns.filter(entry => entry.requiredModeIds.length > 0 && covers(entry.requiredModeIds, enabled));
     const groups = new Map<string, typeof active>();
@@ -120,13 +118,9 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
         const baseRows = template.columns.filter(column => column.name === name);
         const winners = entries.filter(entry => !entries.some(other =>
             other.requiredModeIds.length > entry.requiredModeIds.length && covers(entry.requiredModeIds, other.requiredModeIds)));
-        if (baseRows.length > 1) {
-            conflicts.push(name);
-            continue;
-        }
         const base = baseRows[0];
-        if (winners.length !== 1) {
-            // No rule covers this combination: score the item by entering points directly.
+        if (baseRows.length > 1 || winners.length !== 1) {
+            // No single rule decides this item: score it by entering points directly.
             // The ID depends only on the board, so typed points survive switching expansions.
             directInputs.push(name);
             const owner = base ?? config.columns.find(entry => entry.column.name === name)!.column;
@@ -136,7 +130,11 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
             };
             if (base) resolved[resolved.indexOf(base)] = column;
             else resolved.push(column);
-            if (base) aliases.set(base.id, column.id);
+            // Same-named base rows collapse into this one row while the expansion is active.
+            for (const row of baseRows) {
+                if (row !== base) resolved.splice(resolved.indexOf(row), 1);
+                aliases.set(row.id, column.id);
+            }
             for (const entry of entries) aliases.set(entry.column.id, column.id);
             sources.set(column.id, {
                 // Editing this row opens the definition it stands in for.
@@ -169,7 +167,7 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
             key, { ...value, id: aliases.get(value.id) ?? value.id },
         ])) };
     });
-    return { template: { ...template, columns }, sources, conflicts, directInputs, enabled };
+    return { template: { ...template, columns }, sources, directInputs, enabled };
 }
 
 export function getScoringTemplate(template: GameTemplate, ids?: readonly string[]): GameTemplate {

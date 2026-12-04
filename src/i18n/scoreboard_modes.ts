@@ -22,15 +22,23 @@ const messages = {
         keepName: '保留副本名稱',
         added: '新增 · {modes}',
         replaced: '替換 · {modes}',
-        conflict: '原版有多個「{name}」，擴充無法判斷要替換哪一個。請先把其中一個改名。',
-        sameRule: '已經有一條在相同擴充下替換「{name}」的規則。請改選其他擴充，或直接編輯那一條。',
-        originalConflict: '原版已有「{name}」。請先改名再移回原版。',
+        conflict: '原版有多個「{name}」，擴充無法判斷要替換哪一個，遊玩時會改成直接填分數。把其中一個改名就能修正。',
+        sameRule: '另一條規則也在相同擴充下設定「{name}」，遊玩時會改成直接填分數。改選其他擴充或刪掉其中一條就能修正。',
         saveFailed: '無法儲存計分項目。',
         modeChangeFailed: '無法切換本局模式。',
         direct: '規則衝突 · 直接輸入分數',
         directLabel: '直接填分數',
-        directNotice: '這個組合沒有「{name}」的規則，改為直接輸入分數。',
+        duplicateLabel: '名稱重複',
+        directNotice: '這個組合下「{name}」無法決定要用哪條規則，改為直接輸入分數。',
         notScored: '本局不計分',
+        edit: '編輯「{name}」',
+        save: '儲存',
+        cancel: '取消',
+        delete: '刪除',
+        deleteAsk: '「{name}」底下有 {count} 個項目。',
+        keepHint: '保留的項目會拿掉這個擴充條件；只屬於這個擴充的項目會移回原版。',
+        deleteKeepRows: '刪除擴充，保留項目',
+        deleteWithRows: '連同項目一起刪除',
     },
     en: {
         modes: 'Expansions',
@@ -51,15 +59,23 @@ const messages = {
         keepName: 'Keep copy name',
         added: 'Added · {modes}',
         replaced: 'Replaced · {modes}',
-        conflict: 'The base game has more than one “{name}”, so expansions can’t tell which one to replace. Rename one of them first.',
-        sameRule: 'Another rule already replaces “{name}” with the same expansions. Choose different expansions or edit that rule instead.',
-        originalConflict: '“{name}” already exists in the base game. Rename it before moving it back.',
+        conflict: 'The base game has more than one “{name}”, so expansions can’t tell which one to replace; in play, its points are entered directly. Rename one of them to fix this.',
+        sameRule: 'Another rule also sets “{name}” for the same expansions; in play, its points are entered directly. Choose different expansions or delete one of the rules to fix this.',
         saveFailed: 'Could not save the score item.',
         modeChangeFailed: 'Could not switch play modes.',
         direct: 'Conflicting rules · enter points directly',
         directLabel: 'Enter points',
-        directNotice: 'This combination has no rule for “{name}”, so enter its points directly.',
+        duplicateLabel: 'Same name',
+        directNotice: 'No single rule decides “{name}” in this combination, so enter its points directly.',
         notScored: 'Not scored in this play',
+        edit: 'Edit “{name}”',
+        save: 'Save',
+        cancel: 'Cancel',
+        delete: 'Delete',
+        deleteAsk: '“{name}” has {count} items.',
+        keepHint: 'Kept items drop this expansion as a condition; items that needed only this expansion return to the base game.',
+        deleteKeepRows: 'Delete expansion, keep items',
+        deleteWithRows: 'Delete with its items',
     },
 };
 
@@ -73,8 +89,8 @@ export interface ModeColumnLabel {
     name: string;
     description: string;
     notScored?: string;
-    /** Rules disagree here, so the row takes points directly; the label says so in place of the expansion names. */
-    direct?: boolean;
+    /** A problem the user should notice (direct point entry, a duplicate name); shown in warning colour. */
+    warning?: boolean;
 }
 
 export function getModeColumnLabels(
@@ -85,7 +101,7 @@ export function getModeColumnLabels(
     if (!result.sources.size) return undefined;
     return new Map([...result.sources].map(([id, source]): [string, ModeColumnLabel] => {
         const name = options.filter(option => source.requiredModeIds.includes(option.id)).map(option => option.name).join(' + ');
-        if (source.direct) return [id, { name: t('directLabel'), description: t('direct'), direct: true }];
+        if (source.direct) return [id, { name: t('directLabel'), description: t('direct'), warning: true }];
         return [id, {
             name,
             description: t(source.replaced ? 'replaced' : 'added', { modes: name }),

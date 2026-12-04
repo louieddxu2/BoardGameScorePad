@@ -17,9 +17,8 @@ import { sessionHasPlayData } from '../../../hooks/sessionRecords';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
-import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
-import { saveModeColumn, useScoreboardModeEditing } from './useScoreboardModeEditing';
-import { findAmbiguousReplacement } from '../../../utils/scoreboardModes';
+import type { ColumnModeAssignment, ModeOptionsChange } from '../../shared/column-editor/ColumnModePicker';
+import { deleteModeOption, saveModeColumn, saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
 
 interface SessionViewProps {
   session: GameSession;
@@ -339,13 +338,8 @@ export const useSessionEvents = (
     const colId = uiState.editingColumn.id;
     const modeEdit = assignment && (assignment.requiredModeIds.length > 0 || !template.columns.some(col => col.id === colId));
     if (modeEdit) {
-      const result = saveModeColumn(template, uiState.editingColumn, updates, assignment);
-      if (result.error) {
-        showToast({ message: modeEditor.error(result.error, { name: result.name ?? '' }), type: 'error' });
-        return;
-      }
       try {
-        await onUpdateTemplate(result.template!);
+        await onUpdateTemplate(saveModeColumn(template, uiState.editingColumn, updates, assignment));
         props.onPreviewModes?.(assignment.requiredModeIds);
         setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
       } catch {
@@ -356,12 +350,6 @@ export const useSessionEvents = (
 
     if (updates.copySource && updates.name !== updates.copySource.generatedName) updates = { ...updates, copySource: undefined };
     const nextTemplate = { ...template, columns: template.columns.map(col => col.id === colId ? { ...col, ...updates } : col) };
-    // Renaming a row so the base game has two with a replaced name would leave expansions guessing.
-    const conflict = findAmbiguousReplacement(nextTemplate);
-    if (conflict !== undefined && conflict !== findAmbiguousReplacement(template)) {
-      showToast({ message: modeEditor.error('conflict', { name: conflict }), type: 'error' });
-      return;
-    }
 
     // [New] Data Copy Logic (Single <=> Multi)
     // Perform copy ONLY when mode is explicitly toggled.
@@ -400,6 +388,20 @@ export const useSessionEvents = (
 
     onUpdateTemplate(nextTemplate);
     setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
+  };
+
+  /** Expansion list edits from the editor's picker are stored at once, apart from the row being edited. */
+  const handleModeOptionsChange = async (change: ModeOptionsChange): Promise<GameTemplate | undefined> => {
+    const next = change.type === 'save'
+      ? saveModeOptions(template, change.options)
+      : deleteModeOption(template, change.id, change.keepRows);
+    try {
+      await onUpdateTemplate(next);
+      return next;
+    } catch {
+      showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
+      return undefined;
+    }
   };
 
   const handleDeleteColumn = async (columnId: string) => {
@@ -537,6 +539,7 @@ export const useSessionEvents = (
     handlePlayerNameSubmit,
     handleSaveColumn,
     handleDeleteColumn,
+    handleModeOptionsChange,
     describeModeAssignment: modeEditor.describe,
     handleAddBlankColumn,
     handleCopyColumns,
