@@ -23,6 +23,12 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
+      { kind: 'new', zh: '計分板可以加入擴充。在項目編輯畫面左下角的「擴充」建立、改名或刪除擴充，並設定項目在哪些擴充啟用時新增或替換原版的同名項目；同一群組的擴充只能選一個。遊玩時在項目下方切換擴充，替換的項目與原版同單位且都只填一個數量時，會沿用已填的數量。',
+        en: 'Scoreboards can have expansions. Use Expansions at the bottom left of the item editor to create, rename or delete them, and set which items are added, or replace the same-named base item, when they are active; only one expansion per group can be active. Switch expansions below the items during play; a replacement keeps the quantity already entered when both items use the same unit and take a single quantity.' },
+      { kind: 'new', zh: '擴充的規則無法決定某個項目時（例如原版有兩個同名項目），該項目在遊玩時改為直接填分數；編輯模式會在那一列標出問題，並在項目編輯畫面說明怎麼修正。',
+        en: 'When expansion rules cannot decide an item (for example, the base game has two items with that name), the item takes points directly during play; in edit mode the row is flagged and the item editor explains how to fix it.' },
+      { kind: 'new', zh: '多人同步時，房主切換擴充或修改計分板而讓你剛才的輸入無法套用時，會跳出提示。',
+        en: 'In multiplayer, you are told when the host changed the expansions or the scoreboard so that your last entry could not be applied.' },
       { kind: 'improved', zh: '歷史紀錄裡相同的計分板只儲存一份，減少佔用的空間。之前儲存的紀錄，可透過匯出再匯入 ZIP 備份轉換。',
         en: 'History stores identical scoreboards only once, using less storage. Earlier records are converted when you export and re-import a ZIP backup.' },
       { kind: 'fixed', zh: '從雲端還原時，寫入失敗的歷史紀錄會算成失敗，不再算成成功。',
