@@ -122,4 +122,13 @@ describe('scoreboard expansions', () => {
         const result = applyScoreValuePatch({ ...play, enabledModeIds: ['d'] }, board, patch);
         expect(result).toMatchObject({ ok: true, session: { players: [{ totalScore: 7, scores: { shards: { parts: [6] } } }] } });
     });
+
+    it('keeps a selected expansion while it has no rows, so adding one back applies it again', () => {
+        const empty: GameTemplate = { ...board, scoreboardModes: { options, columns: [] } };
+        const kept = calculateScoreSession({ ...play, enabledModeIds: ['a'] }, empty);
+        expect(kept.enabledModeIds).toEqual(['a']);
+        expect(kept.players[0].totalScore).toBe(6);
+        expect(calculateScoreSession(kept, board).players[0].totalScore).toBe(calculateScoreSession({ ...play, enabledModeIds: ['a'] }, board).players[0].totalScore);
+        expect(calculateScoreSession({ ...play, enabledModeIds: ['removed'] }, empty).enabledModeIds).toEqual([]);
+    });
 });

@@ -26,6 +26,8 @@ const messages = {
         originalConflict: '原版已有「{name}」。請先改名再移回原版。',
         saveFailed: '無法儲存計分項目。',
         modeChangeFailed: '無法切換本局模式。',
+        pending: '尚未套用',
+        pendingConflict: '這個組合無法決定「{name}」的計分方式，暫不套用。可繼續選擇其他擴充。',
         notScored: '本局不計分',
     },
     en: {
@@ -51,6 +53,8 @@ const messages = {
         originalConflict: '“{name}” already exists in the base game. Rename it before moving it back.',
         saveFailed: 'Could not save the score item.',
         modeChangeFailed: 'Could not switch play modes.',
+        pending: 'Not applied',
+        pendingConflict: 'This combination has conflicting rules for “{name}”, so it is not applied yet. You can keep selecting expansions.',
         notScored: 'Not scored in this play',
     },
 };

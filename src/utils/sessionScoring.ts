@@ -1,7 +1,7 @@
 import type { GameSession, GameTemplate } from '../types';
 import { calculatePlayerTotal } from './scoring';
 import { calculateWinners } from './templateUtils';
-import { getPlayableModeOptions, getScoringTemplate, normalizeModeIds } from './scoreboardModes';
+import { getScoringTemplate, normalizeModeIds } from './scoreboardModes';
 
 /** Pure derivation: receiving or restoring a board must not invent an edit timestamp. */
 export const calculateScoreSession = (
@@ -10,7 +10,9 @@ export const calculateScoreSession = (
   previouslyCalculated?: GameSession,
 ): GameSession => {
   if (template.scoreboardModes || session.enabledModeIds) {
-    session = { ...session, enabledModeIds: normalizeModeIds(getPlayableModeOptions(template.scoreboardModes), session.enabledModeIds) };
+    // Keep a selected expansion while it has no rows, so adding one back applies it again;
+    // resolving the scoring template ignores it until then.
+    session = { ...session, enabledModeIds: normalizeModeIds(template.scoreboardModes?.options ?? [], session.enabledModeIds) };
   }
   // Callers may reuse results only while the scoring template is unchanged.
   // Host totals/winners are deliberately excluded from this comparison.

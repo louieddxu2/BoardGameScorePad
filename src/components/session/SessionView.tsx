@@ -33,18 +33,14 @@ import { createPlayerSessionCapabilities, hostSessionCapabilities } from '../../
 import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 import { routeMultiplayerSessionUpdate } from '../../features/multiplayer/multiplayerSessionUpdateRouter';
 import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules';
-import { getPlayableModeOptions, resolveScoreboardModes, toggleMode } from '../../utils/scoreboardModes';
-import { calculateScoreSession } from '../../utils/sessionScoring';
-import { getModeColumnLabels, useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
+import { resolveScoreboardModes } from '../../utils/scoreboardModes';
+import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
 
 const SessionView: React.FC<SessionViewProps> = (props) => {
   const { template, zoomLevel, baseImage } = props;
   const { t: tSession } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
-  const tModes = useScoreboardModesTranslation();
-  const [previewModeIds, setPreviewModeIds] = useState<string[] | null>(null);
-  const modeChangePending = React.useRef(false);
 
   const aiTools = useSessionAiTools();
   const {
@@ -86,18 +82,16 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
   const isModePreview = sessionState.uiState.isEditMode && capabilities.canEditTemplate;
-  const previewing = isModePreview && previewModeIds !== null;
-  const displayedModes = useMemo(() => previewing
-    ? resolveScoreboardModes(template, previewModeIds) : activeModes,
-  [activeModes, previewing, previewModeIds, template]);
-  const displayTemplate = displayedModes.template;
+  const {
+    previewing, displayedModes, displayTemplate, modeOptions, dataSession, modeLabels, selectedModeIds,
+    isSelectionPending, setPreviewModeIds, handleModeSelect, resetModeSelection,
+  } = useSessionScoreboardModes({
+    template, session, activeModes, isModePreview, canManageSession: capabilities.canManageSession,
+    setUiState: sessionState.setUiState,
+    applyModeIds: ids => handleSessionUpdate({ ...session, enabledModeIds: ids }),
+  });
   const canConfigureModes = capabilities.canEditTemplate && !template.hasImage &&
     !template.imageId && !template.cloudImageId && !template.globalVisuals && !baseImage;
-  const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
-  const dataSession = useMemo(() => previewing
-    ? calculateScoreSession({ ...session, enabledModeIds: displayedModes.enabled }, template)
-    : session, [displayedModes.enabled, previewing, session, template]);
-  const modeLabels = getModeColumnLabels(displayedModes, modeOptions, tModes);
   const multiplayerPreviewLabel = capabilities.role === 'host'
     ? 'Multiplayer test: host'
     : `Multiplayer test: player ${session.players.findIndex(player => player.id === capabilities.playerId) + 1}`;
@@ -188,28 +182,6 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
       props.onUpdateSession(canonical, { alreadyPersisted: true });
     }
   }, [managedRoomState?.runtime, props.multiplayerCapabilities, props.multiplayerRoomId, props.onUpdateSession, session]);
-
-  const handleModeSelect = async (id: string) => {
-    if (!capabilities.canManageSession || modeChangePending.current) return;
-    const ids = toggleMode(modeOptions, displayedModes.enabled, id);
-    const conflict = resolveScoreboardModes(template, ids).conflicts[0];
-    if (isModePreview) setPreviewModeIds(ids);
-    if (conflict !== undefined) {
-      showToast({ message: tModes('conflict', { name: conflict }), type: 'error' });
-      if (!isModePreview) return;
-    }
-    setUiState(current => ({ ...current, editingCell: null, editingPlayerId: null, previewValue: 0 }));
-    if (!isModePreview) {
-      modeChangePending.current = true;
-      try {
-        await handleSessionUpdate({ ...session, enabledModeIds: ids });
-      } catch {
-        showToast({ message: tModes('modeChangeFailed'), type: 'error' });
-      } finally {
-        modeChangePending.current = false;
-      }
-    }
-  };
 
   const {
     editingCell,
@@ -408,7 +380,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         onShareMenuToggle={headerActions.onShareMenuToggle}
         onScreenshotRequest={handleScreenshotRequest}
         onToggleEditMode={() => {
-          setPreviewModeIds(null);
+          resetModeSelection();
           headerActions.onToggleEditMode();
         }}
         onUploadImage={headerActions.onUploadImage}
@@ -501,7 +473,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         </div>
       )}
 
-      {showModeBar && <ScoreboardModeBar options={modeOptions} selected={displayedModes.enabled} preview={isModePreview}
+      {showModeBar && <ScoreboardModeBar options={modeOptions} selected={selectedModeIds} preview={isModePreview} pending={isSelectionPending}
         readOnly={!capabilities.canManageSession} bottom={`calc(${occupiedBottom} + 40px)`} onSelect={handleModeSelect} />}
 
       <div className={isAiWorking ? "pointer-events-none opacity-50 select-none filter grayscale-[20%] transition-all duration-300" : ""}>
