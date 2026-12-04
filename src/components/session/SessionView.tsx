@@ -83,8 +83,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
   const isModePreview = sessionState.uiState.isEditMode && capabilities.canEditTemplate;
   const {
-    previewing, displayedModes, displayTemplate, modeOptions, dataSession, modeLabels, selectedModeIds,
-    isSelectionPending, setPreviewModeIds, handleModeSelect, resetModeSelection,
+    previewing, displayedModes, displayTemplate, modeOptions, dataSession, modeLabels,
+    setPreviewModeIds, handleModeSelect, resetModeSelection,
   } = useSessionScoreboardModes({
     template, session, activeModes, isModePreview, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
@@ -473,7 +473,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         </div>
       )}
 
-      {showModeBar && <ScoreboardModeBar options={modeOptions} selected={selectedModeIds} preview={isModePreview} pending={isSelectionPending}
+      {showModeBar && <ScoreboardModeBar options={modeOptions} selected={displayedModes.enabled} preview={isModePreview}
         readOnly={!capabilities.canManageSession} bottom={`calc(${occupiedBottom} + 40px)`} onSelect={handleModeSelect} />}
 
       <div className={isAiWorking ? "pointer-events-none opacity-50 select-none filter grayscale-[20%] transition-all duration-300" : ""}>

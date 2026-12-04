@@ -207,30 +207,30 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['a'] }));
   });
 
-  it('keeps a conflicting expansion selection waiting until a later one makes it valid', async () => {
+  it('applies a conflicting expansion selection with the item switched to direct point entry', async () => {
     const template = makeTemplate();
     const base = template.columns[0];
     const variant = (id: string, requiredModeIds: string[], factor: number) => ({
       requiredModeIds, column: { ...base, id, formula: 'a1×c1', constants: { c1: factor } },
     });
     template.scoreboardModes = {
-      options: [{ id: 'a', name: 'Expansion A' }, { id: 'b', name: 'Expansion B' }, { id: 'c', name: 'Expansion C' }],
-      // Any two together conflict over Column 1; all three have their own rule.
-      columns: [variant('v-a', ['a'], 2), variant('v-b', ['b'], 3), variant('v-c', ['c'], 4), variant('v-abc', ['a', 'b', 'c'], 5)],
+      options: [{ id: 'a', name: 'Expansion A' }, { id: 'b', name: 'Expansion B' }],
+      // No rule says how Column 1 scores when both are active.
+      columns: [variant('v-a', ['a'], 2), variant('v-b', ['b'], 3)],
     };
     const session = { ...makeSession(), enabledModeIds: ['a'] };
     const onUpdateSession = vi.fn();
     localStorage.setItem('app_edit_mode', 'false');
-    renderSession({ template, session, onUpdateSession });
+    const view = renderSession({ template, session, onUpdateSession });
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion B' })); });
-    expect(onUpdateSession).not.toHaveBeenCalled();
-    expect(screen.getByText('Not applied')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Expansion B' })).toHaveAttribute('aria-pressed', 'true');
+    expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['a', 'b'] }));
+    expect(await screen.findByText('This combination has no rule for “Column 1”, so enter its points directly.')).toBeInTheDocument();
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion C' })); });
-    expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['a', 'b', 'c'] }));
-    expect(screen.queryByText('Not applied')).toBeNull();
+    view.unmount();
+    renderSession({ template, session: { ...session, enabledModeIds: ['a', 'b'] } });
+    expect(document.getElementById('row-col-1~direct')).toBeInTheDocument();
+    expect(screen.getByTitle('Conflicting rules · enter points directly')).toBeInTheDocument();
   });
 
   it('opens a header menu only after the title history entry is gone', async () => {

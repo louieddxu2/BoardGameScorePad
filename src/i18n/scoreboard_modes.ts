@@ -26,8 +26,8 @@ const messages = {
         originalConflict: '原版已有「{name}」。請先改名再移回原版。',
         saveFailed: '無法儲存計分項目。',
         modeChangeFailed: '無法切換本局模式。',
-        pending: '尚未套用',
-        pendingConflict: '這個組合無法決定「{name}」的計分方式，暫不套用。可繼續選擇其他擴充。',
+        direct: '規則衝突 · 直接輸入分數',
+        directNotice: '這個組合沒有「{name}」的規則，改為直接輸入分數。',
         notScored: '本局不計分',
     },
     en: {
@@ -53,8 +53,8 @@ const messages = {
         originalConflict: '“{name}” already exists in the base game. Rename it before moving it back.',
         saveFailed: 'Could not save the score item.',
         modeChangeFailed: 'Could not switch play modes.',
-        pending: 'Not applied',
-        pendingConflict: 'This combination has conflicting rules for “{name}”, so it is not applied yet. You can keep selecting expansions.',
+        direct: 'Conflicting rules · enter points directly',
+        directNotice: 'This combination has no rule for “{name}”, so enter its points directly.',
         notScored: 'Not scored in this play',
     },
 };
@@ -81,7 +81,7 @@ export function getModeColumnLabels(
         const name = options.filter(option => source.requiredModeIds.includes(option.id)).map(option => option.name).join(' + ');
         return [id, {
             name,
-            description: t(source.replaced ? 'replaced' : 'added', { modes: name }),
+            description: source.direct ? t('direct') : t(source.replaced ? 'replaced' : 'added', { modes: name }),
             notScored: source.column.isScoring ? undefined : t('notScored'),
         }];
     }));

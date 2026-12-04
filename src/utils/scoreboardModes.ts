@@ -30,7 +30,12 @@ interface ModeColumnSource {
     column: ScoreColumn;
     requiredModeIds: string[];
     replaced: boolean;
+    /** Several active expansions set different rules for this item, so points are entered directly. */
+    direct?: boolean;
 }
+
+/** Suffix of the row used when expansions conflict; its points are kept apart from any quantity. */
+export const DIRECT_INPUT_SUFFIX = '~direct';
 
 export function getPlayableModeOptions(config: ScoreboardModes | undefined): readonly ScoreboardMode[] {
     if (!config) return [];
@@ -41,6 +46,15 @@ export function getPlayableModeOptions(config: ScoreboardModes | undefined): rea
 export function getDefinedColumns(template: GameTemplate): ScoreColumn[] {
     const config = template.scoreboardModes;
     return config?.columns.length ? [...template.columns, ...config.columns.map(entry => entry.column)] : template.columns;
+}
+
+/** Columns a play may hold input for: every defined row plus the direct-entry row each can turn into. */
+export function getInputColumns(template: GameTemplate): ScoreColumn[] {
+    const defined = getDefinedColumns(template);
+    if (!template.scoreboardModes?.columns.length) return defined;
+    return [...defined, ...defined.map(column => ({
+        id: `${column.id}${DIRECT_INPUT_SUFFIX}`, name: column.name, formula: 'a1', inputType: 'keypad' as const, isScoring: true,
+    }))];
 }
 
 export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {
@@ -75,10 +89,13 @@ export function canShareModeInput(first: ScoreColumn, second: ScoreColumn): bool
 
 export function resolveScoreboardModes(template: GameTemplate, ids: readonly string[] = EMPTY_MODE_IDS) {
     const sources = new Map<string, ModeColumnSource>();
+    /** Items that cannot be resolved at all: the base game has several rows with that name. */
     const conflicts: string[] = [];
+    /** Items whose active expansions disagree; they become direct point entry. */
+    const directInputs: string[] = [];
     const config = template.scoreboardModes;
     const enabled = normalizeModeIds(getPlayableModeOptions(config), ids);
-    if (!config || !enabled.length) return { template, sources, conflicts, enabled };
+    if (!config || !enabled.length) return { template, sources, conflicts, directInputs, enabled };
 
     const active = config.columns.filter(entry => entry.requiredModeIds.length > 0 && covers(entry.requiredModeIds, enabled));
     const groups = new Map<string, typeof active>();
@@ -94,12 +111,34 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
         const baseRows = template.columns.filter(column => column.name === name);
         const winners = entries.filter(entry => !entries.some(other =>
             other.requiredModeIds.length > entry.requiredModeIds.length && covers(entry.requiredModeIds, other.requiredModeIds)));
-        if (baseRows.length > 1 || winners.length !== 1) {
+        if (baseRows.length > 1) {
             conflicts.push(name);
             continue;
         }
-        const winner = winners[0];
         const base = baseRows[0];
+        if (winners.length !== 1) {
+            // No rule covers this combination: score the item by entering points directly.
+            // The ID depends only on the board, so typed points survive switching expansions.
+            directInputs.push(name);
+            const owner = base ?? config.columns.find(entry => entry.column.name === name)!.column;
+            const column: ScoreColumn = {
+                id: `${owner.id}${DIRECT_INPUT_SUFFIX}`, name, formula: 'a1', inputType: 'keypad',
+                isScoring: true, rounding: 'none', ...(owner.color ? { color: owner.color } : {}),
+            };
+            if (base) resolved[resolved.indexOf(base)] = column;
+            else resolved.push(column);
+            if (base) aliases.set(base.id, column.id);
+            for (const entry of entries) aliases.set(entry.column.id, column.id);
+            sources.set(column.id, {
+                // Editing this row opens the definition it stands in for.
+                column: base ?? winners[0].column,
+                requiredModeIds: [...new Set(winners.flatMap(entry => entry.requiredModeIds))],
+                replaced: !!base,
+                direct: true,
+            });
+            continue;
+        }
+        const winner = winners[0];
         const anchor = base && canShareModeInput(base, winner.column) ? base
             : config.columns.find(entry => canShareModeInput(entry.column, winner.column))?.column;
         const column = anchor && anchor.id !== winner.column.id ? { ...winner.column, id: anchor.id } : winner.column;
@@ -121,7 +160,7 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
             key, { ...value, id: aliases.get(value.id) ?? value.id },
         ])) };
     });
-    return { template: { ...template, columns }, sources, conflicts, enabled };
+    return { template: { ...template, columns }, sources, conflicts, directInputs, enabled };
 }
 
 export function getScoringTemplate(template: GameTemplate, ids?: readonly string[]): GameTemplate {

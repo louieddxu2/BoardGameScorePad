@@ -3,7 +3,7 @@ import { imageService } from '../services/imageService';
 import { migrateTemplate, migrateScores } from '../utils/dataMigration';
 import { calculateWinners, createVirtualTemplate } from '../utils/templateUtils';
 import { calculateScoreSession } from '../utils/sessionScoring';
-import { getDefinedColumns } from '../utils/scoreboardModes';
+import { getInputColumns } from '../utils/scoreboardModes';
 
 /** Prepare a resumed session without publishing partial or obsolete UI state. */
 export const loadSessionActivation = async (
@@ -27,7 +27,7 @@ export const loadSessionActivation = async (
         );
     }
     const migratedTemplate = migrateTemplate(template);
-    const definedColumns = getDefinedColumns(migratedTemplate);
+    const definedColumns = getInputColumns(migratedTemplate);
     // Keep legacy score formats and missing identity fields compatible on resume.
     session.players = session.players.map(player => ({
         ...player, scores: migrateScores(player.scores, { columns: definedColumns }),

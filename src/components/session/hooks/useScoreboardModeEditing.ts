@@ -36,7 +36,9 @@ export function saveModeColumn(
             ? { options: assignment.options, columns: conditional }
             : undefined,
     };
-    const conflict = resolveScoreboardModes(next, assignment.requiredModeIds).conflicts[0];
+    // A rule that ties with another for exactly its own expansions could never apply.
+    const resolved = resolveScoreboardModes(next, assignment.requiredModeIds);
+    const conflict = resolved.conflicts[0] ?? resolved.directInputs[0];
     return conflict === undefined ? { template: next } : { error: 'conflict' as const, name: conflict };
 }
 

@@ -54,14 +54,23 @@ describe('scoreboard expansions', () => {
         expect(calculateScoreSession({ ...play, enabledModeIds: result.enabled }, board).players[0].totalScore).toBe(29);
     });
 
-    it('rejects ambiguous overlaps and keeps the base rule available', () => {
+    it('turns an item into direct point entry when active expansions disagree, keeping those points on reload', async () => {
         const config = board.scoreboardModes!;
         const withoutCombination = {
             ...board, scoreboardModes: { ...config, columns: config.columns.filter(entry => entry.requiredModeIds.length === 1) },
         };
         const result = resolveScoreboardModes(withoutCombination, ['b', 'a']);
-        expect(result.conflicts).toEqual(['Shards']);
-        expect(result.template.columns[0]).toBe(shards);
+        expect(result.conflicts).toEqual([]);
+        expect(result.directInputs).toEqual(['Shards']);
+        expect(result.template.columns[0]).toMatchObject({ id: 'shards~direct', name: 'Shards', formula: 'a1', inputType: 'keypad' });
+        expect(result.sources.get('shards~direct')).toMatchObject({ column: shards, direct: true, replaced: true });
+
+        const typed = { ...play, enabledModeIds: ['a', 'b'], players: [{ ...play.players[0], scores: { ...play.players[0].scores, 'shards~direct': { parts: [20] } } }] };
+        const loaded = await loadSessionActivation(typed, async () => withoutCombination, () => true);
+        expect(loaded!.session.players[0].scores['shards~direct']).toEqual({ parts: [20] });
+        // The quantity under the base row is untouched and counts again once the conflict is gone.
+        expect(loaded!.session.players[0].scores.shards).toEqual({ parts: [6] });
+        expect(calculateScoreSession({ ...loaded!.session, enabledModeIds: [] }, withoutCombination).players[0].totalScore).toBe(6);
     });
 
     it('uses the same quantity for base points, lookups and multipliers, with separate input for a different unit', async () => {
