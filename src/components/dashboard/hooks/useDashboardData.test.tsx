@@ -184,4 +184,22 @@ describe('useDashboardData recent shortcuts', () => {
     expect(result.current.pinnedTemplates).toHaveLength(6);
     expect(result.current.recentTemplates).toHaveLength(0);
   });
+
+  it('filters games in progress by the home search, keeping their latest-first order', () => {
+    const session = (id: string, name: string, time: number) => ({ id, name, templateId: id, startTime: time, players: [], status: 'active' as const });
+    const props = {
+      userTemplates: [], systemTemplates: [], pinnedIds: [], recentlyPlayedGames: [], activeSessionIds: [],
+      activeSessions: [session('a', 'Shard City', 1), session('b', 'Carcassonne', 2), session('c', 'Shard Harbor', 3)],
+      getSessionPreview: vi.fn(() => null),
+    };
+    const { result, rerender } = renderHook(
+      ({ searchQuery }) => useDashboardData({ ...props, searchQuery }),
+      { initialProps: { searchQuery: '' } },
+    );
+    expect(result.current.sortedActiveSessions.map(item => item.id)).toEqual(['c', 'b', 'a']);
+    rerender({ searchQuery: 'Shard' });
+    expect(result.current.sortedActiveSessions.map(item => item.id)).toEqual(['c', 'a']);
+    rerender({ searchQuery: 'zzzz' });
+    expect(result.current.sortedActiveSessions).toEqual([]);
+  });
 });

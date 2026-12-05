@@ -4,6 +4,7 @@ import { GameTemplate, GameSession, ScoringRule } from '../../../types';
 import { DATA_LIMITS } from '../../../dataLimits';
 import { createVirtualTemplate } from '../../../utils/templateUtils';
 import type { GameOption } from '../../../features/game-selector/types';
+import { searchService } from '../../../services/searchService';
 
 export interface RecentTemplateShortcut {
   template: GameTemplate;
@@ -37,15 +38,18 @@ export const useDashboardData = ({
   const templatesById = useMemo(() => new Map(allTemplates.map(template => [template.id, template])), [allTemplates]);
 
   // 1. Active Sessions
-  // 直接對 Session 進行時間排序，完全不依賴 Template 資料
+  // 直接對 Session 進行時間排序，完全不依賴 Template 資料；搜尋時與遊戲庫用同樣方式比對名稱
   const sortedActiveSessions = useMemo(() => {
       if (!activeSessions) return [];
-      return [...activeSessions].sort((a, b) => {
+      const sorted = [...activeSessions].sort((a, b) => {
           const timeA = a.lastUpdatedAt || a.startTime;
           const timeB = b.lastUpdatedAt || b.startTime;
           return timeB - timeA;
       });
-  }, [activeSessions]);
+      if (!isSearching) return sorted;
+      const matched = new Set(searchService.search(sorted, searchQuery, [{ name: 'name', weight: 1 }]));
+      return sorted.filter(session => matched.has(session));
+  }, [activeSessions, isSearching, searchQuery]);
 
   // 2. Pinned
   const pinnedTemplates = useMemo(() => {
