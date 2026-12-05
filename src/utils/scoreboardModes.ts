@@ -14,6 +14,7 @@ export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[
     const ids = options.map(option => option?.id);
     if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0 &&
         (option.group == null || typeof option.group === 'string'))) return false;
+    if (value.order !== undefined && !(Array.isArray(value.order) && value.order.every(id => typeof id === 'string'))) return false;
     const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));
     return value.columns.every(entry => {
         if (!isObject(entry) || !isModeIdList(entry.requiredModeIds) || !entry.requiredModeIds.length ||
@@ -55,6 +56,61 @@ export function getInputColumns(template: GameTemplate): ScoreColumn[] {
     return [...defined, ...defined.map(column => ({
         id: `${column.id}${DIRECT_INPUT_SUFFIX}`, name: column.name, formula: 'a1', inputType: 'keypad' as const, isScoring: true,
     }))];
+}
+
+/** The whole item table's order: the stored order, then any rows it does not list (base first). */
+export function getRowOrder(template: GameTemplate): string[] {
+    const ids = getDefinedColumns(template).map(column => column.id);
+    const known = new Set(ids);
+    const stored = (template.scoreboardModes?.order ?? []).filter(id => known.has(id));
+    const listed = new Set(stored);
+    return [...stored, ...ids.filter(id => !listed.has(id))];
+}
+
+const byOrder = <T>(items: T[], order: readonly string[], key: (item: T) => string): T[] => {
+    const rank = new Map(order.map((id, index) => [id, index]));
+    return items
+        .map((item, index) => ({ item, index, at: rank.get(key(item)) ?? Number.MAX_SAFE_INTEGER }))
+        .sort((left, right) => left.at - right.at || left.index - right.index)
+        .map(entry => entry.item);
+};
+
+/** Stores `order` as the table order and keeps both stored lists sorted by it. */
+export function withRowOrder(template: GameTemplate, order: readonly string[]): GameTemplate {
+    const config = template.scoreboardModes;
+    const columns = byOrder(template.columns, order, column => column.id);
+    if (!config) return { ...template, columns };
+    const known = new Set(getDefinedColumns(template).map(column => column.id));
+    return {
+        ...template, columns,
+        scoreboardModes: { ...config, columns: byOrder(config.columns, order, entry => entry.column.id), order: order.filter(id => known.has(id)) },
+    };
+}
+
+/**
+ * Applies a drag-reorder of the rows on screen (given as table keys, in their new order) to the
+ * whole table: those rows swap among their own places and hidden rows stay where they are.
+ */
+export function moveShownRows(template: GameTemplate, shownKeys: readonly string[]): GameTemplate {
+    const order = getRowOrder(template);
+    const shown = new Set(shownKeys);
+    const queue = shownKeys.filter(id => order.includes(id));
+    const next = order.map(id => shown.has(id) ? queue.shift()! : id);
+    return withRowOrder(template, next);
+}
+
+/** Every row of the table at once (base and all expansions), for arranging and reviewing it. */
+export function resolveAllRows(template: GameTemplate, enabled: readonly string[] = EMPTY_MODE_IDS) {
+    const config = template.scoreboardModes;
+    const sources = new Map<string, ModeColumnSource>();
+    const orderKeys = new Map<string, string>();
+    for (const entry of config?.columns ?? []) {
+        const replaced = template.columns.some(column => column.name === entry.column.name);
+        sources.set(entry.column.id, { column: entry.column, requiredModeIds: entry.requiredModeIds, replaced });
+    }
+    const columns = byOrder(getDefinedColumns(template), getRowOrder(template), column => column.id);
+    for (const column of columns) orderKeys.set(column.id, column.id);
+    return { template: { ...template, columns }, sources, directInputs: [] as string[], enabled: [...enabled], orderKeys };
 }
 
 export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {
@@ -100,9 +156,11 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
     const sources = new Map<string, ModeColumnSource>();
     /** Items no single rule decides (rules tie, or the base game has that name twice); they take points directly. */
     const directInputs: string[] = [];
+    /** Each shown row's place in the table order: a replacement takes the place of the row it replaces. */
+    const orderKeys = new Map<string, string>();
     const config = template.scoreboardModes;
     const enabled = normalizeModeIds(getPlayableModeOptions(config), ids);
-    if (!config || !enabled.length) return { template, sources, directInputs, enabled };
+    if (!config || !enabled.length) return { template, sources, directInputs, enabled, orderKeys };
 
     const active = config.columns.filter(entry => entry.requiredModeIds.length > 0 && covers(entry.requiredModeIds, enabled));
     const groups = new Map<string, typeof active>();
@@ -136,6 +194,7 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
                 aliases.set(row.id, column.id);
             }
             for (const entry of entries) aliases.set(entry.column.id, column.id);
+            orderKeys.set(column.id, owner.id);
             sources.set(column.id, {
                 // Editing this row opens the definition it stands in for.
                 column: base ?? winners[0].column,
@@ -153,13 +212,16 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
         else resolved.push(column);
         if (base) aliases.set(base.id, column.id);
         for (const entry of entries) aliases.set(entry.column.id, column.id);
+        // An added row sits where its first definition (the one holding its quantity) is placed.
+        orderKeys.set(column.id, base ? base.id : column.id);
         sources.set(column.id, {
             ...winner,
             replaced: !!base,
         });
     }
 
-    const columns = resolved.map(column => {
+    const order = getRowOrder(template);
+    const columns = byOrder(resolved, order, column => orderKeys.get(column.id) ?? column.id).map(column => {
         if (!column.variableMap) return column;
         const entries = Object.entries(column.variableMap);
         if (!entries.some(([, value]) => aliases.has(value.id) && aliases.get(value.id) !== value.id)) return column;
@@ -167,7 +229,7 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
             key, { ...value, id: aliases.get(value.id) ?? value.id },
         ])) };
     });
-    return { template: { ...template, columns }, sources, directInputs, enabled };
+    return { template: { ...template, columns }, sources, directInputs, enabled, orderKeys };
 }
 
 export function getScoringTemplate(template: GameTemplate, ids?: readonly string[]): GameTemplate {

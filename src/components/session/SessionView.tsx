@@ -33,7 +33,7 @@ import { createPlayerSessionCapabilities, hostSessionCapabilities } from '../../
 import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 import { routeMultiplayerSessionUpdate } from '../../features/multiplayer/multiplayerSessionUpdateRouter';
 import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules';
-import { resolveScoreboardModes } from '../../utils/scoreboardModes';
+import { moveShownRows, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import { useMultiplayerInputNotice } from './hooks/useMultiplayerInputNotice';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
@@ -82,7 +82,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
-  const { modeOptions, modeLabels, handleModeSelect, enableModes } = useSessionScoreboardModes({
+  const { modeOptions, modeLabels, gridModes, showAll, toggleShowAll, handleModeSelect, enableModes } = useSessionScoreboardModes({
     template, session, activeModes, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
     applyModeIds: (ids, play) => handleSessionUpdate({ ...play, enabledModeIds: ids }),
@@ -403,10 +403,10 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
         <ScoreGrid
           session={session}
-          template={displayTemplate}
+          template={gridModes.template}
           editingCell={editingCell}
           editingPlayerId={editingPlayerId}
-          onCellClick={handleCellClickSafe}
+          onCellClick={showAll ? toggleShowAll : handleCellClickSafe}
           onPlayerHeaderClick={(playerId, event) => {
             if (capabilities.role === 'player') {
               props.onRequestMultiplayerPlayerClaim?.(playerId);
@@ -417,8 +417,11 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           }}
           canManageParticipantClaims={capabilities.role === 'player'}
           onColumnHeaderClick={(event, column) =>
-            handleColumnHeaderClickSafe(event, activeModes.sources.get(column.id)?.column ?? column)}
-          onUpdateTemplate={capabilities.canEditTemplate ? handleTemplateUpdate : () => undefined}
+            handleColumnHeaderClickSafe(event, gridModes.sources.get(column.id)?.column ?? column)}
+          // Dragging rows reorders the whole item table, base and expansion rows alike.
+          onUpdateTemplate={capabilities.canEditTemplate
+            ? next => handleTemplateUpdate(moveShownRows(template, next.columns.map(column => gridModes.orderKeys.get(column.id) ?? column.id)))
+            : () => undefined}
           onAddColumn={capabilities.canEditTemplate ? eventHandlers.handleAddBlankColumn : () => undefined}
           onOpenBatchAdd={capabilities.canEditTemplate && !isAiWorking ? () => {
             setUiState(prev => ({ ...prev, isAddColumnModalOpen: true }));
@@ -444,9 +447,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           editablePlayerIds={capabilities.role === 'player' ? capabilities.playerIds : undefined}
           rulesEntry={gameRules.entry}
           columnModeLabels={modeLabels}
-          canReorderColumns={!activeModes.enabled.length}
           renderModeBar={showModeBar ? width => (
-            <ScoreboardModeBar options={modeOptions} selected={activeModes.enabled}
+            <ScoreboardModeBar options={modeOptions} selected={activeModes.enabled} showAll={showAll} onToggleShowAll={toggleShowAll}
               readOnly={!capabilities.canManageSession} width={width} onSelect={handleModeSelect} />
           ) : undefined}
         />

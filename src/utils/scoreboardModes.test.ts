@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacements, isScoreboardModes, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+import { findAmbiguousReplacements, getRowOrder, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -119,6 +119,37 @@ describe('scoreboard expansions', () => {
         const moved = saveModeColumn(simple, coins, { name: 'Harbor coins' }, { options, requiredModeIds: ['a'] });
         expect(moved.columns).toEqual([shards]);
         expect(moved.scoreboardModes!.columns).toEqual([{ requiredModeIds: ['a'], column: { ...coins, name: 'Harbor coins' } }]);
+    });
+
+    it('keeps one order for the whole table: rows reorder with expansions on, and keep their place when moved', () => {
+        const coins: ScoreColumn = { ...shards, id: 'coins', name: 'Coins' };
+        const sets: ScoreColumn = { ...shards, id: 'sets', name: 'Sets' };
+        const harbor: ScoreColumn = { ...shards, id: 'harbor', name: 'Harbor' };
+        const table: GameTemplate = {
+            ...board, columns: [shards, coins, sets],
+            scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: harbor }] },
+        };
+        const ids = (template: GameTemplate, modes: string[]) => resolveScoreboardModes(template, modes).template.columns.map(column => column.id);
+        expect(ids(table, ['a'])).toEqual(['shards', 'coins', 'sets', 'harbor']);
+
+        // Drag the expansion row to the top while it is shown; the base order stays as it was.
+        const moved = moveShownRows(table, ['harbor', 'shards', 'coins', 'sets']);
+        expect(ids(moved, ['a'])).toEqual(['harbor', 'shards', 'coins', 'sets']);
+        expect(ids(moved, [])).toEqual(['shards', 'coins', 'sets']);
+        // Reordering only the base rows leaves the hidden expansion row in its place.
+        const swapped = moveShownRows(moved, ['sets', 'coins', 'shards']);
+        expect(getRowOrder(swapped)).toEqual(['harbor', 'sets', 'coins', 'shards']);
+
+        // Moving a base item into an expansion and back keeps its position.
+        const assignment = { options, requiredModeIds: ['b'] };
+        const out = saveModeColumn(table, coins, {}, assignment);
+        expect(out.columns.map(column => column.id)).toEqual(['shards', 'sets']);
+        const back = saveModeColumn(out, coins, {}, { options, requiredModeIds: [] });
+        expect(back.columns.map(column => column.id)).toEqual(['shards', 'coins', 'sets']);
+
+        const all = resolveAllRows(moved);
+        expect(all.template.columns.map(column => column.id)).toEqual(['harbor', 'shards', 'coins', 'sets']);
+        expect(all.sources.get('harbor')).toMatchObject({ requiredModeIds: ['a'], replaced: false });
     });
 
     it('saves layouts no single rule decides and plays those items by direct point entry', () => {

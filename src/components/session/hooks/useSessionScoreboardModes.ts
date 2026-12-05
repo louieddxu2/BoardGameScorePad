@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import type { GameSession, GameTemplate } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
-import { findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
+import { findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveAllRows, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
 
@@ -29,16 +29,20 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   const t = useScoreboardModesTranslation();
   const { showToast } = useToast();
   const modeChangePending = useRef(false);
+  /** The whole item table at once, for arranging and reviewing it; score entry pauses meanwhile. */
+  const [showAll, setShowAll] = useState(false);
   // Read when a save finishes, after the board (and possibly this play) has re-rendered.
   const latest = useRef({ template, session });
   latest.current = { template, session };
 
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
+  const gridModes: ModeResult = useMemo(() => showAll && modeOptions.length
+    ? resolveAllRows(template, activeModes.enabled) : activeModes, [activeModes, modeOptions.length, showAll, template]);
   const modeLabels = useMemo(() => {
-    const labels = getModeColumnLabels(activeModes, modeOptions, t);
+    const labels = getModeColumnLabels(gridModes, modeOptions, t);
     // Flag base rows that share a name an expansion replaces, so the fix is easy to find.
     const ambiguous = findAmbiguousReplacements(template);
-    const flagged = activeModes.template.columns.filter(column => ambiguous.includes(column.name) && !labels?.has(column.id));
+    const flagged = gridModes.template.columns.filter(column => ambiguous.includes(column.name) && !labels?.has(column.id));
     if (!flagged.length) return labels;
     const merged = new Map(labels);
     for (const column of flagged) {
@@ -47,7 +51,7 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     return merged;
     // `t` changes identity every render; the labels only depend on the board and selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeModes, modeOptions, template]);
+  }, [gridModes, modeOptions, template]);
 
   const changeModes = async (ids: string[], board: GameTemplate, play: GameSession) => {
     const { directInputs } = resolveScoreboardModes(board, ids);
@@ -64,12 +68,19 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   };
 
   const handleModeSelect = async (id: string) => {
+    setShowAll(false);
     if (!canManageSession || modeChangePending.current) return;
     // Toggle against every defined expansion so one that has no rows right now stays selected.
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
     const ids = toggleMode(allOptions, applied, id);
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
+  };
+
+  /** Opens or closes the whole-table view; tapping a score cell there closes it. */
+  const toggleShowAll = () => {
+    setShowAll(!showAll);
+    if (!showAll) showToast({ message: t('showAllHint'), type: 'info' });
   };
 
   /** After an item is saved under expansions, turn them on for this play so the item shows. */
@@ -80,10 +91,12 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     const applied = normalizeModeIds(allOptions, play.enabledModeIds);
     const ids = required.reduce((current, modeId) => current.includes(modeId) ? current : toggleMode(allOptions, current, modeId), applied);
     if (sameIds(ids, applied)) return;
-    const added = allOptions.filter(option => ids.includes(option.id) && !applied.includes(option.id)).map(option => option.name);
-    showToast({ message: t('enabledForPlay', { modes: added.join('、') }), type: 'info' });
+    const names = (pick: (id: string) => boolean) => allOptions.filter(option => pick(option.id)).map(option => option.name).join('、');
+    const added = names(id => ids.includes(id) && !applied.includes(id));
+    const removed = names(id => applied.includes(id) && !ids.includes(id));
+    showToast({ message: removed ? t('enabledReplacing', { modes: added, removed }) : t('enabledForPlay', { modes: added }), type: 'info' });
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeLabels, handleModeSelect, enableModes };
+  return { modeOptions, modeLabels, gridModes, showAll: showAll && modeOptions.length > 0, toggleShowAll, handleModeSelect, enableModes };
 }

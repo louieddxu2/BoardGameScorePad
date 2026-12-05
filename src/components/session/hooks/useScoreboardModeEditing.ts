@@ -1,11 +1,19 @@
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { GameTemplate, ScoreboardMode, ScoreColumn } from '../../../types';
 import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
+import { getRowOrder, withRowOrder } from '../../../utils/scoreboardModes';
 
-const withModes = (template: GameTemplate, options: ScoreboardMode[], columns: NonNullable<GameTemplate['scoreboardModes']>['columns']): GameTemplate => ({
-    ...template,
-    scoreboardModes: columns.length || options.length ? { options, columns } : undefined,
-});
+/**
+ * Builds the changed board, keeping every row in its place in the table order of the board before
+ * the change, so an item moved between the base game and an expansion keeps its position.
+ */
+const withModes = (
+    previous: GameTemplate, baseColumns: ScoreColumn[], options: ScoreboardMode[],
+    columns: NonNullable<GameTemplate['scoreboardModes']>['columns'],
+): GameTemplate => withRowOrder({
+    ...previous, columns: baseColumns,
+    scoreboardModes: columns.length || options.length ? { ...previous.scoreboardModes, options, columns } : undefined,
+}, getRowOrder(previous));
 
 /**
  * Stores an edited row under the chosen expansions (or the base game). Always succeeds: a layout
@@ -34,12 +42,12 @@ export function saveModeColumn(
     } else {
         baseColumns = inBase ? baseColumns.map(item => item.id === source.id ? column : item) : [...baseColumns, column];
     }
-    return withModes({ ...template, columns: baseColumns }, assignment.options, conditional);
+    return withModes(template, baseColumns, assignment.options, conditional);
 }
 
 /** Saves the expansion list itself (added, renamed or regrouped), keeping every row. */
 export function saveModeOptions(template: GameTemplate, options: ScoreboardMode[]): GameTemplate {
-    return withModes(template, options, template.scoreboardModes?.columns ?? []);
+    return withModes(template, template.columns, options, template.scoreboardModes?.columns ?? []);
 }
 
 /** Rows that apply only with this expansion among others; used to tell the user what a removal touches. */
@@ -64,7 +72,7 @@ export function deleteModeOption(template: GameTemplate, modeId: string, keepRow
         moved.push(entry.column);
         return [];
     });
-    return withModes({ ...template, columns: [...template.columns, ...moved] }, options, columns);
+    return withModes(template, [...template.columns, ...moved], options, columns);
 }
 
 const sameSet = (left: readonly string[], right: readonly string[]) =>

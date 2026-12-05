@@ -185,6 +185,11 @@ export interface ScoreboardMode {
 export interface ScoreboardModes {
   options: ScoreboardMode[];
   columns: { requiredModeIds: string[]; column: ScoreColumn }[];
+  /**
+   * One order for the whole item table, base and expansion rows together (column IDs).
+   * Rows missing from it follow in their stored order.
+   */
+  order?: string[];
 }
 
 export interface GameTemplate extends GameIdentity {
