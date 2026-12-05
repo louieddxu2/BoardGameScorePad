@@ -45,7 +45,7 @@ export function saveModeColumn(
     return withModes(template, baseColumns, assignment.options, conditional);
 }
 
-/** Saves the expansion list itself (added, renamed or regrouped), keeping every row. */
+/** Saves the expansion list itself (added or renamed), keeping every row. */
 export function saveModeOptions(template: GameTemplate, options: ScoreboardMode[]): GameTemplate {
     return withModes(template, template.columns, options, template.scoreboardModes?.columns ?? []);
 }
@@ -55,24 +55,13 @@ export function countModeRows(template: GameTemplate, modeId: string): number {
     return template.scoreboardModes?.columns.filter(entry => entry.requiredModeIds.includes(modeId)).length ?? 0;
 }
 
-/**
- * Removes an expansion. Its rows are either removed with it or kept without that condition:
- * a row that needed only this expansion returns to the base game.
- */
-export function deleteModeOption(template: GameTemplate, modeId: string, keepRows: boolean): GameTemplate {
+/** Removes an expansion together with every row that needs it. */
+export function deleteModeOption(template: GameTemplate, modeId: string): GameTemplate {
     const config = template.scoreboardModes;
     if (!config) return template;
     const options = config.options.filter(option => option.id !== modeId);
-    const moved: ScoreColumn[] = [];
-    const columns = config.columns.flatMap(entry => {
-        if (!entry.requiredModeIds.includes(modeId)) return [entry];
-        if (!keepRows) return [];
-        const requiredModeIds = entry.requiredModeIds.filter(id => id !== modeId);
-        if (requiredModeIds.length) return [{ ...entry, requiredModeIds }];
-        moved.push(entry.column);
-        return [];
-    });
-    return withModes(template, [...template.columns, ...moved], options, columns);
+    const columns = config.columns.filter(entry => !entry.requiredModeIds.includes(modeId));
+    return withModes(template, template.columns, options, columns);
 }
 
 export interface ModeAssignmentNote {

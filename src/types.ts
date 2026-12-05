@@ -178,8 +178,6 @@ export interface GameIdentity {
 export interface ScoreboardMode {
   id: string;
   name: string;
-  /** Options with the same group are mutually exclusive. */
-  group?: string;
 }
 
 export interface ScoreboardModes {

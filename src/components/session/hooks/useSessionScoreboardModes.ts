@@ -90,12 +90,10 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     if (!canManageSession || modeChangePending.current || !required.length) return;
     const allOptions = board.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, play.enabledModeIds);
-    const ids = required.reduce((current, modeId) => current.includes(modeId) ? current : toggleMode(allOptions, current, modeId), applied);
+    const ids = normalizeModeIds(allOptions, [...applied, ...required]);
     if (sameIds(ids, applied)) return;
-    const names = (pick: (id: string) => boolean) => allOptions.filter(option => pick(option.id)).map(option => option.name).join('、');
-    const added = names(id => ids.includes(id) && !applied.includes(id));
-    const removed = names(id => applied.includes(id) && !ids.includes(id));
-    showToast({ message: removed ? t('enabledReplacing', { modes: added, removed }) : t('enabledForPlay', { modes: added }), type: 'info' });
+    const added = allOptions.filter(option => ids.includes(option.id) && !applied.includes(option.id)).map(option => option.name).join('、');
+    showToast({ message: t('enabledForPlay', { modes: added }), type: 'info' });
     await changeModes(ids, board, play);
   };
 

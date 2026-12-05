@@ -12,8 +12,7 @@ export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[
     if (!isObject(value) || !Array.isArray(value.options) || !Array.isArray(value.columns)) return false;
     const options = value.options;
     const ids = options.map(option => option?.id);
-    if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0 &&
-        (option.group == null || typeof option.group === 'string'))) return false;
+    if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0)) return false;
     if (value.order !== undefined && !(Array.isArray(value.order) && value.order.every(id => typeof id === 'string'))) return false;
     const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));
     return value.columns.every(entry => {
@@ -135,24 +134,16 @@ export function resolveAllRows(template: GameTemplate, enabled: readonly string[
     return { template: { ...template, columns }, sources, directInputs: [] as string[], enabled: [...enabled], orderKeys, fixedRowIds };
 }
 
+/** The selected expansions that still exist, in the board's expansion order. */
 export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {
-    const groups = new Set<string>();
-    return options.filter(option => {
-        if (!ids.includes(option.id) || (option.group && groups.has(option.group))) return false;
-        if (option.group) groups.add(option.group);
-        return true;
-    }).map(option => option.id);
+    return options.filter(option => ids.includes(option.id)).map(option => option.id);
 }
 
+/** Turns one expansion on or off; the empty id (the base game) turns them all off. */
 export function toggleMode(options: readonly ScoreboardMode[], ids: readonly string[], modeId: string): string[] {
-    const target = options.find(option => option.id === modeId);
     if (modeId === '') return [];
-    if (!target) return normalizeModeIds(options, ids);
-    if (ids.includes(modeId)) return normalizeModeIds(options, ids.filter(id => id !== modeId));
-    const remaining = target.group
-        ? options.filter(option => option.group !== target.group && ids.includes(option.id)).map(option => option.id)
-        : ids;
-    return normalizeModeIds(options, [...remaining, modeId]);
+    const next = ids.includes(modeId) ? ids.filter(id => id !== modeId) : [...ids, modeId];
+    return normalizeModeIds(options, next);
 }
 
 const covers = (required: readonly string[], selected: readonly string[]) => required.every(id => selected.includes(id));

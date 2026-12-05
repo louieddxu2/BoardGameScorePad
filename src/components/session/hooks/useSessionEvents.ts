@@ -397,7 +397,7 @@ export const useSessionEvents = (
   const handleModeOptionsChange = async (change: ModeOptionsChange): Promise<GameTemplate | undefined> => {
     const next = change.type === 'save'
       ? saveModeOptions(template, change.options)
-      : deleteModeOption(template, change.id, change.keepRows);
+      : deleteModeOption(template, change.id);
     try {
       await onUpdateTemplate(next);
       return next;

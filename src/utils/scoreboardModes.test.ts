@@ -195,28 +195,22 @@ describe('scoreboard expansions', () => {
         expect(resolveScoreboardModes(tie, ['a']).directInputs).toEqual(['Shards']);
     });
 
-    it('renames and deletes an expansion, keeping or removing its rows', () => {
+    it('renames and deletes an expansion together with its rows', () => {
         const renamed = saveModeOptions(board, options.map(option => option.id === 'a' ? { ...option, name: 'Harbor' } : option));
         expect(renamed.scoreboardModes!.options[0].name).toBe('Harbor');
         expect(renamed.scoreboardModes!.columns).toEqual(board.scoreboardModes!.columns);
 
-        const kept = deleteModeOption(board, 'a', true);
-        expect(kept.scoreboardModes!.options.map(option => option.id)).toEqual(['b', 'c', 'd']);
-        // Rows only for A return to the base game; A+B rows keep their B condition.
-        expect(kept.columns.map(column => column.id)).toEqual(['shards', 'shards-a', 'award-a']);
-        expect(kept.scoreboardModes!.columns.filter(entry => entry.column.id.endsWith('-ab')).map(entry => entry.requiredModeIds))
-            .toEqual([['b'], ['b']]);
-
-        const removed = deleteModeOption(board, 'a', false);
+        const removed = deleteModeOption(board, 'a');
+        expect(removed.scoreboardModes!.options.map(option => option.id)).toEqual(['b', 'c', 'd']);
         expect(removed.columns).toEqual([shards]);
         expect(removed.scoreboardModes!.columns.some(entry => entry.requiredModeIds.includes('a'))).toBe(false);
         expect(removed.scoreboardModes!.columns).toHaveLength(4);
     });
 
-    it('switches one choice in an exclusive group without affecting independent options', () => {
-        const choices = [options[0], { ...options[1], group: 'version' }, { ...options[2], group: 'version' }];
-        expect(toggleMode(choices, ['a', 'b'], 'c')).toEqual(['a', 'c']);
-        expect(toggleMode(choices, ['a', 'c'], 'c')).toEqual(['a']);
+    it('turns expansions on and off independently, and the base game turns them all off', () => {
+        expect(toggleMode(options, ['a', 'b'], 'c')).toEqual(['a', 'b', 'c']);
+        expect(toggleMode(options, ['a', 'c'], 'c')).toEqual(['a']);
+        expect(toggleMode(options, ['a', 'c'], '')).toEqual([]);
         expect(isScoreboardModes(board.scoreboardModes)).toBe(true);
         expect(isScoreboardModes({ options, columns: [{ requiredModeIds: ['missing'], column: shards }] })).toBe(false);
     });

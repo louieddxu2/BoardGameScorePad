@@ -13,7 +13,7 @@ export interface ColumnModeAssignment {
 /** A change to the expansion list itself, stored at once rather than with the row being edited. */
 export type ModeOptionsChange =
     | { type: 'save'; options: ScoreboardMode[] }
-    | { type: 'delete'; id: string; keepRows: boolean };
+    | { type: 'delete'; id: string };
 
 interface Props {
     assignment: ColumnModeAssignment;
@@ -116,7 +116,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
 
     /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
     const deleteMode = async (id: string) => {
-        if (await commit({ type: 'delete', id, keepRows: false },
+        if (await commit({ type: 'delete', id },
             { options: options.filter(option => option.id !== id), requiredModeIds: requiredModeIds.filter(item => item !== id) })) {
             setEditing(undefined);
         }

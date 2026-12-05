@@ -33,7 +33,7 @@ it('renames an expansion and deletes one with its items after one confirmation, 
     expect(screen.getByText('Its 2 items will be deleted with “Dragon”.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByLabelText('Dragon')).not.toBeInTheDocument());
-    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'dragon', keepRows: false });
+    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'dragon' });
 });
 
 it('keeps the list unchanged when the change could not be stored', async () => {
@@ -52,5 +52,5 @@ it('deletes an expansion without items at once and offers no exclusive-group fie
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByLabelText('Harbr')).not.toBeInTheDocument());
-    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'harbor', keepRows: false });
+    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'harbor' });
 });
