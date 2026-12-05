@@ -133,11 +133,12 @@ describe('scoreboard expansions', () => {
         expect(ids(table, ['a'])).toEqual(['shards', 'coins', 'sets', 'harbor']);
 
         // Drag the expansion row to the top while it is shown; the base order stays as it was.
-        const moved = moveShownRows(table, ['harbor', 'shards', 'coins', 'sets']);
+        const rows = (...ids: string[]) => ids.map(id => ({ id, key: id }));
+        const moved = moveShownRows(table, rows('harbor', 'shards', 'coins', 'sets'));
         expect(ids(moved, ['a'])).toEqual(['harbor', 'shards', 'coins', 'sets']);
         expect(ids(moved, [])).toEqual(['shards', 'coins', 'sets']);
         // Reordering only the base rows leaves the hidden expansion row in its place.
-        const swapped = moveShownRows(moved, ['sets', 'coins', 'shards']);
+        const swapped = moveShownRows(moved, rows('sets', 'coins', 'shards'));
         expect(getRowOrder(swapped)).toEqual(['harbor', 'sets', 'coins', 'shards']);
 
         // Moving a base item into an expansion and back keeps its position.
@@ -150,6 +151,31 @@ describe('scoreboard expansions', () => {
         const all = resolveAllRows(moved);
         expect(all.template.columns.map(column => column.id)).toEqual(['harbor', 'shards', 'coins', 'sets']);
         expect(all.sources.get('harbor')).toMatchObject({ requiredModeIds: ['a'], replaced: false });
+    });
+
+    it('shows a replacement right under the item it replaces in the All view, moving with it until renamed', () => {
+        const coins: ScoreColumn = { ...shards, id: 'coins', name: 'Coins' };
+        const sets: ScoreColumn = { ...shards, id: 'sets', name: 'Sets' };
+        const harborShards = multiply(shards, 'shards-h', 2);
+        const table: GameTemplate = {
+            ...board, columns: [shards, coins, sets],
+            scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: harborShards }] },
+        };
+        const all = resolveAllRows(table);
+        expect(all.template.columns.map(column => column.id)).toEqual(['shards', 'shards-h', 'coins', 'sets']);
+        expect([...all.fixedRowIds]).toEqual(['shards-h']);
+
+        // Dropping Sets just below the replacement puts it after the pair, in every view.
+        const shown = ['shards', 'sets', 'shards-h', 'coins'].map(id => ({ id, key: all.orderKeys.get(id) ?? id }));
+        const moved = moveShownRows(table, shown);
+        expect(resolveAllRows(moved).template.columns.map(column => column.id)).toEqual(['shards', 'shards-h', 'sets', 'coins']);
+        expect(resolveScoreboardModes(moved, ['a']).template.columns.map(column => column.id)).toEqual(['shards', 'sets', 'coins']);
+
+        // Renamed, it is an added row with a place of its own.
+        const renamed = { ...table, scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: { ...harborShards, name: 'Harbor shards' } }] } };
+        const separate = resolveAllRows(renamed);
+        expect(separate.template.columns.map(column => column.id)).toEqual(['shards', 'coins', 'sets', 'shards-h']);
+        expect(separate.fixedRowIds.size).toBe(0);
     });
 
     it('saves layouts no single rule decides and plays those items by direct point entry', () => {

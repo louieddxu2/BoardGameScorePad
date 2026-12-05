@@ -88,29 +88,51 @@ export function withRowOrder(template: GameTemplate, order: readonly string[]): 
 }
 
 /**
- * Applies a drag-reorder of the rows on screen (given as table keys, in their new order) to the
- * whole table: those rows swap among their own places and hidden rows stay where they are.
+ * Applies a drag-reorder of the rows on screen to the whole table: those rows swap among their own
+ * places and hidden rows stay where they are. Each shown row is given with its table key (a
+ * replacement shown in place of a base item has that item's key); when several rows share a key,
+ * the row that is the key's own item decides its place.
  */
-export function moveShownRows(template: GameTemplate, shownKeys: readonly string[]): GameTemplate {
+export function moveShownRows(template: GameTemplate, shown: readonly { id: string; key: string }[]): GameTemplate {
     const order = getRowOrder(template);
-    const shown = new Set(shownKeys);
+    const owners = new Set(shown.filter(row => row.id === row.key).map(row => row.key));
+    const seen = new Set<string>();
+    const shownKeys = shown.filter(row => {
+        if (seen.has(row.key) || (owners.has(row.key) && row.id !== row.key)) return false;
+        seen.add(row.key);
+        return true;
+    }).map(row => row.key);
+    const placed = new Set(shownKeys);
     const queue = shownKeys.filter(id => order.includes(id));
-    const next = order.map(id => shown.has(id) ? queue.shift()! : id);
+    const next = order.map(id => placed.has(id) ? queue.shift()! : id);
     return withRowOrder(template, next);
 }
 
-/** Every row of the table at once (base and all expansions), for arranging and reviewing it. */
+/**
+ * Every row of the table at once (base and all expansions), for arranging and reviewing it.
+ * A replacement sits right under the base item it replaces and moves with it, as it does in play;
+ * renamed so it no longer matches, it is an added row with its own place.
+ */
 export function resolveAllRows(template: GameTemplate, enabled: readonly string[] = EMPTY_MODE_IDS) {
     const config = template.scoreboardModes;
     const sources = new Map<string, ModeColumnSource>();
     const orderKeys = new Map<string, string>();
-    for (const entry of config?.columns ?? []) {
-        const replaced = template.columns.some(column => column.name === entry.column.name);
-        sources.set(entry.column.id, { column: entry.column, requiredModeIds: entry.requiredModeIds, replaced });
+    /** Replacement rows, which follow their base row instead of being dragged on their own. */
+    const fixedRowIds = new Set<string>();
+    const order = getRowOrder(template);
+    const following = new Map<string, ScoreColumn[]>();
+    for (const entry of byOrder(config?.columns ?? [], order, item => item.column.id)) {
+        const base = template.columns.find(column => column.name === entry.column.name);
+        sources.set(entry.column.id, { column: entry.column, requiredModeIds: entry.requiredModeIds, replaced: !!base });
+        if (!base) continue;
+        following.set(base.id, [...(following.get(base.id) ?? []), entry.column]);
+        orderKeys.set(entry.column.id, base.id);
+        fixedRowIds.add(entry.column.id);
     }
-    const columns = byOrder(getDefinedColumns(template), getRowOrder(template), column => column.id);
-    for (const column of columns) orderKeys.set(column.id, column.id);
-    return { template: { ...template, columns }, sources, directInputs: [] as string[], enabled: [...enabled], orderKeys };
+    const columns = byOrder(getDefinedColumns(template), order, column => column.id)
+        .filter(column => !fixedRowIds.has(column.id))
+        .flatMap(column => [column, ...(following.get(column.id) ?? [])]);
+    return { template: { ...template, columns }, sources, directInputs: [] as string[], enabled: [...enabled], orderKeys, fixedRowIds };
 }
 
 export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {

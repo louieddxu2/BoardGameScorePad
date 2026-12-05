@@ -82,7 +82,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
-  const { modeOptions, modeLabels, gridModes, showAll, toggleShowAll, handleModeSelect, enableModes } = useSessionScoreboardModes({
+  const { modeOptions, modeLabels, gridModes, fixedRowIds, showAll, toggleShowAll, handleModeSelect, enableModes } = useSessionScoreboardModes({
     template, session, activeModes, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
     applyModeIds: (ids, play) => handleSessionUpdate({ ...play, enabledModeIds: ids }),
@@ -420,7 +420,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
             handleColumnHeaderClickSafe(event, gridModes.sources.get(column.id)?.column ?? column)}
           // Dragging rows reorders the whole item table, base and expansion rows alike.
           onUpdateTemplate={capabilities.canEditTemplate
-            ? next => handleTemplateUpdate(moveShownRows(template, next.columns.map(column => gridModes.orderKeys.get(column.id) ?? column.id)))
+            ? next => handleTemplateUpdate(moveShownRows(template, next.columns.map(column => ({ id: column.id, key: gridModes.orderKeys.get(column.id) ?? column.id }))))
             : () => undefined}
           onAddColumn={capabilities.canEditTemplate ? eventHandlers.handleAddBlankColumn : () => undefined}
           onOpenBatchAdd={capabilities.canEditTemplate && !isAiWorking ? () => {
@@ -447,6 +447,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           editablePlayerIds={capabilities.role === 'player' ? capabilities.playerIds : undefined}
           rulesEntry={gameRules.entry}
           columnModeLabels={modeLabels}
+          fixedRowIds={fixedRowIds}
           renderModeBar={showModeBar ? width => (
             <ScoreboardModeBar options={modeOptions} selected={activeModes.enabled} showAll={showAll} onToggleShowAll={toggleShowAll}
               readOnly={!capabilities.canManageSession} width={width} onSelect={handleModeSelect} />

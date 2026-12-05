@@ -36,8 +36,9 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   latest.current = { template, session };
 
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
-  const gridModes: ModeResult = useMemo(() => showAll && modeOptions.length
-    ? resolveAllRows(template, activeModes.enabled) : activeModes, [activeModes, modeOptions.length, showAll, template]);
+  const allRows = useMemo(() => showAll && modeOptions.length ? resolveAllRows(template, activeModes.enabled) : undefined,
+    [activeModes.enabled, modeOptions.length, showAll, template]);
+  const gridModes: ModeResult = allRows ?? activeModes;
   const modeLabels = useMemo(() => {
     const labels = getModeColumnLabels(gridModes, modeOptions, t);
     // Flag base rows that share a name an expansion replaces, so the fix is easy to find.
@@ -98,5 +99,5 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeLabels, gridModes, showAll: showAll && modeOptions.length > 0, toggleShowAll, handleModeSelect, enableModes };
+  return { modeOptions, modeLabels, gridModes, fixedRowIds: allRows?.fixedRowIds, showAll: !!allRows, toggleShowAll, handleModeSelect, enableModes };
 }

@@ -50,7 +50,8 @@ interface ScoreGridProps {
   columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
   /** Extra row under the add/toolbox row (the expansion choices), given the visible grid width. */
   renderModeBar?: (visibleWidth: number) => React.ReactNode;
-  canReorderColumns?: boolean;
+  /** Rows that move only with another row (a replacement under the item it replaces), so they cannot be dragged. */
+  fixedRowIds?: ReadonlySet<string>;
 }
 
 const ScoreGrid: React.FC<ScoreGridProps> = ({
@@ -87,7 +88,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   rulesEntry,
   columnModeLabels,
   renderModeBar,
-  canReorderColumns = true,
+  fixedRowIds,
 }) => {
   const { t } = useSessionTranslation();
   const dnd = useColumnDragAndDrop({ template, onUpdateTemplate, scrollRef: scrollContainerRef });
@@ -174,7 +175,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   const lastColId = processedColumns.length > 0 ? processedColumns[processedColumns.length - 1].id : null;
 
   const getDragHandlers = (colId: string) => {
-    if (!isEditMode || !canReorderColumns) return {};
+    if (!isEditMode || fixedRowIds?.has(colId)) return {};
     return {
       draggable: true,
       onDragStart: (e: any) => dnd.handleDragStart(e, colId),
