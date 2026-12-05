@@ -35,6 +35,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Searching on the home screen now also filters games in progress.' },
       { kind: 'improved', zh: '歷史紀錄裡相同的計分板只儲存一份，減少佔用的空間。之前儲存的紀錄，可透過匯出再匯入 ZIP 備份轉換。',
         en: 'History stores identical scoreboards only once, using less storage. Earlier records are converted when you export and re-import a ZIP backup.' },
+      { kind: 'fixed', zh: '首頁遊戲庫收起的分區，切到歷史或設定再回來時不會再全部展開。',
+        en: 'Collapsed sections in the home library stay collapsed when you switch to History or Settings and back.' },
       { kind: 'fixed', zh: '從雲端還原時，寫入失敗的歷史紀錄會算成失敗，不再算成成功。',
         en: 'When restoring from the cloud, history records that fail to save are now counted as failed instead of successful.' },
       { kind: 'fixed', zh: '匯入 ZIP 備份時，只有正在進行的多人同步房間會擋下匯入，不再因為殘留的房間紀錄要求先離開房間。App 啟動時也會清除遊戲已不存在的房間紀錄。',
