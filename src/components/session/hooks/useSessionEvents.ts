@@ -440,10 +440,6 @@ export const useSessionEvents = (
       rounding: 'none',
       unit: lastUnit
     };
-    if (props.canConfigureModes) {
-      setUiState(p => ({ ...p, isAddColumnModalOpen: false, editingColumn: newCol }));
-      return;
-    }
     onUpdateTemplate({ ...template, columns: [...template.columns, newCol] });
     showToast({ message: t('toast_add_column_success'), type: 'success' });
   };
@@ -458,18 +454,14 @@ export const useSessionEvents = (
       const copy = makeCopyName(original.name, taken, t('col_copy_suffix'), t('col_copy_suffix_numbered'));
       newColumn.name = copy.name;
       taken.add(copy.name);
-      // Offer the original name back (for an expansion to replace it) only when that item exists.
+      // Remembered so that saving this copy under an expansion can offer the original name back
+      // (to replace that item); only when that item exists.
       const sourceName = taken.has(copy.base) ? copy.base : original.name;
       if (props.canConfigureModes) newColumn.copySource = { name: sourceName, generatedName: newColumn.name };
       return newColumn;
     }).filter((c): c is ScoreColumn => c !== null);
 
     if (newColumns.length > 0) {
-      // A single copy can be assigned to an expansion before any row is added.
-      if (props.canConfigureModes && newColumns.length === 1) {
-        setUiState(p => ({ ...p, isAddColumnModalOpen: false, editingColumn: newColumns[0] }));
-        return;
-      }
       onUpdateTemplate({ ...template, columns: [...template.columns, ...newColumns] });
       showToast({ message: t('toast_copy_columns_success', { count: newColumns.length }), type: 'success' });
     }

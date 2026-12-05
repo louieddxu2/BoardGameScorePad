@@ -207,6 +207,21 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('copies an item straight into the board, remembering its source for a later expansion rename', async () => {
+    const template = makeTemplate();
+    template.scoreboardModes = { options: [{ id: 'a', name: 'Expansion A' }], columns: [] };
+    const onUpdateTemplate = vi.fn(async (next: GameTemplate) => ({ template: next }));
+    renderSession({ template, onUpdateTemplate: onUpdateTemplate as never });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy existing:' })); });
+    await act(async () => { fireEvent.click(screen.getByText('Column 2')); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy 1 selected' })); });
+    const saved = onUpdateTemplate.mock.calls[onUpdateTemplate.mock.calls.length - 1][0];
+    expect(saved.columns[saved.columns.length - 1]).toMatchObject({
+      name: 'Column 2 (Copy)', copySource: { name: 'Column 2', generatedName: 'Column 2 (Copy)' },
+    });
+    expect(screen.queryByText('Save Changes')).toBeNull();
+  });
+
   it('applies a conflicting expansion selection with the item switched to direct point entry', async () => {
     const template = makeTemplate();
     const base = template.columns[0];
