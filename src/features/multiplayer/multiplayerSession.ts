@@ -50,8 +50,7 @@ export interface MultiplayerPlayerSession {
   applyLocalSessionMedia(session: GameSession): boolean;
   applyPendingOperation(message: ScoreValuePatchMessage | TotalAdjustmentPatchMessage): boolean;
   restorePendingOperations(messages: (ScoreValuePatchMessage | TotalAdjustmentPatchMessage)[]): void;
-  /** hadOperation: the result answers an input of this device that was still waiting. */
-  applyPatchResult(message: ScorePatchResultMessage): { snapshotApplied: boolean; settledOpIds: string[]; hadOperation: boolean };
+  applyPatchResult(message: ScorePatchResultMessage): { snapshotApplied: boolean; settledOpIds: string[] };
   applyBootstrap(input: { template: GameTemplate; session: GameSession; revision: number }): boolean;
   applyCompleted(message: SessionCompletedMessage): boolean;
 }
@@ -364,7 +363,7 @@ export const createMultiplayerPlayerSessionFromBootstrap = (options: {
     },
 
     applyPatchResult(message) {
-      if (message.roomId !== state.room.roomId || message.sessionId !== state.session.id) return { snapshotApplied: false, settledOpIds: [], hadOperation: false };
+      if (message.roomId !== state.room.roomId || message.sessionId !== state.session.id) return { snapshotApplied: false, settledOpIds: [] };
       const operation = state.pending.get(message.opId);
       const settledOpIds = [message.opId];
       state.pending.delete(message.opId);
@@ -393,7 +392,7 @@ export const createMultiplayerPlayerSessionFromBootstrap = (options: {
       }
       const snapshotApplied = Boolean(message.accepted && message.snapshot && acceptSnapshot(message.snapshot));
       refreshSession();
-      return { snapshotApplied, settledOpIds, hadOperation: Boolean(operation) };
+      return { snapshotApplied, settledOpIds };
     },
 
     applyBootstrap(input) {

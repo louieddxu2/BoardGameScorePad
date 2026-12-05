@@ -6,7 +6,6 @@ import { createMultiplayerHostSession, createMultiplayerPlayerSessionFromBootstr
 import { createMultiplayerRoomController, createMultiplayerPlayerRoomController } from './multiplayerRoomController';
 import { MultiplayerDeliveryStore } from './multiplayerDeliveryStore';
 import { readSyncItemPayload, SyncItem } from './scoreStateSyncAdapter';
-import { subscribeToInputNotApplied } from './multiplayerInputEvents';
 
 const column: ScoreColumn = { id: 'points', name: 'Points', formula: 'a1', inputType: 'keypad', isScoring: true, rounding: 'none' };
 const template: GameTemplate = { id: 'template-1', name: 'Template', columns: [column], createdAt: 1, updatedAt: 1 };
@@ -176,37 +175,6 @@ describe('multiplayer room controller', () => {
     expect(drained).toHaveBeenCalledOnce();
     expect(playerSession.session).toMatchObject({ ...media, players: [{ totalScore: 5 }] });
     expect(putSession.mock.calls[1][0]).toMatchObject({ ...media, players: [{ totalScore: 5 }] });
-  });
-
-  it('tells the participant once when the host refuses an entry for an item it no longer has', async () => {
-    const host = createMultiplayerHostSession({ roomId: 'room-1', hostDeviceId: 'host', template, session });
-    const playerSession = createMultiplayerPlayerSessionFromBootstrap({ bootstrapMessage: host.createBootstrapMessage() });
-    const sendToHost = vi.fn((_message: any) => true);
-    const controller = createMultiplayerPlayerRoomController({
-      playerSession, deviceId: 'device-1', deliveryStore: createDeliveryStore(),
-      snapshotStore: { putSession: async () => undefined, updateRoomRevision: async () => undefined },
-      transport: { sendToHost, sendToConnection: () => false, broadcastLocalChanges: async () => undefined },
-    });
-    const notified = vi.fn();
-    const unsubscribe = subscribeToInputNotApplied(notified);
-    try {
-      const patch = { actor: { role: 'player' as const, playerId: 'p1' }, targetPlayerId: 'p1', colId: 'points' };
-      await controller.queueScoreValuePatch({ ...patch, scoreValue: { parts: [7] } });
-      const refused = { type: 'score:patch-result' as const, roomId: 'room-1', sessionId: session.id,
-        opId: sendToHost.mock.calls[0][0].opId, accepted: false as const, reason: 'column_not_found' };
-      await controller.receive(refused);
-      expect(notified).toHaveBeenCalledExactlyOnceWith('room-1');
-      expect(playerSession.session.players[0].totalScore).toBe(0);
-      await controller.receive(refused); // A repeated answer has nothing left to refuse.
-      expect(notified).toHaveBeenCalledOnce();
-
-      sendToHost.mockClear();
-      await controller.queueScoreValuePatch({ ...patch, scoreValue: { parts: [8] } });
-      await controller.receive({ ...refused, opId: sendToHost.mock.calls[0][0].opId, reason: 'outdated_player_update' });
-      expect(notified).toHaveBeenCalledOnce();
-    } finally {
-      unsubscribe();
-    }
   });
 
   it.each(['snapshot', 'bootstrap', 'completed'] as const)('keeps participant-local photo revisions through %s without confirming pending scores', async kind => {

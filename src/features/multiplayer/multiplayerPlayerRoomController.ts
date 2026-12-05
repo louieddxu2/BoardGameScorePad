@@ -16,7 +16,6 @@ import {
   MultiplayerBootstrapStore, MultiplayerSnapshotStore, createMultiplayerRoomRecord, persistMultiplayerSnapshot,
 } from './multiplayerPersistence';
 import { resolveBootstrapImport } from './sessionBootstrap';
-import { notifyInputNotApplied } from './multiplayerInputEvents';
 
 export const createMultiplayerPlayerRoomController = (options: {
   playerSession: MultiplayerPlayerSession;
@@ -163,8 +162,6 @@ export const createMultiplayerPlayerRoomController = (options: {
     } else if (isScorePatchResultMessage(message)) {
       if (message.roomId !== options.playerSession.room.roomId || message.sessionId !== options.playerSession.session.id) return false;
       const result = options.playerSession.applyPatchResult(message);
-      // The host switched expansions or removed the item before this input arrived.
-      if (!message.accepted && result.hadOperation && message.reason === 'column_not_found') notifyInputNotApplied(message.roomId);
       if (result.snapshotApplied && message.accepted) snapshot = message.snapshot;
       settledOpIds = result.settledOpIds;
     } else return false;

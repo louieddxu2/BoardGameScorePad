@@ -35,7 +35,6 @@ import { routeMultiplayerSessionUpdate } from '../../features/multiplayer/multip
 import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules';
 import { moveShownRows, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
-import { useMultiplayerInputNotice } from './hooks/useMultiplayerInputNotice';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
 
 const SessionView: React.FC<SessionViewProps> = (props) => {
@@ -88,7 +87,6 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     applyModeIds: (ids, play) => handleSessionUpdate({ ...play, enabledModeIds: ids }),
   });
   const displayTemplate = activeModes.template;
-  useMultiplayerInputNotice(props.multiplayerRoomId);
   const canConfigureModes = capabilities.canEditTemplate && !template.hasImage &&
     !template.imageId && !template.cloudImageId && !template.globalVisuals && !baseImage;
   const multiplayerPreviewLabel = capabilities.role === 'host'

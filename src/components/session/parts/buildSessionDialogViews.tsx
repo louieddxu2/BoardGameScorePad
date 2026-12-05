@@ -204,7 +204,7 @@ export function buildSessionDialogViews({
               confirmText: tCommon('delete'),
               isDangerous: true
             })) {
-              await eventHandlers.handleDeleteColumn(editingColumn.id);
+              eventHandlers.handleDeleteColumn(editingColumn.id);
             }
           }}
           onClose={() => setUiState(prev => ({ ...prev, editingColumn: null }))}

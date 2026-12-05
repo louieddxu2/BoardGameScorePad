@@ -407,23 +407,15 @@ export const useSessionEvents = (
     }
   };
 
-  const handleDeleteColumn = async (columnId: string) => {
+  /** Removes the row wherever it is stored (base game or an expansion) and closes the editor. */
+  const handleDeleteColumn = (columnId: string) => {
     const modes = template.scoreboardModes;
-    const columns = template.columns.filter(column => column.id !== columnId);
     const conditional = modes?.columns.filter(entry => entry.column.id !== columnId);
-    if (columns.length !== template.columns.length || conditional?.length !== modes?.columns.length) {
-      const nextTemplate = {
-        ...template, columns,
-        scoreboardModes: modes && conditional && { ...modes, columns: conditional },
-      };
-      // Deleting can only remove an ambiguity; an uncovered combination becomes direct point entry.
-      try {
-        await onUpdateTemplate(nextTemplate);
-      } catch {
-        showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
-        return;
-      }
-    }
+    void onUpdateTemplate({
+      ...template,
+      columns: template.columns.filter(column => column.id !== columnId),
+      ...(modes && conditional ? { scoreboardModes: { ...modes, columns: conditional } } : {}),
+    });
     setUiState(p => ({ ...p, editingColumn: null }));
   };
 
