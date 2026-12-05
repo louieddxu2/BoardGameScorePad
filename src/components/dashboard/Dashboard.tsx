@@ -10,7 +10,7 @@ import { ALL_HISTORY_DATES } from '../../utils/historyDateFilter';
 import DashboardHeader from './parts/DashboardHeader';
 import PullActionIsland from './parts/PullActionIsland';
 import StartGamePanel from '../../features/game-selector/components/StartGamePanel';
-import { LibraryView } from './views/LibraryView';
+import { ALL_LIBRARY_SECTIONS_OPEN, LibraryView } from './views/LibraryView';
 import { HistoryView } from './views/HistoryView';
 import { SettingsView } from './views/SettingsView';
 import type { DashboardMode } from './dashboardMode';
@@ -105,6 +105,8 @@ const Dashboard: React.FC<DashboardProps> = React.memo(({
   const [isSetupMode, setIsSetupMode] = useState(false);
   const [isStatsMode, setIsStatsMode] = useState(false);
   const [viewMode, selectViewMode] = useState<DashboardMode>('library');
+  // Kept here, not in the library view, which unmounts while History or Settings is shown.
+  const [librarySections, setLibrarySections] = useState(ALL_LIBRARY_SECTIONS_OPEN);
   const setViewMode = useCallback((mode: DashboardMode) => {
     if (mode === 'history') requestHistory?.();
     selectViewMode(mode);
@@ -334,6 +336,8 @@ const Dashboard: React.FC<DashboardProps> = React.memo(({
             />
           )) : isLibraryLoading ? null : (
             <LibraryView
+              sections={librarySections}
+              onSectionsChange={setLibrarySections}
               activeSessions={sortedActiveSessions}
               pinnedTemplates={pinnedTemplates}
               recentTemplates={recentTemplates}

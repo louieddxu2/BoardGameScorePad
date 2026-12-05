@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { isOwnerEmail } from '../../../utils/ownerAccount';
 import { useCloudSession } from '../../../hooks/useCloudSession';
 import { GameTemplate, GameSession } from '../../../types';
@@ -10,7 +10,19 @@ import { useDashboardTranslation } from '../../../i18n/dashboard';
 import { useCloudLibraryTranslation } from '../../../i18n/cloud_library';
 import type { RecentTemplateShortcut } from '../hooks/useDashboardData';
 
+/** Which library sections are open; kept by the home screen so switching tabs does not reset it. */
+export interface LibrarySectionState {
+    active: boolean;
+    quickStart: boolean;
+    user: boolean;
+    system: boolean;
+}
+
+export const ALL_LIBRARY_SECTIONS_OPEN: LibrarySectionState = { active: true, quickStart: true, user: true, system: true };
+
 interface LibraryViewProps {
+    sections: LibrarySectionState;
+    onSectionsChange: (update: (sections: LibrarySectionState) => LibrarySectionState) => void;
     // Data
     activeSessions: GameSession[];
     pinnedTemplates: GameTemplate[];
@@ -59,6 +71,8 @@ const TruncationFooter: React.FC<{ displayed: number, total: number, label: stri
 };
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
+    sections,
+    onSectionsChange,
     activeSessions,
     pinnedTemplates,
     recentTemplates,
@@ -97,10 +111,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     const { t: tCloudLib } = useCloudLibraryTranslation();
 
     // Section Toggles
-    const [isActiveLibOpen, setIsActiveLibOpen] = useState(true);
-    const [isQuickStartOpen, setIsQuickStartOpen] = useState(true);
-    const [isUserLibOpen, setIsUserLibOpen] = useState(true);
-    const [isSystemLibOpen, setIsSystemLibOpen] = useState(true);
+    const { active: isActiveLibOpen, quickStart: isQuickStartOpen, user: isUserLibOpen, system: isSystemLibOpen } = sections;
+    const setSection = (key: keyof LibrarySectionState, open: boolean) =>
+        onSectionsChange(current => ({ ...current, [key]: open }));
+    const setIsActiveLibOpen = (open: boolean) => setSection('active', open);
+    const setIsQuickStartOpen = (open: boolean) => setSection('quickStart', open);
+    const setIsUserLibOpen = (open: boolean) => setSection('user', open);
+    const setIsSystemLibOpen = (open: boolean) => setSection('system', open);
 
     const animClass = "animate-in fade-in slide-in-from-top-2 duration-300";
     const newSystemTemplatesCount = newBadgeIds.length;

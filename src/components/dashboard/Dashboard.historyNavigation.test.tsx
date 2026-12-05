@@ -243,3 +243,18 @@ it('preserves dates across library switches and removes the query layer when cle
   await waitFor(() => expect((window as any).__silentBack || 0).toBe(0));
   expect(window.history.state).toEqual({ page: 'dashboard' });
 });
+
+it('keeps library sections collapsed after switching to History and back', async () => {
+  const board = { id: 'mine', name: 'My board', columns: [], createdAt: 1 };
+  render(<LanguageProvider><ToastProvider><ConfirmationProvider>
+    <Dashboard {...props} userTemplates={[board]} userTemplatesCount={1} />
+  </ConfirmationProvider></ToastProvider></LanguageProvider>);
+  const section = () => screen.getByRole('heading', { name: /My Library/ }).closest('[data-expanded]')!;
+  fireEvent.click(screen.getByRole('heading', { name: /My Library/ }));
+  expect(section()).toHaveAttribute('data-expanded', 'false');
+
+  fireEvent.click(screen.getByTitle('History'));
+  expect(screen.queryByRole('heading', { name: /My Library/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByTitle('Library'));
+  expect(section()).toHaveAttribute('data-expanded', 'false');
+});

@@ -3,7 +3,7 @@ import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-l
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../../i18n';
 import { GameSession, GameTemplate } from '../../../types';
-import { LibraryView } from './LibraryView';
+import { ALL_LIBRARY_SECTIONS_OPEN, LibraryView } from './LibraryView';
 import { useDebugGestures } from '../hooks/useDebugGestures';
 import { useMobileZoom } from '../../../hooks/useMobileZoom';
 import { usePullAction } from '../../../hooks/usePullAction';
@@ -35,6 +35,8 @@ const recentTemplate: GameTemplate = {
 };
 
 const makeProps = (): React.ComponentProps<typeof LibraryView> => ({
+    sections: ALL_LIBRARY_SECTIONS_OPEN,
+    onSectionsChange: vi.fn(),
     activeSessions: [activeSession],
     pinnedTemplates: [pinnedTemplate],
     recentTemplates: [{ template: recentTemplate, needsResolution: true }],
@@ -67,6 +69,12 @@ const makeProps = (): React.ComponentProps<typeof LibraryView> => ({
     onSystemRestore: vi.fn()
 });
 
+/** The home screen keeps which sections are open; this stands in for it. */
+const StatefulLibraryView: React.FC<React.ComponentProps<typeof LibraryView>> = props => {
+    const [sections, setSections] = React.useState(props.sections);
+    return <LibraryView {...props} sections={sections} onSectionsChange={setSections} />;
+};
+
 const historyRecord: HistorySummary = {
     id: 'history-one', templateId: pinnedTemplate.id, gameName: 'History Game', endTime: 1,
     players: [], winnerIds: [], _playerNames: '', _dateStr: '', _compactDate: '', _rocDate: '',
@@ -95,7 +103,7 @@ const SwipeLibraryHarness: React.FC<{
             onTouchEnd={gestures.handleDebugTouchEnd}
             onTouchCancel={gestures.handleDebugTouchCancel}
         >
-            <LanguageProvider>{viewMode === 'library' ? <LibraryView {...props} />
+            <LanguageProvider>{viewMode === 'library' ? <StatefulLibraryView {...props} />
                 : <HistoryCard record={historyRecord} onClick={onHistorySelect} onDelete={() => undefined} />}</LanguageProvider>
             <output>{viewMode}</output>
         </div>
@@ -177,7 +185,7 @@ describe('LibraryView compact active and pinned rows', () => {
         const props = makeProps();
         props.userTemplates = [{ ...pinnedTemplate, id: 'user-1', name: 'Library Game' }];
         props.userTemplatesTotal = 1;
-        render(<LanguageProvider><LibraryView {...props} /></LanguageProvider>);
+        render(<LanguageProvider><StatefulLibraryView {...props} /></LanguageProvider>);
 
         const activeButton = screen.getByRole('button', { name: '繼續遊戲: Active Game' });
         const pinnedButton = screen.getByRole('button', { name: '開始新遊戲: Pinned Game' });
@@ -223,7 +231,7 @@ describe('LibraryView compact active and pinned rows', () => {
         props.pinnedTemplates = [simplePinnedTemplate];
         props.recentTemplates = [{ template: fullRecentTemplate, needsResolution: false }];
         props.shareableTemplateIds = new Set([fullRecentTemplate.id]);
-        render(<LanguageProvider><LibraryView {...props} /></LanguageProvider>);
+        render(<LanguageProvider><StatefulLibraryView {...props} /></LanguageProvider>);
 
         const pinnedRow = screen.getByRole('button', { name: '開始新遊戲: Pinned Game' }).parentElement!;
         const recentRow = screen.getByRole('button', { name: '開始新遊戲: Recent Game' }).parentElement!;
@@ -245,14 +253,14 @@ describe('LibraryView compact active and pinned rows', () => {
         ];
         props.userTemplatesTotal = props.userTemplates.length;
         props.shareableTemplateIds = new Set(['full-library-template']);
-        render(<LanguageProvider><LibraryView {...props} /></LanguageProvider>);
+        render(<LanguageProvider><StatefulLibraryView {...props} /></LanguageProvider>);
 
         expect(screen.getAllByTitle('複製連結')).toHaveLength(1);
     });
 
     it('keeps compact sections collapsible and clear-all available', () => {
         const props = makeProps();
-        render(<LanguageProvider><LibraryView {...props} /></LanguageProvider>);
+        render(<LanguageProvider><StatefulLibraryView {...props} /></LanguageProvider>);
 
         const activeHeading = screen.getByText('進行中遊戲');
         const pinnedHeading = screen.getByText('快速開始');
@@ -282,14 +290,14 @@ describe('LibraryView compact active and pinned rows', () => {
         const props = makeProps();
         props.pinnedTemplates = [];
         props.recentTemplates = [];
-        render(<LanguageProvider><LibraryView {...props} /></LanguageProvider>);
+        render(<LanguageProvider><StatefulLibraryView {...props} /></LanguageProvider>);
 
         expect(screen.queryByText('快速開始')).not.toBeInTheDocument();
     });
 
     it('hides quick start while searching and restores its previous collapsed state when cleared', () => {
         const props = makeProps();
-        const view = (searchQuery: string) => <LanguageProvider><LibraryView {...props} searchQuery={searchQuery}
+        const view = (searchQuery: string) => <LanguageProvider><StatefulLibraryView {...props} searchQuery={searchQuery}
             userTemplates={searchQuery.trim() ? [pinnedTemplate] : []} /></LanguageProvider>;
         const { rerender } = render(view(''));
         expect(screen.getByRole('button', { name: '開始新遊戲: Pinned Game' })).toBeInTheDocument();
@@ -319,7 +327,7 @@ describe('LibraryView compact active and pinned rows', () => {
 
     it('keeps primary and secondary actions separate', () => {
         const props = makeProps();
-        render(<LanguageProvider><LibraryView {...props} /></LanguageProvider>);
+        render(<LanguageProvider><StatefulLibraryView {...props} /></LanguageProvider>);
 
         const activeButton = screen.getByRole('button', { name: '繼續遊戲: Active Game' });
         fireEvent.click(activeButton);
