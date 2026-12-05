@@ -40,6 +40,10 @@ const RESULT_CARD = `var(--photo-result-card, ${PHOTO_RESULT_FALLBACK.card})`;
 const RESULT_TEXT = `var(--photo-result-text, ${PHOTO_RESULT_FALLBACK.text})`;
 const RESULT_MUTED = `var(--photo-result-muted, ${PHOTO_RESULT_FALLBACK.muted})`;
 const RESULT_BORDER = `var(--photo-result-border, ${PHOTO_RESULT_FALLBACK.border})`;
+const PHOTO_TITLE_INK: React.CSSProperties = {
+    color: `var(--photo-title-color, ${PHOTO_TITLE_FALLBACK.color})`,
+    textShadow: `var(--photo-title-shadow, ${PHOTO_TITLE_FALLBACK.shadow})`,
+};
 const ITEM_GRID_STYLE: React.CSSProperties = { display: 'grid', maxWidth: '100%', rowGap: 6 };
 const ITEM_HEADING_STYLE: React.CSSProperties = {
     display: 'flex', alignItems: 'center', minWidth: 0, padding: '6px 8px 6px 0',
@@ -249,24 +253,28 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                             background: `var(--photo-title-background, ${PHOTO_TITLE_FALLBACK.background})`,
                         }}
                     />
-                    <h2
-                        data-score-photo-title="true"
-                        className="relative font-black line-clamp-2"
-                        style={{
-                            margin: 0, fontSize: 44, lineHeight: 1.2, overflowWrap: 'anywhere',
-                            // Leave room for the title's 2px outline inside the clipping box.
-                            padding: 2,
-                            color: `var(--photo-title-color, ${PHOTO_TITLE_FALLBACK.color})`,
-                            textShadow: `var(--photo-title-shadow, ${PHOTO_TITLE_FALLBACK.shadow})`,
-                        }}
-                    >
-                        {data.gameName}
+                    {/* The expansions follow the name on its line when they fit, otherwise they move as a whole to the next line. */}
+                    <div className="relative flex flex-wrap items-baseline" style={{ columnGap: 12 }}>
+                        <h2
+                            data-score-photo-title="true"
+                            className="font-black line-clamp-2"
+                            style={{
+                                margin: 0, fontSize: 44, lineHeight: 1.2, overflowWrap: 'anywhere', ...PHOTO_TITLE_INK,
+                                // Leave room for the title's 2px outline inside the clipping box.
+                                padding: 2,
+                            }}
+                        >
+                            {data.gameName}
+                        </h2>
                         {data.expansions?.length ? (
-                            <span data-score-photo-expansions="true" style={{ marginLeft: 12, fontSize: 26, fontWeight: 700 }}>
+                            <span data-score-photo-expansions="true" className="line-clamp-2" style={{
+                                maxWidth: '100%', padding: 2, fontSize: 26, lineHeight: 1.25, fontWeight: 700,
+                                overflowWrap: 'anywhere', ...PHOTO_TITLE_INK,
+                            }}>
                                 {t('photo_expansions', { names: data.expansions.join(t('photo_expansion_separator')) })}
                             </span>
                         ) : null}
-                    </h2>
+                    </div>
                 </div>
             </div>
 

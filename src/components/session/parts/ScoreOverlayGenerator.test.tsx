@@ -402,7 +402,7 @@ describe('photo-first score export layout', () => {
     const root = container.firstElementChild as HTMLElement;
     const image = container.querySelector('[data-score-photo-source]') as HTMLImageElement;
     const title = container.querySelector('[data-score-photo-title]')!;
-    expect(image.parentElement).toBe(title.parentElement?.parentElement);
+    expect(image.parentElement).toBe(title.parentElement?.parentElement?.parentElement);
     expect(image).toHaveStyle({ width: '100%', height: 'auto' });
     expect(root).toHaveStyle({ width: '1080px', fontSize: '16px' });
     expect(root.style.backgroundColor).toBe('var(--photo-result-background, #1e293b)');
@@ -549,12 +549,16 @@ describe('photo-first score export layout', () => {
 });
 
 describe('shared photo expansions', () => {
-  it('prints the expansions in small type after the game name, and nothing for the base game', () => {
+  it('prints the expansions in small type after the game name, wrapping as a whole, and nothing for the base game', () => {
     const players = [createPlayer('p1', 'Ann', 3)];
     const { container, unmount } = renderOverlay({ ...baseData(players, ['p1'], 'HIGHEST_WINS'), expansions: ['港口', '龍'] });
     const title = container.querySelector('[data-score-photo-title]')!;
-    expect(title.querySelector('[data-score-photo-expansions]')).toHaveTextContent('+ 港口、龍');
-    expect(title).toHaveTextContent('Test game+ 港口、龍');
+    const expansions = container.querySelector('[data-score-photo-expansions]')!;
+    expect(title).toHaveTextContent(/^Test game$/);
+    // A sibling of the title in a wrapping row, so it moves to its own line as a whole when it does not fit.
+    expect(expansions).toHaveTextContent('+ 港口、龍');
+    expect(expansions.parentElement).toBe(title.parentElement);
+    expect(expansions.parentElement).toHaveClass('flex-wrap');
     unmount();
     const plain = renderOverlay({ ...baseData(players, ['p1'], 'HIGHEST_WINS'), expansions: [] });
     expect(plain.container.querySelector('[data-score-photo-expansions]')).toBeNull();
