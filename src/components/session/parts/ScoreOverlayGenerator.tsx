@@ -254,7 +254,7 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                         }}
                     />
                     {/* The expansions follow the name on its line when they fit, otherwise they move as a whole to the next line. */}
-                    <div className="relative flex flex-wrap items-baseline" style={{ columnGap: 12 }}>
+                    <div className="relative flex flex-wrap items-start" style={{ columnGap: 12 }}>
                         <h2
                             data-score-photo-title="true"
                             className="font-black line-clamp-2"
