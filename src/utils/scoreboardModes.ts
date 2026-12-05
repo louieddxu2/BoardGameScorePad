@@ -43,6 +43,12 @@ export function getPlayableModeOptions(config: ScoreboardModes | undefined): rea
     return config.options.filter(option => used.has(option.id));
 }
 
+/** Names of the expansions a play uses, in the board's expansion order (for photos and labels). */
+export function getEnabledModeNames(template: GameTemplate | undefined, ids: readonly string[] = EMPTY_MODE_IDS): string[] {
+    const options = getPlayableModeOptions(template?.scoreboardModes);
+    return normalizeModeIds(options, ids).map(id => options.find(option => option.id === id)!.name);
+}
+
 export function getDefinedColumns(template: GameTemplate): ScoreColumn[] {
     const config = template.scoreboardModes;
     return config?.columns.length ? [...template.columns, ...config.columns.map(entry => entry.column)] : template.columns;

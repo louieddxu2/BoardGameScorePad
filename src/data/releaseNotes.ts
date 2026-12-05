@@ -29,6 +29,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Switch expansions below the score sheet; changes apply to the current game whether or not the board is locked. Saving an item to an expansion that is off turns it on for the current game. Tap All to see the base game and every expansion’s items at once and reorder them, with replacements under the items they replace; base and expansion items share one order, so you can drag them into place while expansions are on.' },
       { kind: 'new', zh: '擴充的規則無法決定某個項目時（例如原版有兩個同名項目），該項目改為直接填分數，並在那一列標出問題，項目編輯畫面也會說明怎麼修正。',
         en: 'When expansion rules cannot decide an item (for example, the base game has two items with that name), the item takes points directly, its row is flagged, and the item editor explains how to fix it.' },
+      { kind: 'new', zh: '分享的計分照片會在遊戲名稱右邊以小字標出本局開啟的擴充。',
+        en: 'Shared score photos show the expansions used in that game in small type after the game name.' },
       { kind: 'improved', zh: '複製項目時不再重複加上「(複製)」，改為依序編號，例如「金幣 (複製 2)」。',
         en: 'Copying an item no longer adds “(Copy)” again and again; further copies are numbered, such as “Coins (Copy 2)”.' },
       { kind: 'improved', zh: '首頁搜尋遊戲時，「進行中遊戲」也會依搜尋字篩選。',

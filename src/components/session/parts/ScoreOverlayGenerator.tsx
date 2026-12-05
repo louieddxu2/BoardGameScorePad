@@ -19,6 +19,8 @@ export interface OverlayData {
     columns?: ScoreColumn[];
     winners: string[];
     scoringRule?: ScoringRule;
+    /** Expansions this play used; shown in small type after the game name. */
+    expansions?: string[];
 }
 
 interface ScoreOverlayGeneratorProps {
@@ -259,6 +261,11 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                         }}
                     >
                         {data.gameName}
+                        {data.expansions?.length ? (
+                            <span data-score-photo-expansions="true" style={{ marginLeft: 12, fontSize: 26, fontWeight: 700 }}>
+                                {t('photo_expansions', { names: data.expansions.join(t('photo_expansion_separator')) })}
+                            </span>
+                        ) : null}
                     </h2>
                 </div>
             </div>

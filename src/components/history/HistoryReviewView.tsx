@@ -19,7 +19,7 @@ import ShareMenu from '../session/modals/ShareMenu';
 import PhotoGalleryModal from '../session/modals/PhotoGalleryModal';
 import CameraView from '../scanner/CameraView';
 import { getRecordScoringRule, getRecordTemplate } from '../../utils/historyUtils';
-import { resolveScoreboardModes } from '../../utils/scoreboardModes';
+import { getEnabledModeNames, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
 import { usePhotoManager } from '../../hooks/usePhotoManager';
 import { useToolboxBoundaryGesture } from '../../hooks/useToolboxBoundaryGesture';
@@ -307,7 +307,8 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         columns: record.snapshotTemplate ? template.columns : undefined,
         winners: winners,
         scoringRule: getRecordScoringRule(record),
-    }), [record.gameName, record.startTime, record.endTime, record.players, winners, record.scoringRule, record.snapshotTemplate, template.columns]);
+        expansions: getEnabledModeNames(record.snapshotTemplate, record.enabledModeIds),
+    }), [record.gameName, record.startTime, record.endTime, record.players, winners, record.scoringRule, record.snapshotTemplate, record.enabledModeIds, template.columns]);
 
     const handleScreenshotRequest = (mode: 'full' | 'simple') => {
         setShowShareMenu(false);

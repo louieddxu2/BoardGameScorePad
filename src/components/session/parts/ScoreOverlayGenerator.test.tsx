@@ -547,3 +547,16 @@ describe('photo-first score export layout', () => {
     expect(getPlayerStickerIndices([...ids].reverse())).toEqual(assignments);
   });
 });
+
+describe('shared photo expansions', () => {
+  it('prints the expansions in small type after the game name, and nothing for the base game', () => {
+    const players = [createPlayer('p1', 'Ann', 3)];
+    const { container, unmount } = renderOverlay({ ...baseData(players, ['p1'], 'HIGHEST_WINS'), expansions: ['港口', '龍'] });
+    const title = container.querySelector('[data-score-photo-title]')!;
+    expect(title.querySelector('[data-score-photo-expansions]')).toHaveTextContent('+ 港口、龍');
+    expect(title).toHaveTextContent('Test game+ 港口、龍');
+    unmount();
+    const plain = renderOverlay({ ...baseData(players, ['p1'], 'HIGHEST_WINS'), expansions: [] });
+    expect(plain.container.querySelector('[data-score-photo-expansions]')).toBeNull();
+  });
+});

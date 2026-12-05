@@ -33,7 +33,7 @@ import { createPlayerSessionCapabilities, hostSessionCapabilities } from '../../
 import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 import { routeMultiplayerSessionUpdate } from '../../features/multiplayer/multiplayerSessionUpdateRouter';
 import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules';
-import { moveShownRows, resolveScoreboardModes } from '../../utils/scoreboardModes';
+import { getEnabledModeNames, moveShownRows, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
 
@@ -278,7 +278,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     columns: displayTemplate.columns,
     winners: winners,
     scoringRule: session.scoringRule,
-  }), [session.name, template.name, session.startTime, session.players, displayTemplate.columns, winners, session.scoringRule]);
+    expansions: getEnabledModeNames(template, activeModes.enabled),
+  }), [session.name, template, session.startTime, session.players, displayTemplate.columns, winners, session.scoringRule, activeModes.enabled]);
 
   const handleScreenshotRequest = useCallback((mode: 'full' | 'simple') => {
     const measuredLayout = measureSessionScreenshotLayout(displayTemplate.columns);

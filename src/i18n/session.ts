@@ -191,6 +191,8 @@ export const sessionTranslations = {
     ss_total_label: "總分",
     ss_player_label: "玩家",
     ss_app_title: "萬用桌遊計分板",
+    photo_expansions: "+ {names}",
+    photo_expansion_separator: "、",
 
     // --- Photo Gallery ---
     gallery_title: "遊戲照片庫",
@@ -516,6 +518,8 @@ export const sessionTranslations = {
     ss_total_label: "Total",
     ss_player_label: "Player",
     ss_app_title: "Board Game ScorePad",
+    photo_expansions: "+ {names}",
+    photo_expansion_separator: ", ",
 
     // --- Photo Gallery ---
     gallery_title: "Game Photos",
