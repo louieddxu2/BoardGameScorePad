@@ -16,7 +16,7 @@ function Harness({ onOptionsChange }: { onOptionsChange: (change: ModeOptionsCha
     </LanguageProvider>;
 }
 
-it('renames an expansion and deletes one while keeping its items, storing each change at once', async () => {
+it('renames an expansion and deletes one with its items after one confirmation, storing each change at once', async () => {
     const onOptionsChange = vi.fn(async () => true);
     render(<Harness onOptionsChange={onOptionsChange} />);
 
@@ -25,15 +25,15 @@ it('renames an expansion and deletes one while keeping its items, storing each c
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByLabelText('Harbor')).toBeChecked());
     expect(onOptionsChange).toHaveBeenLastCalledWith({
-        type: 'save', options: [{ id: 'harbor', name: 'Harbor', group: undefined }, { id: 'dragon', name: 'Dragon' }],
+        type: 'save', options: [{ id: 'harbor', name: 'Harbor' }, { id: 'dragon', name: 'Dragon' }],
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit “Dragon”' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByText('“Dragon” has 2 items.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete expansion, keep items' }));
+    expect(screen.getByText('Its 2 items will be deleted with “Dragon”.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByLabelText('Dragon')).not.toBeInTheDocument());
-    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'dragon', keepRows: true });
+    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'dragon', keepRows: false });
 });
 
 it('keeps the list unchanged when the change could not be stored', async () => {
@@ -42,4 +42,15 @@ it('keeps the list unchanged when the change could not be stored', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add expansion' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add expansion' })).not.toBeDisabled());
     expect(screen.queryByLabelText('Winter')).not.toBeInTheDocument();
+});
+
+it('deletes an expansion without items at once and offers no exclusive-group field', async () => {
+    const onOptionsChange = vi.fn(async () => true);
+    render(<Harness onOptionsChange={onOptionsChange} />);
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “Harbr”' }));
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByLabelText('Harbr')).not.toBeInTheDocument());
+    expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'harbor', keepRows: false });
 });

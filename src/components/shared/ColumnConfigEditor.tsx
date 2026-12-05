@@ -30,7 +30,7 @@ interface ColumnConfigEditorProps {
     onClose: () => void;
     baseImage?: string;
     modeAssignment?: ColumnModeAssignment;
-    describeModeAssignment?: (name: string, assignment: ColumnModeAssignment, columnId?: string) => { message: string; warning?: boolean } | undefined;
+    describeModeAssignment?: (name: string, assignment: ColumnModeAssignment, columnId?: string) => { message: string; warning?: boolean; base?: boolean } | undefined;
     onModeOptionsChange?: (change: ModeOptionsChange) => Promise<boolean>;
     countModeRows?: (id: string) => number;
 }
@@ -497,13 +497,13 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
                 </footer>
             ) : (!isKeyboardOpen || showModePicker) && (
                 <footer className="relative z-20 flex-none p-4 bg-modal-bg/80 backdrop-blur-sm border-t border-surface-border">
-                    {assignmentNote && !showModePicker &&
+                    {assignmentNote && !assignmentNote.base && !showModePicker &&
                         <p className={`mb-2 text-xs ${assignmentNote.warning ? 'font-bold text-status-warning' : 'text-txt-muted'}`}>{assignmentNote.message}</p>}
                     <div className={assignment ? 'grid grid-cols-4 gap-2' : undefined}>
                         {assignment && <ColumnModePicker assignment={assignment} open={showModePicker}
                             onToggle={() => setShowModePicker(value => !value)} onChange={setAssignment}
                             onOptionsChange={onModeOptionsChange} countRows={countModeRows}
-                            summary={assignmentNote?.message} />}
+                            summary={assignmentNote} />}
                         <button onClick={handleSave} disabled={isSaving}
                             className="col-span-3 w-full py-3 bg-brand-primary-deep hover:bg-brand-primary text-txt-on-color font-bold rounded-xl shadow-lg shadow-brand-primary/50 flex items-center justify-center gap-2 disabled:opacity-50"><Save size={20} /> {t('col_btn_save')}</button>
                     </div>

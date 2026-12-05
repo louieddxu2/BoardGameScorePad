@@ -17,7 +17,8 @@ export type ModeOptionsChange =
 
 interface Props {
     assignment: ColumnModeAssignment;
-    summary?: string;
+    /** One sentence on where the item shows with the current choice. */
+    summary?: { message: string; warning?: boolean };
     open: boolean;
     onToggle: () => void;
     onChange: (assignment: ColumnModeAssignment) => void;
@@ -44,9 +45,8 @@ const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, onOptionsChange, countRows }: Props) {
     const t = useScoreboardModesTranslation();
     const [name, setName] = useState('');
-    const [group, setGroup] = useState('');
     const [duplicate, setDuplicate] = useState(false);
-    const [editing, setEditing] = useState<{ id: string; name: string; group: string; deleting: boolean }>();
+    const [editing, setEditing] = useState<{ id: string; name: string; deleting: boolean }>();
     const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
     const popupRef = useRef<HTMLDivElement>(null);
@@ -92,12 +92,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             setDuplicate(true);
             return;
         }
-        const option = { id: generateId(), name: trimmed, group: group.trim() || undefined };
+        const option = { id: generateId(), name: trimmed };
         const nextOptions = [...options, option];
         if (await commit({ type: 'save', options: nextOptions },
             { options: nextOptions, requiredModeIds: toggleMode(nextOptions, requiredModeIds, option.id) })) {
             setName('');
-            setGroup('');
         }
     };
 
@@ -110,15 +109,14 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             return;
         }
         const nextOptions = options.map(option => option.id === editing.id
-            ? { ...option, name: trimmed, group: editing.group.trim() || undefined } : option);
+            ? { ...option, name: trimmed } : option);
         if (await commit({ type: 'save', options: nextOptions },
             { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) })) setEditing(undefined);
     };
 
-    const deleteMode = async (keepRows: boolean) => {
-        if (!editing) return;
-        const id = editing.id;
-        if (await commit({ type: 'delete', id, keepRows },
+    /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
+    const deleteMode = async (id: string) => {
+        if (await commit({ type: 'delete', id, keepRows: false },
             { options: options.filter(option => option.id !== id), requiredModeIds: requiredModeIds.filter(item => item !== id) })) {
             setEditing(undefined);
         }
@@ -129,13 +127,9 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         const rows = countRows?.(option.id) ?? 0;
         if (editing.deleting) return (
             <div className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2 text-sm">
-                {rows > 0 && <p>{t('deleteAsk', { name: option.name, count: String(rows) })}</p>}
-                {rows > 0 && <p className="text-xs text-txt-muted">{t('keepHint')}</p>}
+                <p>{t('deleteAsk', { name: option.name, count: String(rows) })}</p>
                 <div className="flex flex-wrap gap-2">
-                    {rows > 0 && <button type="button" disabled={busy} onClick={() => deleteMode(true)} className={smallButton}>{t('deleteKeepRows')}</button>}
-                    <button type="button" disabled={busy} onClick={() => deleteMode(false)} className={`${smallButton} text-status-danger`}>
-                        {rows > 0 ? t('deleteWithRows') : t('delete')}
-                    </button>
+                    <button type="button" disabled={busy} onClick={() => deleteMode(option.id)} className={`${smallButton} text-status-danger`}>{t('delete')}</button>
                     <button type="button" onClick={() => setEditing({ ...editing, deleting: false })} className={smallButton}>{t('cancel')}</button>
                 </div>
             </div>
@@ -144,14 +138,12 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             <div data-reveal className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2">
                 <input aria-label={t('name')} value={editing.name} maxLength={60} placeholder={t('name')}
                     onChange={event => { setEditing({ ...editing, name: event.target.value }); setDuplicate(false); }} className={inputClass} />
-                <input aria-label={t('group')} value={editing.group} maxLength={60} placeholder={t('group')}
-                    onChange={event => setEditing({ ...editing, group: event.target.value })} className={inputClass} />
                 {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
                 <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={busy || !editing.name.trim()} onClick={saveEdit}
                         className={`${smallButton} text-brand-primary font-bold disabled:opacity-50`}>{t('save')}</button>
                     <button type="button" onClick={() => { setEditing(undefined); setDuplicate(false); }} className={smallButton}>{t('cancel')}</button>
-                    <button type="button" onClick={() => setEditing({ ...editing, deleting: true })}
+                    <button type="button" disabled={busy} onClick={() => rows ? setEditing({ ...editing, deleting: true }) : deleteMode(option.id)}
                         className={`${smallButton} ml-auto text-status-danger`}>{t('delete')}</button>
                 </div>
             </div>
@@ -179,29 +171,26 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         className="w-full text-left p-2 rounded-lg bg-surface-alt text-txt-primary">
                         {t('original')}
                     </button>
-                    {options.length > 0 && <fieldset className="mt-2">
-                        <legend className="text-xs text-txt-muted">{t('applies')}</legend>
+                    {options.length > 0 && <div className="mt-2">
                         {options.map(option => editing?.id === option.id ? <div key={option.id} className="my-1">{renderEditor(option)}</div> : (
                             <div key={option.id} className="flex min-h-10 items-center gap-1">
                                 <label className="flex flex-1 min-w-0 items-center gap-2 p-1 break-all text-sm">
                                     <input type="checkbox" checked={requiredModeIds.includes(option.id)}
                                         onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
-                                    <span>{option.name}{option.group && <small className="text-txt-muted ml-1">({option.group})</small>}</span>
+                                    <span>{option.name}</span>
                                 </label>
                                 {onOptionsChange && <button type="button" aria-label={t('edit', { name: option.name })} title={t('edit', { name: option.name })}
-                                    onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, group: option.group ?? '', deleting: false }); }}
+                                    onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, deleting: false }); }}
                                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
                                     <Pencil size={14} />
                                 </button>}
                             </div>
                         ))}
-                    </fieldset>}
+                    </div>}
+                    {summary && <p aria-live="polite" className={`mt-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
                     <div data-reveal className="mt-2 flex flex-col gap-2 border-t border-surface-border pt-2">
                         <input aria-label={t('name')} value={name} maxLength={60} placeholder={t('name')}
                             onChange={event => { setName(event.target.value); setDuplicate(false); }}
-                            className={inputClass} />
-                        <input aria-label={t('group')} value={group} maxLength={60} placeholder={t('group')}
-                            onChange={event => setGroup(event.target.value)}
                             className={inputClass} />
                         {duplicate && !editing && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
                         <button type="button" disabled={busy || !name.trim()} onClick={addMode}
@@ -209,7 +198,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             {t('create')}
                         </button>
                     </div>
-                    {summary && <p className="mt-2 text-xs text-txt-secondary">{summary}</p>}
                 </div>
             )}
         </div>

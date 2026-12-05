@@ -75,20 +75,31 @@ export function deleteModeOption(template: GameTemplate, modeId: string, keepRow
     return withModes(template, [...template.columns, ...moved], options, columns);
 }
 
+export interface ModeAssignmentNote {
+    message: string;
+    /** A problem the user should fix (shown in warning colour). */
+    warning?: boolean;
+    /** The plain base-game case. */
+    base?: boolean;
+}
+
 const sameSet = (left: readonly string[], right: readonly string[]) =>
     left.length === right.length && left.every(id => right.includes(id));
 
 export function useScoreboardModeEditing(template: GameTemplate) {
     const t = useScoreboardModesTranslation();
     return {
-        /** What saving this row under the chosen expansions means, and any problem it leaves. */
-        describe(name: string, assignment: ColumnModeAssignment, columnId?: string) {
+        /**
+         * One sentence on where this row shows with the chosen expansions, or the problem it leaves.
+         * `base` marks the plain base-game case, which the editor shows only inside the expansion popup.
+         */
+        describe(name: string, assignment: ColumnModeAssignment, columnId?: string): ModeAssignmentNote {
             const entries = template.scoreboardModes?.columns.filter(entry => entry.column.id !== columnId) ?? [];
             const baseRows = template.columns.filter(column => column.name === name && column.id !== columnId);
             const asBase = !assignment.requiredModeIds.length;
             const replaced = !asBase || entries.some(entry => entry.column.name === name);
             if (replaced && baseRows.length + (asBase ? 1 : 0) > 1) return { message: t('conflict', { name }), warning: true };
-            if (asBase) return undefined;
+            if (asBase) return { message: t(entries.some(entry => entry.column.name === name) ? 'baseReplaced' : 'base'), base: true };
             if (entries.some(entry => entry.column.name === name && sameSet(entry.requiredModeIds, assignment.requiredModeIds))) {
                 return { message: t('sameRule', { name }), warning: true };
             }
@@ -96,7 +107,15 @@ export function useScoreboardModeEditing(template: GameTemplate) {
                 entry.column.name === name &&
                 entry.requiredModeIds.length < assignment.requiredModeIds.length &&
                 entry.requiredModeIds.every(id => assignment.requiredModeIds.includes(id)));
-            return { message: baseRows.length || inherited ? t('replace', { name }) : t('add') };
+            const names = assignment.options
+                .filter(option => assignment.requiredModeIds.includes(option.id))
+                .map(option => t('quote', { name: option.name }));
+            const modes = names.length > 1
+                ? `${names.slice(0, -1).join(t('listSep'))}${t('listLast')}${names[names.length - 1]}`
+                : names.join('');
+            const several = names.length > 1;
+            if (baseRows.length || inherited) return { message: t(several ? 'replaceAll' : 'replace', { name, modes }) };
+            return { message: t(several ? 'addAll' : 'add', { modes }) };
         },
         error: t,
     };
