@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import type React from 'react';
 import type { GameSession, GameTemplate } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import { findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
-import { calculateScoreSession } from '../../../utils/sessionScoring';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
 
@@ -13,60 +12,50 @@ interface Options {
   template: GameTemplate;
   session: GameSession;
   activeModes: ModeResult;
-  /** Edit mode: selections only preview the board and never change this play. */
-  isModePreview: boolean;
   canManageSession: boolean;
   setUiState: React.Dispatch<React.SetStateAction<UIState>>;
-  applyModeIds: (ids: string[]) => Promise<void>;
+  /** Stores the selection on this play; given the play to update, which may be newer than this render's. */
+  applyModeIds: (ids: string[], play: GameSession) => Promise<void>;
 }
 
 const sameIds = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length && left.every(id => right.includes(id));
 
-/** The expansion bar's selection for one play: what is shown and what is previewed while editing. */
-export function useSessionScoreboardModes({ template, session, activeModes, isModePreview, canManageSession, setUiState, applyModeIds }: Options) {
+/**
+ * The expansion bar for one play. Editing and playing share it: it always shows, and changes,
+ * the expansions this play actually uses.
+ */
+export function useSessionScoreboardModes({ template, session, activeModes, canManageSession, setUiState, applyModeIds }: Options) {
   const t = useScoreboardModesTranslation();
   const { showToast } = useToast();
-  const [previewModeIds, setPreviewModeIds] = useState<string[] | null>(null);
   const modeChangePending = useRef(false);
+  // Read when a save finishes, after the board (and possibly this play) has re-rendered.
+  const latest = useRef({ template, session });
+  latest.current = { template, session };
 
-  const previewing = isModePreview && previewModeIds !== null;
-  const displayedModes = useMemo(() => previewing
-    ? resolveScoreboardModes(template, previewModeIds) : activeModes,
-  [activeModes, previewing, previewModeIds, template]);
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
-  const dataSession = useMemo(() => previewing
-    ? calculateScoreSession({ ...session, enabledModeIds: displayedModes.enabled }, template)
-    : session, [displayedModes.enabled, previewing, session, template]);
   const modeLabels = useMemo(() => {
-    const labels = getModeColumnLabels(displayedModes, modeOptions, t);
-    // While editing, flag base rows that share a name an expansion replaces, so the fix is easy to find.
-    const ambiguous = isModePreview ? findAmbiguousReplacements(template) : [];
-    const flagged = displayedModes.template.columns.filter(column => ambiguous.includes(column.name) && !labels?.has(column.id));
+    const labels = getModeColumnLabels(activeModes, modeOptions, t);
+    // Flag base rows that share a name an expansion replaces, so the fix is easy to find.
+    const ambiguous = findAmbiguousReplacements(template);
+    const flagged = activeModes.template.columns.filter(column => ambiguous.includes(column.name) && !labels?.has(column.id));
     if (!flagged.length) return labels;
     const merged = new Map(labels);
     for (const column of flagged) {
       merged.set(column.id, { name: t('duplicateLabel'), description: t('conflict', { name: column.name }), warning: true });
     }
     return merged;
-  }, [displayedModes, isModePreview, modeOptions, t, template]);
+    // `t` changes identity every render; the labels only depend on the board and selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeModes, modeOptions, template]);
 
-  const handleModeSelect = async (id: string) => {
-    if (!canManageSession || modeChangePending.current) return;
-    // Toggle against every defined expansion so one that has no rows right now stays selected.
-    const allOptions = template.scoreboardModes?.options ?? [];
-    const applied = normalizeModeIds(allOptions, session.enabledModeIds);
-    const ids = toggleMode(allOptions, previewing ? displayedModes.enabled : applied, id);
-    const { directInputs } = resolveScoreboardModes(template, ids);
-    if (isModePreview) setPreviewModeIds(ids);
-    if (directInputs.length) {
-      showToast({ message: t('directNotice', { name: directInputs.join('、') }), type: 'info' });
-    }
+  const changeModes = async (ids: string[], board: GameTemplate, play: GameSession) => {
+    const { directInputs } = resolveScoreboardModes(board, ids);
+    if (directInputs.length) showToast({ message: t('directNotice', { name: directInputs.join('、') }), type: 'info' });
     setUiState(state => ({ ...state, editingCell: null, editingPlayerId: null, previewValue: 0 }));
-    if (isModePreview || sameIds(ids, applied)) return;
     modeChangePending.current = true;
     try {
-      await applyModeIds(ids);
+      await applyModeIds(ids, play);
     } catch {
       showToast({ message: t('modeChangeFailed'), type: 'error' });
     } finally {
@@ -74,15 +63,27 @@ export function useSessionScoreboardModes({ template, session, activeModes, isMo
     }
   };
 
-  return {
-    previewing,
-    displayedModes,
-    displayTemplate: displayedModes.template,
-    modeOptions,
-    dataSession,
-    modeLabels,
-    setPreviewModeIds,
-    handleModeSelect,
-    resetModeSelection: () => setPreviewModeIds(null),
+  const handleModeSelect = async (id: string) => {
+    if (!canManageSession || modeChangePending.current) return;
+    // Toggle against every defined expansion so one that has no rows right now stays selected.
+    const allOptions = template.scoreboardModes?.options ?? [];
+    const applied = normalizeModeIds(allOptions, session.enabledModeIds);
+    const ids = toggleMode(allOptions, applied, id);
+    if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
+
+  /** After an item is saved under expansions, turn them on for this play so the item shows. */
+  const enableModes = async (required: readonly string[]) => {
+    const { template: board, session: play } = latest.current;
+    if (!canManageSession || modeChangePending.current || !required.length) return;
+    const allOptions = board.scoreboardModes?.options ?? [];
+    const applied = normalizeModeIds(allOptions, play.enabledModeIds);
+    const ids = required.reduce((current, modeId) => current.includes(modeId) ? current : toggleMode(allOptions, current, modeId), applied);
+    if (sameIds(ids, applied)) return;
+    const added = allOptions.filter(option => ids.includes(option.id) && !applied.includes(option.id)).map(option => option.name);
+    showToast({ message: t('enabledForPlay', { modes: added.join('、') }), type: 'info' });
+    await changeModes(ids, board, play);
+  };
+
+  return { modeOptions, modeLabels, handleModeSelect, enableModes };
 }

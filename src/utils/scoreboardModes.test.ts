@@ -113,6 +113,14 @@ describe('scoreboard expansions', () => {
         expect(moved.scoreboardModes?.columns).toEqual([]);
     });
 
+    it('moves a base item under the chosen expansions instead of leaving a copy behind', () => {
+        const coins: ScoreColumn = { ...shards, id: 'coins', name: 'Coins' };
+        const simple = { ...board, columns: [shards, coins], scoreboardModes: { options, columns: [] } };
+        const moved = saveModeColumn(simple, coins, { name: 'Harbor coins' }, { options, requiredModeIds: ['a'] });
+        expect(moved.columns).toEqual([shards]);
+        expect(moved.scoreboardModes!.columns).toEqual([{ requiredModeIds: ['a'], column: { ...coins, name: 'Harbor coins' } }]);
+    });
+
     it('saves layouts no single rule decides and plays those items by direct point entry', () => {
         const simple = { ...board, scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: table }] } };
         const twin = { ...shards, id: 'shards-twin' };

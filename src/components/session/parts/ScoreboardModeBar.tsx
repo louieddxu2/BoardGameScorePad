@@ -5,7 +5,6 @@ import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 interface Props {
     options: readonly ScoreboardMode[];
     selected: readonly string[];
-    preview: boolean;
     readOnly: boolean;
     /** Visible width of the grid, so the row stays put while the player columns scroll sideways. */
     width?: number;
@@ -24,13 +23,12 @@ const revealChoice = (event: MouseEvent<HTMLButtonElement>) => {
 };
 
 /** The expansion choices, shown as a row of the score grid below its add/toolbox row. */
-export default function ScoreboardModeBar({ options, selected, preview, readOnly, width, onSelect }: Props) {
+export default function ScoreboardModeBar({ options, selected, readOnly, width, onSelect }: Props) {
     const t = useScoreboardModesTranslation();
     return (
-        <div role="group" aria-label={t(preview ? 'preview' : 'select')}
+        <div role="group" aria-label={t('select')}
             className="sticky left-0 z-10 flex min-h-12 items-center gap-2 overflow-x-auto no-scrollbar px-2 py-2 border-b border-[rgb(var(--c-grid-cell-border))] touch-pan-x"
             style={{ width: width ? `${width}px` : '100%', backgroundColor: 'rgb(var(--c-grid-cell-bg))' }}>
-            {preview && <span className="shrink-0 text-xs text-txt-muted">{t('preview')}</span>}
             {[{ id: '', name: t('original') }, ...options].map(option => {
                 const active = option.id ? selected.includes(option.id) : selected.length === 0;
                 return <button type="button" key={option.id} aria-pressed={active} disabled={readOnly}

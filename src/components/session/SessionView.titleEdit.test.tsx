@@ -185,7 +185,7 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(modalStack()).toEqual([]);
   });
 
-  it('previews expansions in edit mode and saves only a play-mode selection', async () => {
+  it('applies an expansion to this play whether or not the board is locked', async () => {
     const template = makeTemplate();
     template.scoreboardModes = {
       options: [{ id: 'a', name: 'Expansion A' }],
@@ -196,13 +196,7 @@ describe('SessionView title editing history (UX-006)', () => {
     };
     const onUpdateSession = vi.fn();
     renderSession({ template, onUpdateSession });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion A' })); });
-    expect(document.getElementById('row-extra')).toBeInTheDocument();
-    expect(screen.getByTitle('Added · Expansion A')).toHaveTextContent('Expansion A');
-    expect(onUpdateSession).not.toHaveBeenCalled();
-
-    await act(async () => { fireEvent.click(screen.getByTitle('Lock Edit (Switch to Play Mode)')); });
-    expect(document.getElementById('row-extra')).toBeNull();
+    // Unlocked (editing): the selection is this play's own, not a preview.
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Expansion A' })); });
     expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['a'] }));
   });

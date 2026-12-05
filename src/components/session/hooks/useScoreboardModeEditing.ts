@@ -1,6 +1,5 @@
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { GameTemplate, ScoreboardMode, ScoreColumn } from '../../../types';
-import { generateId } from '../../../utils/idGenerator';
 import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
 
 const withModes = (template: GameTemplate, options: ScoreboardMode[], columns: NonNullable<GameTemplate['scoreboardModes']>['columns']): GameTemplate => ({
@@ -26,8 +25,8 @@ export function saveModeColumn(
     let baseColumns = template.columns;
     let conditional = existing.filter(entry => entry.column.id !== source.id);
     if (assignment.requiredModeIds.length) {
-        if (inBase && source.copySource) baseColumns = baseColumns.filter(item => item.id !== source.id);
-        else if (inBase) column.id = generateId();
+        // The item itself moves under the expansions; to keep a base version, copy it first.
+        if (inBase) baseColumns = baseColumns.filter(item => item.id !== source.id);
         const replacement = { requiredModeIds: [...assignment.requiredModeIds], column };
         conditional = originalEntry
             ? existing.map(entry => entry === originalEntry ? replacement : entry)

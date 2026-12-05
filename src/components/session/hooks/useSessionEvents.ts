@@ -17,6 +17,8 @@ import { sessionHasPlayData } from '../../../hooks/sessionRecords';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
+import { makeCopyName } from '../../../utils/copyName';
+import { getDefinedColumns } from '../../../utils/scoreboardModes';
 import type { ColumnModeAssignment, ModeOptionsChange } from '../../shared/column-editor/ColumnModePicker';
 import { deleteModeOption, saveModeColumn, saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
 
@@ -25,7 +27,8 @@ interface SessionViewProps {
   template: GameTemplate;
   inputTemplate?: GameTemplate;
   canConfigureModes?: boolean;
-  onPreviewModes?: (ids: string[]) => void;
+  /** Called after an item is saved under expansions, so they can be turned on for this play. */
+  onModesAssigned?: (ids: string[]) => Promise<void>;
   savedPlayers: SavedListItem[]; // Renamed
   allSavedPlayers?: SavedListItem[];
   onUpdateSession: (session: GameSession) => void;
@@ -340,7 +343,7 @@ export const useSessionEvents = (
     if (modeEdit) {
       try {
         await onUpdateTemplate(saveModeColumn(template, uiState.editingColumn, updates, assignment));
-        props.onPreviewModes?.(assignment.requiredModeIds);
+        void props.onModesAssigned?.(assignment.requiredModeIds);
         setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
       } catch {
         showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
@@ -446,13 +449,18 @@ export const useSessionEvents = (
   };
 
   const handleCopyColumns = (selectedIds: string[]) => {
+    const taken = new Set(getDefinedColumns(template).map(column => column.name));
     const newColumns = selectedIds.map(idToCopy => {
       const original = inputTemplate.columns.find(c => c.id === idToCopy);
       if (!original) return null;
       const newColumn = JSON.parse(JSON.stringify(original));
       newColumn.id = generateId(DATA_LIMITS.ID_LENGTH.DEFAULT);
-      newColumn.name = `${original.name}${t('col_copy_suffix')}`;
-      if (props.canConfigureModes) newColumn.copySource = { name: original.name, generatedName: newColumn.name };
+      const copy = makeCopyName(original.name, taken, t('col_copy_suffix'), t('col_copy_suffix_numbered'));
+      newColumn.name = copy.name;
+      taken.add(copy.name);
+      // Offer the original name back (for an expansion to replace it) only when that item exists.
+      const sourceName = taken.has(copy.base) ? copy.base : original.name;
+      if (props.canConfigureModes) newColumn.copySource = { name: sourceName, generatedName: newColumn.name };
       return newColumn;
     }).filter((c): c is ScoreColumn => c !== null);
 
