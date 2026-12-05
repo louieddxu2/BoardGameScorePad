@@ -141,6 +141,8 @@ export interface TemplatePreference {
   templateId: string;
   /** 最近一次成功加入歷史紀錄時的實際玩家人數。 */
   lastPlayerCount?: number;
+  /** 最近一次成功加入歷史紀錄時開啟的擴充；新局會沿用。 */
+  lastModeIds?: string[];
   defaultScoringRule?: ScoringRule;
   updatedAt?: number;
 }
@@ -178,6 +180,8 @@ export interface GameIdentity {
 export interface ScoreboardMode {
   id: string;
   name: string;
+  /** Part of the base game: on in the base setup (what the base-game choice switches to). */
+  inBase?: boolean;
 }
 
 export interface ScoreboardModes {
@@ -234,6 +238,8 @@ export interface GameSession extends GameIdentity {
   lastUpdatedAt?: number; // [New] 最後操作時間，用於排序與同步
   players: Player[];
   enabledModeIds?: string[];
+  /** The expansions the play started with (carried from the last play); only changes from it count as play data. */
+  initialModeIds?: string[];
   status: 'active' | 'completed';
   scoringRule?: ScoringRule; // 當次遊戲的勝利條件
   winnerIds?: string[]; // [New] 預計算的贏家列表，用於穩定渲染引用與防止無窮重新渲染

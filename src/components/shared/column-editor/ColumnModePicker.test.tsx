@@ -54,3 +54,15 @@ it('deletes an expansion without items at once and offers no exclusive-group fie
     await waitFor(() => expect(screen.queryByLabelText('Harbr')).not.toBeInTheDocument());
     expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'harbor' });
 });
+
+it('marks an expansion as part of the base game', async () => {
+    const onOptionsChange = vi.fn(async () => true);
+    render(<Harness onOptionsChange={onOptionsChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “Dragon”' }));
+    fireEvent.click(screen.getByLabelText(/Part of the base game/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByText('Base', { selector: 'span' })).toBeInTheDocument());
+    expect(onOptionsChange).toHaveBeenLastCalledWith({
+        type: 'save', options: [{ id: 'harbor', name: 'Harbr' }, { id: 'dragon', name: 'Dragon', inBase: true }],
+    });
+});

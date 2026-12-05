@@ -1,5 +1,6 @@
 
 import { useState, useRef, useEffect } from 'react';
+import { getStartModeIds } from '../utils/scoreboardModes';
 import { db } from '../db';
 import { prepareHistoryWrite, writePreparedHistory } from '../services/historySnapshots';
 import { createHistoryRecord, createNewSession, sessionHasPlayData } from './sessionRecords';
@@ -120,9 +121,11 @@ export const useSessionManager = ({
         if (!isCurrent()) return null;
         setSessionPlayerCount(playerCount);
         const scoringRule = options?.scoringRule || 'HIGHEST_WINS';
+        let lastModeIds: string[] | undefined;
         try {
             await db.transaction('rw', db.templatePrefs, async () => {
                 const preference = await db.templatePrefs.get(partialTemplate.id);
+                lastModeIds = preference?.lastModeIds;
                 await db.templatePrefs.put({
                     ...preference,
                     templateId: partialTemplate.id,
@@ -144,6 +147,8 @@ export const useSessionManager = ({
 
         const newSession = createNewSession(migratedTemplate, playerCount, t('player_default_name'), {
             scoringRule,
+            // Like the player count, a new play starts with the expansions of the last saved one.
+            enabledModeIds: getStartModeIds(migratedTemplate.scoreboardModes, lastModeIds),
             startTimeStr: options?.startTimeStr,
             location: options?.location,
             locationId: options?.locationId,
@@ -382,6 +387,7 @@ export const useSessionManager = ({
                     ...preference,
                     templateId: activeTemplate.id,
                     lastPlayerCount: record.players.length,
+                    lastModeIds: record.enabledModeIds ?? [],
                     updatedAt: now
                 });
                 await db.sessions.delete(currentSession.id);

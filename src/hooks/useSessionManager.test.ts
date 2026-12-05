@@ -177,6 +177,33 @@ describe('useSessionManager', () => {
     expect(hoisted.dbMock.templates.update).not.toHaveBeenCalled();
   });
 
+  it('starts a new play with the expansions of the last saved one and records them on save', async () => {
+    const score = { id: 'score', name: 'Score', formula: 'a1', inputType: 'keypad', isScoring: true } as GameTemplate['columns'][number];
+    const template: GameTemplate = {
+      id: 'tpl_modes', name: 'Modular', createdAt: 1, columns: [score],
+      scoreboardModes: {
+        options: [{ id: 'a', name: 'A', inBase: true }, { id: 'b', name: 'B' }],
+        columns: [
+          { requiredModeIds: ['a'], column: { ...score, id: 'sa', name: 'SA' } },
+          { requiredModeIds: ['b'], column: { ...score, id: 'sb', name: 'SB' } },
+        ],
+      },
+    };
+    const getTemplate = vi.fn(async (id: string) => (id === template.id ? template : null));
+    const { result } = renderHook(() => useSessionManager({ getTemplate, activeSessions: [], isCloudEnabled: () => false, pinnedIds: [] }));
+
+    await act(async () => { await result.current.startSession(template, 2); });
+    expect(result.current.currentSession?.enabledModeIds).toEqual(['a']);
+
+    hoisted.templatePrefStore.set(template.id, { templateId: template.id, lastModeIds: ['b'] });
+    await act(async () => { await result.current.startSession(template, 2); });
+    expect(result.current.currentSession).toMatchObject({ enabledModeIds: ['b'], initialModeIds: ['b'] });
+
+    act(() => { result.current.updateSession({ ...result.current.currentSession!, enabledModeIds: ['a', 'b'] }); });
+    await act(async () => { await result.current.saveToHistory('Office'); });
+    expect(hoisted.templatePrefStore.get(template.id)?.lastModeIds).toEqual(['a', 'b']);
+  });
+
   it('records the final player count only when saving to history and clears runtime state', async () => {
     const template: GameTemplate = {
       id: 'tpl_1',

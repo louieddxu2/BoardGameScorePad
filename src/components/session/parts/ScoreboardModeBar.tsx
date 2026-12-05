@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import type { ScoreboardMode } from '../../../types';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
+import { getBaseModeIds, sameModeSet } from '../../../utils/scoreboardModes';
 
 interface Props {
     options: readonly ScoreboardMode[];
@@ -28,12 +29,14 @@ const revealChoice = (event: MouseEvent<HTMLButtonElement>) => {
 /** The expansion choices, shown as a row of the score grid below its add/toolbox row. */
 export default function ScoreboardModeBar({ options, selected, readOnly, showAll, onToggleShowAll, width, onSelect }: Props) {
     const t = useScoreboardModesTranslation();
+    // "Base game" is the base setup: the expansions marked as part of it, or none.
+    const isBase = sameModeSet(selected, getBaseModeIds(options));
     return (
         <div role="group" aria-label={t('select')}
             className="sticky left-0 z-10 flex min-h-12 items-center gap-2 overflow-x-auto no-scrollbar px-2 py-2 border-b border-[rgb(var(--c-grid-cell-border))] touch-pan-x"
             style={{ width: width ? `${width}px` : '100%', backgroundColor: 'rgb(var(--c-grid-cell-bg))' }}>
             {[{ id: '', name: t('original') }, ...options].map(option => {
-                const active = !showAll && (option.id ? selected.includes(option.id) : selected.length === 0);
+                const active = !showAll && (option.id ? selected.includes(option.id) : isBase);
                 return <button type="button" key={option.id} aria-pressed={active} disabled={readOnly}
                     onClick={event => { revealChoice(event); onSelect(option.id); }}
                     className={`shrink-0 rounded-lg border px-3 min-h-8 text-sm ${active

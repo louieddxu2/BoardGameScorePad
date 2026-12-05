@@ -12,7 +12,8 @@ export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[
     if (!isObject(value) || !Array.isArray(value.options) || !Array.isArray(value.columns)) return false;
     const options = value.options;
     const ids = options.map(option => option?.id);
-    if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0)) return false;
+    if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0 &&
+        (option.inBase === undefined || typeof option.inBase === 'boolean'))) return false;
     if (value.order !== undefined && !(Array.isArray(value.order) && value.order.every(id => typeof id === 'string'))) return false;
     const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));
     return value.columns.every(entry => {
@@ -43,10 +44,29 @@ export function getPlayableModeOptions(config: ScoreboardModes | undefined): rea
     return config.options.filter(option => used.has(option.id));
 }
 
-/** Names of the expansions a play uses, in the board's expansion order (for photos and labels). */
+export const sameModeSet = (left: readonly string[], right: readonly string[]) =>
+    left.length === right.length && left.every(id => right.includes(id));
+
+/**
+ * Names of the expansions a play uses, in the board's expansion order (for photos and labels);
+ * empty when the play uses the base setup.
+ */
 export function getEnabledModeNames(template: GameTemplate | undefined, ids: readonly string[] = EMPTY_MODE_IDS): string[] {
     const options = getPlayableModeOptions(template?.scoreboardModes);
-    return normalizeModeIds(options, ids).map(id => options.find(option => option.id === id)!.name);
+    const enabled = normalizeModeIds(options, ids);
+    if (sameModeSet(enabled, getBaseModeIds(options))) return [];
+    return enabled.map(id => options.find(option => option.id === id)!.name);
+}
+
+/**
+ * The expansions a new play starts with: the last saved play's choice, or the base setup when
+ * there is none (or none of its expansions still exist).
+ */
+export function getStartModeIds(config: ScoreboardModes | undefined, last?: readonly string[]): string[] {
+    const options = config?.options ?? [];
+    const carried = normalizeModeIds(options, last);
+    if (last && (carried.length || !last.length)) return carried;
+    return getBaseModeIds(options);
 }
 
 export function getDefinedColumns(template: GameTemplate): ScoreColumn[] {
@@ -145,9 +165,14 @@ export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readon
     return options.filter(option => ids.includes(option.id)).map(option => option.id);
 }
 
-/** Turns one expansion on or off; the empty id (the base game) turns them all off. */
+/** The base setup: the expansions marked as part of the base game (none for most boards). */
+export function getBaseModeIds(options: readonly ScoreboardMode[]): string[] {
+    return options.filter(option => option.inBase).map(option => option.id);
+}
+
+/** Turns one expansion on or off; the empty id switches to the base setup. */
 export function toggleMode(options: readonly ScoreboardMode[], ids: readonly string[], modeId: string): string[] {
-    if (modeId === '') return [];
+    if (modeId === '') return getBaseModeIds(options);
     const next = ids.includes(modeId) ? ids.filter(id => id !== modeId) : [...ids, modeId];
     return normalizeModeIds(options, next);
 }

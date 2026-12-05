@@ -46,7 +46,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const t = useScoreboardModesTranslation();
     const [name, setName] = useState('');
     const [duplicate, setDuplicate] = useState(false);
-    const [editing, setEditing] = useState<{ id: string; name: string; deleting: boolean }>();
+    const [editing, setEditing] = useState<{ id: string; name: string; inBase: boolean; deleting: boolean }>();
     const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
     const popupRef = useRef<HTMLDivElement>(null);
@@ -108,8 +108,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             setDuplicate(true);
             return;
         }
-        const nextOptions = options.map(option => option.id === editing.id
-            ? { ...option, name: trimmed } : option);
+        const nextOptions = options.map(option => {
+            if (option.id !== editing.id) return option;
+            const { inBase: _previous, ...rest } = option;
+            return editing.inBase ? { ...rest, name: trimmed, inBase: true } : { ...rest, name: trimmed };
+        });
         if (await commit({ type: 'save', options: nextOptions },
             { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) })) setEditing(undefined);
     };
@@ -139,6 +142,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                 <input aria-label={t('name')} value={editing.name} maxLength={60} placeholder={t('name')}
                     onChange={event => { setEditing({ ...editing, name: event.target.value }); setDuplicate(false); }} className={inputClass} />
                 {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
+                <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={editing.inBase} onChange={event => setEditing({ ...editing, inBase: event.target.checked })} />
+                    <span>{t('inBase')}</span>
+                </label>
                 <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={busy || !editing.name.trim()} onClick={saveEdit}
                         className={`${smallButton} text-brand-primary font-bold disabled:opacity-50`}>{t('save')}</button>
@@ -178,9 +185,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     <input type="checkbox" checked={requiredModeIds.includes(option.id)}
                                         onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
                                     <span>{option.name}</span>
+                                    {option.inBase && <span className="shrink-0 rounded border border-surface-border px-1 text-[10px] text-txt-muted">{t('baseTag')}</span>}
                                 </label>
                                 {onOptionsChange && <button type="button" aria-label={t('edit', { name: option.name })} title={t('edit', { name: option.name })}
-                                    onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, deleting: false }); }}
+                                    onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, inBase: !!option.inBase, deleting: false }); }}
                                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
                                     <Pencil size={14} />
                                 </button>}

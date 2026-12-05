@@ -10,6 +10,8 @@ export interface NewSessionOptions {
     startTimeStr?: string;
     location?: string;
     locationId?: string;
+    /** Expansions the play starts with. */
+    enabledModeIds?: string[];
 }
 
 /** Today at "HH:MM", or now when the time is missing or malformed. */
@@ -61,12 +63,14 @@ export function createNewSession(template: GameTemplate, playerCount: number, de
         location: options.location || '',
         locationId: options.locationId,
         note: '',
+        ...(options.enabledModeIds?.length
+            ? { enabledModeIds: [...options.enabledModeIds], initialModeIds: [...options.enabledModeIds] } : {}),
     };
 }
 
 /**
  * Whether anything was played or entered: scores, player flags, named or linked players,
- * photos, a note or selected expansions. The location alone does not count.
+ * photos, a note or expansions changed from the ones the play started with. The location alone does not count.
  */
 export function sessionHasPlayData(session: GameSession): boolean {
     const hasPlayerData = session.players.some(p =>
@@ -80,7 +84,10 @@ export function sessionHasPlayData(session: GameSession): boolean {
     );
     const hasPhotos = !!session.photos && session.photos.length > 0;
     const hasNote = !!session.note && session.note.trim().length > 0;
-    return hasPlayerData || hasPhotos || hasNote || !!session.enabledModeIds?.length;
+    const initialModes = session.initialModeIds ?? [];
+    const modes = session.enabledModeIds ?? [];
+    const modesChanged = modes.length !== initialModes.length || modes.some(id => !initialModes.includes(id));
+    return hasPlayerData || hasPhotos || hasNote || modesChanged;
 }
 
 /** The finished play saved to history, with winners and a scoreboard snapshot unless the board is disposable. */

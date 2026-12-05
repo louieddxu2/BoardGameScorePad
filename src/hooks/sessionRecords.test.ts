@@ -37,6 +37,15 @@ describe('sessionHasPlayData', () => {
     it('ignores untouched seats, a blank note and the location', () => {
         expect(sessionHasPlayData({ ...empty, note: '   ' })).toBe(false);
     });
+
+    it('ignores the expansions a play started with and counts a change to them', () => {
+        const carried = createNewSession(board, 2, 'Player', { scoringRule: 'HIGHEST_WINS', enabledModeIds: ['a', 'b'] });
+        expect(carried).toMatchObject({ enabledModeIds: ['a', 'b'], initialModeIds: ['a', 'b'] });
+        expect(sessionHasPlayData(carried)).toBe(false);
+        expect(sessionHasPlayData({ ...carried, enabledModeIds: ['b', 'a'] })).toBe(false);
+        expect(sessionHasPlayData({ ...carried, enabledModeIds: ['a'] })).toBe(true);
+        expect(sessionHasPlayData({ ...empty, enabledModeIds: ['a'] })).toBe(true);
+    });
 });
 
 describe('createHistoryRecord', () => {

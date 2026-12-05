@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacements, getRowOrder, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+import { findAmbiguousReplacements, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -211,6 +211,24 @@ describe('scoreboard expansions', () => {
         expect(toggleMode(options, ['a', 'b'], 'c')).toEqual(['a', 'b', 'c']);
         expect(toggleMode(options, ['a', 'c'], 'c')).toEqual(['a']);
         expect(toggleMode(options, ['a', 'c'], '')).toEqual([]);
+    });
+
+    it('treats expansions marked as base game as the base setup', () => {
+        const marked = options.map(option => option.id === 'a' || option.id === 'b' ? { ...option, inBase: true } : option);
+        const config = { ...board.scoreboardModes!, options: marked };
+        expect(toggleMode(marked, ['c'], '')).toEqual(['a', 'b']);
+        // A new play carries the last saved choice; with none (or none left), it starts from the base setup.
+        expect(getStartModeIds(config, undefined)).toEqual(['a', 'b']);
+        expect(getStartModeIds(config, ['c', 'gone'])).toEqual(['c']);
+        expect(getStartModeIds(config, [])).toEqual([]);
+        expect(getStartModeIds(config, ['gone'])).toEqual(['a', 'b']);
+        expect(getStartModeIds(board.scoreboardModes, undefined)).toEqual([]);
+        // Photos and screenshots name the expansions only when the play differs from the base setup.
+        const markedBoard = { ...board, scoreboardModes: config };
+        expect(getEnabledModeNames(markedBoard, ['b', 'a'])).toEqual([]);
+        expect(getEnabledModeNames(markedBoard, ['a', 'c']).length).toBe(2);
+        expect(isScoreboardModes(config)).toBe(true);
+        expect(isScoreboardModes({ ...config, options: [{ id: 'x', name: 'X', inBase: 'yes' }] })).toBe(false);
         expect(isScoreboardModes(board.scoreboardModes)).toBe(true);
         expect(isScoreboardModes({ options, columns: [{ requiredModeIds: ['missing'], column: shards }] })).toBe(false);
     });
