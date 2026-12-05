@@ -1,7 +1,7 @@
 
 import React, { useMemo } from 'react';
 import { GameSession, GameTemplate } from '../../../types';
-import { Trophy } from 'lucide-react';
+import ScreenshotTitle from './ScreenshotTitle';
 import ScoreCell from './ScoreCell';
 import { getContrastTextStyles } from '../../../utils/ui';
 import { ContrastText } from '../../shared/ContrastText';
@@ -196,13 +196,7 @@ const ScreenshotView: React.FC<ScreenshotViewProps> = (props) => {
             }}
         >
             <div id={`ss-header-${mode}`} className="p-4 flex items-center gap-2 bg-app-bg rounded-b-xl mb-1 shadow-sm">
-                <div className={`p-2 rounded ${headerIconBoxClass}`}>
-                    <Trophy className="text-brand-primary" />
-                </div>
-                <div>
-                    <h2 className="text-2xl font-bold">{template.name}</h2>
-                    <p className="text-txt-muted text-xs">{t('ss_app_title')} • {new Date().toLocaleDateString()}</p>
-                </div>
+                <ScreenshotTitle session={session} template={template} iconBoxClass={headerIconBoxClass} />
             </div>
 
             <div id={`screenshot-content-${mode}`}>

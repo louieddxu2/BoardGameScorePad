@@ -4,6 +4,7 @@ import { Crown } from 'lucide-react';
 import StickerElement, { getPlayerStickerIndices } from './StickerElement';
 import { useSessionTranslation } from '../../../i18n/session';
 import { useCommonTranslation } from '../../../i18n/common';
+import { usePlayedWithLabel } from '../../../i18n/scoreboard_modes';
 import { PHOTO_TITLE_FALLBACK } from '../../../utils/photoTitleContrast';
 import { getPhotoColumnNameStyles, getPhotoOptionStyles, getPhotoPlayerNameStyles } from '../../../utils/photoTextContrast';
 import { PHOTO_RESULT_FALLBACK } from '../../../utils/photoResultPalette';
@@ -96,6 +97,7 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
     const displayTime = data.endTime ?? data.date;
     const { t, language } = useSessionTranslation();
     const { t: tCommon } = useCommonTranslation();
+    const playedWith = usePlayedWithLabel();
     const stickerIndices = useMemo(() => getPlayerStickerIndices(data.players.map(player => player.id)), [data.players]);
     const { individual, shared } = useMemo(() => getPhotoItemRows(data.columns ?? [], data.players), [data.players, data.columns]);
     const hasPhotoItems = individual.length > 0 || shared.length > 0;
@@ -271,7 +273,7 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                                 maxWidth: '100%', padding: 2, fontSize: 26, lineHeight: 1.25, fontWeight: 700,
                                 overflowWrap: 'anywhere', ...PHOTO_TITLE_INK,
                             }}>
-                                {t('photo_expansions', { names: data.expansions.join(t('photo_expansion_separator')) })}
+                                {playedWith(data.expansions)}
                             </span>
                         ) : null}
                     </div>

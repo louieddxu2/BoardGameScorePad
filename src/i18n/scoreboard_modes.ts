@@ -17,6 +17,7 @@ const messages = {
         base: '原版項目，每一局都會出現。',
         quote: '「{name}」',
         listSep: '、',
+        playedWith: '+ {names}',
         listLast: '、',
         baseReplaced: '原版項目；開啟會取代它的擴充時，改用擴充的版本。',
         copyTitle: '要改回原項目名稱嗎？',
@@ -57,6 +58,7 @@ const messages = {
         base: 'Base game item, shown in every game.',
         quote: '“{name}”',
         listSep: ', ',
+        playedWith: '+ {names}',
         listLast: ' and ',
         baseReplaced: 'Base game item; an expansion that replaces it uses its own version when on.',
         copyTitle: 'Use the original item name?',
@@ -89,6 +91,12 @@ export function useScoreboardModesTranslation() {
     const { language } = useTranslation();
     return (key: keyof typeof messages.en, params: Record<string, string> = {}) =>
         (messages[language] ?? messages['zh-TW'])[key].replace(/\{([^}]+)\}/g, (token, name: string) => params[name] ?? token);
+}
+
+/** The expansions a play used, as one short line such as "+ Harbor, Dragons" (empty for the base game). */
+export function usePlayedWithLabel() {
+    const t = useScoreboardModesTranslation();
+    return (names: readonly string[] = []) => names.length ? t('playedWith', { names: names.join(t('listSep')) }) : '';
 }
 
 export interface ModeColumnLabel {

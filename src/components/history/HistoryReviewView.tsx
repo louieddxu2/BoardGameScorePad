@@ -20,7 +20,7 @@ import PhotoGalleryModal from '../session/modals/PhotoGalleryModal';
 import CameraView from '../scanner/CameraView';
 import { getRecordScoringRule, getRecordTemplate } from '../../utils/historyUtils';
 import { getEnabledModeNames, resolveScoreboardModes } from '../../utils/scoreboardModes';
-import { getModeColumnLabels, useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
+import { getModeColumnLabels, usePlayedWithLabel, useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
 import { usePhotoManager } from '../../hooks/usePhotoManager';
 import { useToolboxBoundaryGesture } from '../../hooks/useToolboxBoundaryGesture';
 import SmartSpacer from '../session/parts/SmartSpacer';
@@ -40,6 +40,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
     const [record, setRecord] = useState<HistoryRecord>(initialRecord);
     const { savedLocations, updateSavedLocation, saveTemplate } = useAppData(); // Renamed properties
     const { t } = useHistoryTranslation();
+    const playedWith = usePlayedWithLabel();
     const tModes = useScoreboardModesTranslation();
 
     // Track if data has been modified to trigger cloud sync on exit
@@ -57,6 +58,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         templateId: record.templateId,
         startTime: record.startTime,
         players: record.players,
+        ...(record.enabledModeIds?.length ? { enabledModeIds: record.enabledModeIds } : {}),
         status: 'completed',
         scoringRule: getRecordScoringRule(record),
         note: record.note || ''
@@ -428,8 +430,11 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                     >
                         <ArrowLeft size={20} />
                     </button>
-                    <div className="font-bold text-lg px-2 py-1 text-txt-title truncate max-w-[200px]">
-                        {record.gameName} <span className="text-xs text-txt-muted font-normal ml-2 hidden sm:inline">{t('history_review_subtitle')}</span>
+                    <div className="px-2 py-1 min-w-0 max-w-[200px]">
+                        <div className="font-bold text-lg text-txt-title truncate">
+                            {record.gameName} <span className="text-xs text-txt-muted font-normal ml-2 hidden sm:inline">{t('history_review_subtitle')}</span>
+                        </div>
+                        {overlayData.expansions.length > 0 && <div data-history-expansions="true" className="text-xs text-txt-muted truncate">{playedWith(overlayData.expansions)}</div>}
                     </div>
                 </div>
 
