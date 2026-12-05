@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
@@ -27,6 +27,17 @@ interface Props {
     countRows?: (id: string) => number;
 }
 
+/** Room kept below the popup for the editor footer it opens from (its padding and button row). */
+const FOOTER_SPACE = 96;
+
+/** Scrolls the popup so a block (the field being typed in, with its buttons) is fully visible. */
+const revealIn = (box: HTMLElement, block: HTMLElement) => {
+    const top = block.offsetTop - 8;
+    const bottom = block.offsetTop + block.offsetHeight + 8 - box.clientHeight;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (bottom > box.scrollTop) box.scrollTop = Math.min(bottom, top);
+};
+
 const inputClass = 'w-full rounded border border-surface-border bg-modal-bg p-2';
 const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 
@@ -38,6 +49,29 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const [editing, setEditing] = useState<{ id: string; name: string; group: string; deleting: boolean }>();
     const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
+    const popupRef = useRef<HTMLDivElement>(null);
+    const focusedBlock = useRef<HTMLElement | null>(null);
+    const [visibleHeight, setVisibleHeight] = useState<number>();
+
+    // An on-screen keyboard shrinks the visible area; keep the popup inside it and the active field in view.
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        if (!open || !viewport) return;
+        let frame = 0;
+        const update = () => {
+            setVisibleHeight(viewport.height);
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                if (popupRef.current && focusedBlock.current?.isConnected) revealIn(popupRef.current, focusedBlock.current);
+            });
+        };
+        update();
+        viewport.addEventListener('resize', update);
+        return () => {
+            cancelAnimationFrame(frame);
+            viewport.removeEventListener('resize', update);
+        };
+    }, [open]);
 
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
 
@@ -107,7 +141,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             </div>
         );
         return (
-            <div className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2">
+            <div data-reveal className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2">
                 <input aria-label={t('name')} value={editing.name} maxLength={60} placeholder={t('name')}
                     onChange={event => { setEditing({ ...editing, name: event.target.value }); setDuplicate(false); }} className={inputClass} />
                 <input aria-label={t('group')} value={editing.group} maxLength={60} placeholder={t('group')}
@@ -132,7 +166,14 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                 {t('modes')}{requiredModeIds.length > 0 && ` (${requiredModeIds.length})`}
             </button>
             {open && (
-                <div aria-label={t('modes')} role="group" className="absolute left-0 bottom-full mb-2 w-72 max-w-[calc(100vw-2rem)] z-30 max-h-[52vh] overflow-auto rounded-xl border border-surface-border bg-modal-bg-elevated p-3 shadow-xl">
+                <div ref={popupRef} aria-label={t('modes')} role="group"
+                    className="absolute left-0 bottom-full mb-2 w-72 max-w-[calc(100vw-2rem)] z-30 overflow-auto rounded-xl border border-surface-border bg-modal-bg-elevated p-3 shadow-xl"
+                    style={{ maxHeight: visibleHeight ? `min(52vh, ${Math.max(160, visibleHeight - FOOTER_SPACE)}px)` : '52vh' }}
+                    onFocus={event => {
+                        const block = (event.target as HTMLElement).closest<HTMLElement>('[data-reveal]');
+                        focusedBlock.current = block;
+                        if (block && popupRef.current) revealIn(popupRef.current, block);
+                    }}>
                     <button type="button" aria-pressed={!requiredModeIds.length}
                         onClick={() => onChange({ options, requiredModeIds: [] })}
                         className="w-full text-left p-2 rounded-lg bg-surface-alt text-txt-primary">
@@ -155,7 +196,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             </div>
                         ))}
                     </fieldset>}
-                    <div className="mt-2 flex flex-col gap-2 border-t border-surface-border pt-2">
+                    <div data-reveal className="mt-2 flex flex-col gap-2 border-t border-surface-border pt-2">
                         <input aria-label={t('name')} value={name} maxLength={60} placeholder={t('name')}
                             onChange={event => { setName(event.target.value); setDuplicate(false); }}
                             className={inputClass} />
