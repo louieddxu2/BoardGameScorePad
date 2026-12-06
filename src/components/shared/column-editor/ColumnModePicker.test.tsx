@@ -66,3 +66,16 @@ it('marks an expansion as part of the base game', async () => {
         type: 'save', options: [{ id: 'harbor', name: 'Harbr' }, { id: 'dragon', name: 'Dragon', inBase: true }],
     });
 });
+
+it('moves a module up or down and stores the new order at once', async () => {
+    const onOptionsChange = vi.fn(async () => true);
+    render(<Harness onOptionsChange={onOptionsChange} />);
+    expect(screen.getByRole('button', { name: 'Move “Harbr” up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move “Dragon” down' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move “Dragon” up' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move “Dragon” up' })).toBeDisabled());
+    expect(onOptionsChange).toHaveBeenLastCalledWith({
+        type: 'save', options: [{ id: 'dragon', name: 'Dragon' }, { id: 'harbor', name: 'Harbr' }],
+    });
+    expect(screen.getByLabelText('Harbr')).toBeChecked();
+});

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pencil } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -125,6 +125,14 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         }
     };
 
+    /** Moves an expansion one place up or down; the order is the order of the bar below the grid. */
+    const moveMode = (index: number, step: -1 | 1) => {
+        const nextOptions = [...options];
+        [nextOptions[index], nextOptions[index + step]] = [nextOptions[index + step], nextOptions[index]];
+        return commit({ type: 'save', options: nextOptions },
+            { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) });
+    };
+
     const renderEditor = (option: ScoreboardMode) => {
         if (!editing) return null;
         const rows = countRows?.(option.id) ?? 0;
@@ -166,8 +174,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             </button>
             {open && (
                 <div ref={popupRef} aria-label={t('modes')} role="group"
-                    className="absolute left-0 bottom-full mb-2 w-72 max-w-[calc(100vw-2rem)] z-30 overflow-auto rounded-xl border border-surface-border bg-modal-bg-elevated p-3 shadow-xl"
-                    style={{ maxHeight: visibleHeight ? `min(52vh, ${Math.max(160, visibleHeight - FOOTER_SPACE)}px)` : '52vh' }}
+                    className="absolute left-0 bottom-full mb-2 w-[22rem] max-w-[calc(100vw-2rem)] z-30 overflow-auto rounded-xl border border-surface-border bg-modal-bg-elevated p-3 shadow-xl"
+                    style={{ maxHeight: visibleHeight ? `min(70vh, ${Math.max(160, visibleHeight - FOOTER_SPACE)}px)` : '70vh' }}
                     onFocus={event => {
                         const block = (event.target as HTMLElement).closest<HTMLElement>('[data-reveal]');
                         focusedBlock.current = block;
@@ -179,7 +187,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         {t('original')}
                     </button>
                     {options.length > 0 && <div className="mt-2">
-                        {options.map(option => editing?.id === option.id ? <div key={option.id} className="my-1">{renderEditor(option)}</div> : (
+                        {options.map((option, index) => editing?.id === option.id ? <div key={option.id} className="my-1">{renderEditor(option)}</div> : (
                             <div key={option.id} className="flex min-h-10 items-center gap-1">
                                 <label className="flex flex-1 min-w-0 items-center gap-2 p-1 break-all text-sm">
                                     <input type="checkbox" checked={requiredModeIds.includes(option.id)}
@@ -187,6 +195,13 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     <span>{option.name}</span>
                                     {option.inBase && <span className="shrink-0 rounded border border-surface-border px-1 text-[10px] text-txt-muted">{t('baseTag')}</span>}
                                 </label>
+                                {onOptionsChange && options.length > 1 && ([[-1, 'moveUp', ChevronUp], [1, 'moveDown', ChevronDown]] as const).map(([step, key, Icon]) => (
+                                    <button key={key} type="button" aria-label={t(key, { name: option.name })} title={t(key, { name: option.name })}
+                                        disabled={busy || !options[index + step]} onClick={() => moveMode(index, step)}
+                                        className="shrink-0 w-8 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary disabled:opacity-30">
+                                        <Icon size={16} />
+                                    </button>
+                                ))}
                                 {onOptionsChange && <button type="button" aria-label={t('edit', { name: option.name })} title={t('edit', { name: option.name })}
                                     onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, inBase: !!option.inBase, deleting: false }); }}
                                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
