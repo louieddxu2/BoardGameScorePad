@@ -23,16 +23,10 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'new', zh: '計分板可以加入擴充。在項目編輯畫面建立擴充並指派項目，這些項目只在擴充開啟時出現；指派給多個擴充時，要全部開啟才出現。與原版項目同名的擴充項目，會在擴充開啟時取代原版項目，同單位且只填一個數量時會沿用已填的數量。',
-        en: 'Scoreboards can now have expansions. Create them in the item editor and assign items to them; those items appear only while the expansion is on, or only when all of them are on if assigned to several. An expansion item with the same name as a base item replaces it while the expansion is on, keeping the quantity already entered when both use the same unit and take a single quantity.' },
-      { kind: 'new', zh: '在計分表下方切換本局的擴充；把項目存到未開啟的擴充時，會自動為本局開啟。按「全部」可一次查看原版與所有擴充的項目並調整順序。',
-        en: 'Switch expansions for the current game below the score sheet; saving an item to an expansion that is off turns it on for this game. Tap All to see the base game and every expansion’s items at once and reorder them.' },
-      { kind: 'new', zh: '擴充可以標記為「屬於原版」，例如主遊戲固定使用的計分模組，按「原版」時會一起開啟。開新局時沿用上一場存進歷史紀錄的擴充選擇。',
-        en: 'Expansions can be marked as part of the base game, such as scoring modules the base game always uses, so choosing Base turns them on. A new game starts with the expansions of the last game saved to history.' },
-      { kind: 'new', zh: '擴充規則無法決定某個項目時（例如原版有兩個同名項目），該項目改為直接填分數，並標出問題與修正方式。',
-        en: 'When expansion rules cannot decide an item (for example, the base game has two items with that name), the item takes points directly and is flagged with how to fix it.' },
-      { kind: 'new', zh: '分享的計分照片、計分表截圖和歷史紀錄會標出這一局開啟的擴充；與原版相同時不顯示。',
-        en: 'Shared score photos, score sheet screenshots and history records show the expansions used in that game, unless they match the base setup.' },
+      { kind: 'new', zh: '計分板可以加入擴充。在項目編輯畫面建立擴充並指派項目，擴充可以新增項目，或取代同名的原版項目；本局開啟哪些擴充在計分表下方切換。主遊戲固定使用的擴充可以標記為「屬於原版」，開新局時會沿用上一場的選擇。',
+        en: 'Scoreboards can now have expansions. Create them in the item editor and assign items to them; an expansion can add items or replace a base item with the same name. Choose which expansions a game uses below the score sheet. Expansions the base game always uses can be marked as part of it, and a new game starts with the previous game’s choice.' },
+      { kind: 'new', zh: '分享的計分照片、計分表截圖和歷史紀錄會標出這一局開啟的擴充。',
+        en: 'Shared score photos, score sheet screenshots and history records show the expansions used in that game.' },
       { kind: 'fixed', zh: '計分表截圖改用這一局的名稱與日期，不再印上截圖當天的日期。',
         en: 'Score sheet screenshots now use the game’s own name and date instead of the date the screenshot was taken.' },
       { kind: 'improved', zh: '複製項目時改為依序編號，例如「金幣 (複製 2)」，不再重複加上「(複製)」。',
