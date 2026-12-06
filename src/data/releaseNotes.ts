@@ -23,10 +23,8 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'new', zh: '計分板可以加入擴充。在項目編輯畫面建立擴充並指派項目，擴充可以新增項目，或取代同名的原版項目；本局開啟哪些擴充在計分表下方切換。主遊戲固定使用的擴充可以標記為「屬於原版」，開新局時會沿用上一場的選擇。',
-        en: 'Scoreboards can now have expansions. Create them in the item editor and assign items to them; an expansion can add items or replace a base item with the same name. Choose which expansions a game uses below the score sheet. Expansions the base game always uses can be marked as part of it, and a new game starts with the previous game’s choice.' },
-      { kind: 'new', zh: '分享的計分照片、計分表截圖和歷史紀錄會標出這一局開啟的擴充。',
-        en: 'Shared score photos, score sheet screenshots and history records show the expansions used in that game.' },
+      { kind: 'new', zh: '模組化計分板：項目可以依擴充或模組分組，每局選擇要開啟哪些，新局會沿用上一場的選擇；照片、截圖和歷史紀錄也會標出。',
+        en: 'Modular scoreboards: group items by expansion or module and choose which ones each game uses. New games keep the previous choice, and photos, screenshots and history show it.' },
       { kind: 'fixed', zh: '計分表截圖改用這一局的名稱與日期，不再印上截圖當天的日期。',
         en: 'Score sheet screenshots now use the game’s own name and date instead of the date the screenshot was taken.' },
       { kind: 'improved', zh: '複製項目時改為依序編號，例如「金幣 (複製 2)」，不再重複加上「(複製)」。',
