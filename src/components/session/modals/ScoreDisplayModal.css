@@ -2,6 +2,9 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* The stage is sized from this box, not from 100dvh/100dvw, which iOS can report larger
+     than the visible area (toolbars, home screen apps), cutting off the rotated content. */
+  container-type: size;
   background: rgb(var(--c-app-bg));
   color: rgb(var(--c-txt-primary));
 }
@@ -26,8 +29,10 @@
   .score-display-stage {
     --score-display-inline-safe: max(0px, var(--app-safe-area-top), var(--app-safe-area-bottom));
     --score-display-block-safe: max(0px, var(--app-safe-area-left), var(--app-safe-area-right));
-    width: 100dvh;
-    height: 100dvw;
+    width: 100vh;
+    height: 100vw;
+    width: 100cqh;
+    height: 100cqw;
     transform: translate(-50%, -50%) rotate(90deg);
   }
 }

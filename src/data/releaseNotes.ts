@@ -25,6 +25,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'new', zh: '模組化計分板：項目可分成模組，每局自選要用哪些。',
         en: 'Modular scoreboards: split items into modules and pick which ones each game uses.' },
+      { kind: 'fixed', zh: 'iPhone 上計分表滑到底再往上滑，可以正常開啟工具箱。',
+        en: 'On iPhone, swiping up at the bottom of the score sheet opens the toolbox again.' },
       { kind: 'fixed', zh: '計分表截圖改用這一局的名稱與日期，不再印上截圖當天的日期。',
         en: 'Score sheet screenshots now use the game’s own name and date instead of the date the screenshot was taken.' },
       { kind: 'improved', zh: '複製項目時改為依序編號，例如「金幣 (複製 2)」，不再重複加上「(複製)」。',

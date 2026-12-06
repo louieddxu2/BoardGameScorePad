@@ -52,8 +52,15 @@ export const useToolboxBoundaryGesture = ({
     const minTriggerDistance = 48;
     const scrollMovementTolerance = 1;
 
+    // iOS rubber-banding moves scrollTop past either end while the finger pulls at a boundary;
+    // read it clamped to the real range so that bounce does not count as scrolling.
+    const scrollTop = () => Math.min(
+      Math.max(scrollContainer.scrollTop, 0),
+      Math.max(scrollContainer.scrollHeight - scrollContainer.clientHeight, 0),
+    );
+
     const isAtBottom = () => scrollContainer.clientHeight > 0 && scrollContainer.scrollHeight > 0
-      && scrollContainer.scrollHeight - scrollContainer.clientHeight - scrollContainer.scrollTop <= scrollMovementTolerance;
+      && scrollContainer.scrollHeight - scrollContainer.clientHeight - scrollTop() <= scrollMovementTolerance;
 
     const openAutoToolbox = () => {
       if (!canAutoOpenToolbox || isToolboxOpen || isInputInterfaceOpen) return;
@@ -69,7 +76,7 @@ export const useToolboxBoundaryGesture = ({
       }
 
       const touch = event.touches[0];
-      const startScrollTop = scrollContainer.scrollTop;
+      const startScrollTop = scrollTop();
       touchRef.current = {
         round: touchGestureGuard.getState().round,
         startX: touch.clientX,
@@ -90,8 +97,8 @@ export const useToolboxBoundaryGesture = ({
         return;
       }
 
-      state.minScrollTop = Math.min(state.minScrollTop, scrollContainer.scrollTop);
-      state.maxScrollTop = Math.max(state.maxScrollTop, scrollContainer.scrollTop);
+      state.minScrollTop = Math.min(state.minScrollTop, scrollTop());
+      state.maxScrollTop = Math.max(state.maxScrollTop, scrollTop());
 
       const touch = event.touches[0];
       const deltaX = touch.clientX - state.startX;
@@ -111,8 +118,8 @@ export const useToolboxBoundaryGesture = ({
       touchRef.current = null;
       if (!state || event.touches.length !== 0 || !touchGestureGuard.isAllowed(state.round)) return;
 
-      state.maxScrollTop = Math.max(state.maxScrollTop, scrollContainer.scrollTop);
-      state.minScrollTop = Math.min(state.minScrollTop, scrollContainer.scrollTop);
+      state.maxScrollTop = Math.max(state.maxScrollTop, scrollTop());
+      state.minScrollTop = Math.min(state.minScrollTop, scrollTop());
 
       const changedTouch = event.changedTouches[0];
       if (!changedTouch) return;

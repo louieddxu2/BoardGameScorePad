@@ -66,6 +66,21 @@ describe('useToolboxBoundaryGesture', () => {
     expect(screen.getByText('open')).toBeInTheDocument();
   });
 
+  it('opens when iOS rubber-banding pulls scrollTop past the bottom during the swipe', () => {
+    render(<GestureHarness />);
+    const scroller = screen.getByTestId('scroll-container');
+
+    setScrollTop(scroller, 700);
+    act(() => {
+      fireEvent.touchStart(scroller, { touches: [{ clientX: 120, clientY: 200 }] });
+      scroller.scrollTop = 760;
+      fireEvent.touchMove(scroller, { touches: [{ clientX: 120, clientY: 130 }] });
+      fireEvent.touchEnd(scroller, { changedTouches: [{ clientX: 120, clientY: 130 }] });
+    });
+
+    expect(screen.getByText('open')).toBeInTheDocument();
+  });
+
   it('requires the swipe to start at the bottom even if no scroll is reported during it', () => {
     render(<GestureHarness />);
     const scroller = screen.getByTestId('scroll-container');
