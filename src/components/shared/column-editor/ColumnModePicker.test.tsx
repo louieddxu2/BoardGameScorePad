@@ -38,9 +38,9 @@ it('renames an expansion and deletes one with its items after one confirmation, 
 
 it('keeps the list unchanged when the change could not be stored', async () => {
     render(<Harness onOptionsChange={async () => false} />);
-    fireEvent.change(screen.getByPlaceholderText('Expansion name'), { target: { value: 'Winter' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add expansion' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add expansion' })).not.toBeDisabled());
+    fireEvent.change(screen.getByPlaceholderText('Module name'), { target: { value: 'Winter' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add module' })).not.toBeDisabled());
     expect(screen.queryByLabelText('Winter')).not.toBeInTheDocument();
 });
 

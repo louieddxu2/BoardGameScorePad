@@ -23,8 +23,8 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'new', zh: '模組化計分板：項目可以依擴充或模組分組，每局選擇要開啟哪些，新局會沿用上一場的選擇；照片、截圖和歷史紀錄也會標出。',
-        en: 'Modular scoreboards: group items by expansion or module and choose which ones each game uses. New games keep the previous choice, and photos, screenshots and history show it.' },
+      { kind: 'new', zh: '模組化計分板：項目可以分到不同模組，每局選擇要開啟哪些，新局會沿用上一場的選擇；照片、截圖和歷史紀錄也會標出。',
+        en: 'Modular scoreboards: put items into modules and choose which ones each game uses. New games keep the previous choice, and photos, screenshots and history show it.' },
       { kind: 'fixed', zh: '計分表截圖改用這一局的名稱與日期，不再印上截圖當天的日期。',
         en: 'Score sheet screenshots now use the game’s own name and date instead of the date the screenshot was taken.' },
       { kind: 'improved', zh: '複製項目時改為依序編號，例如「金幣 (複製 2)」，不再重複加上「(複製)」。',

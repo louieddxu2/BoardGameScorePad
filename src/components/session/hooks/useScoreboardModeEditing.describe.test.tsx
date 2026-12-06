@@ -19,7 +19,7 @@ it('explains in one sentence where the item shows with the chosen expansions', (
     const { result } = renderHook(() => useScoreboardModeEditing(board), { wrapper });
     const describe = result.current.describe;
     expect(describe('Gems', { options, requiredModeIds: [] }, 'gems')).toEqual({ message: 'Base game item, shown in every game.', base: true });
-    expect(describe('Coins', { options, requiredModeIds: [] }, 'coins').message).toBe('Base game item; an expansion that replaces it uses its own version when on.');
+    expect(describe('Coins', { options, requiredModeIds: [] }, 'coins').message).toBe('Base game item; a module that replaces it uses its own version when on.');
     expect(describe('Gems', { options, requiredModeIds: ['a'] }).message).toBe('Adds this item when “Harbor” is on.');
     expect(describe('Gems', { options, requiredModeIds: ['a', 'b'] }).message).toBe('Adds this item only when “Harbor” and “Dragon” are on.');
     expect(describe('Coins', { options, requiredModeIds: ['b'] }).message).toBe('Replaces the base “Coins” when “Dragon” is on.');

@@ -39,10 +39,10 @@ describe('expansion editor', () => {
 
     it('asks about an untouched copy name on save and creates an A+B rule', async () => {
         const onSave = renderEditor(copy, { options: [a], requiredModeIds: [] });
-        fireEvent.click(screen.getByRole('button', { name: 'Expansions' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Modules' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'A' }));
-        fireEvent.change(screen.getByRole('textbox', { name: 'Expansion name' }), { target: { value: 'B' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Add expansion' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Module name' }), { target: { value: 'B' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
         save();
         expect(onSave).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
