@@ -69,12 +69,14 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   };
 
   const handleModeSelect = async (id: string) => {
+    // In the whole-table view no choice shows as selected, so a tap there starts a fresh choice.
+    const fromAll = showAll;
     setShowAll(false);
     if (!canManageSession || modeChangePending.current) return;
     // Toggle against every defined expansion so one that has no rows right now stays selected.
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
-    const ids = toggleMode(allOptions, applied, id);
+    const ids = toggleMode(allOptions, fromAll ? [] : applied, id);
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 

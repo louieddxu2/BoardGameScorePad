@@ -207,6 +207,22 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('starts a fresh choice when a module is tapped from the whole-table view', async () => {
+    const template = makeTemplate();
+    template.scoreboardModes = {
+      options: [{ id: 'a', name: 'Module A' }, { id: 'b', name: 'Module B' }],
+      columns: ['a', 'b'].map(id => ({
+        requiredModeIds: [id],
+        column: { ...template.columns[0], id: `extra-${id}`, name: `Extra ${id}` },
+      })),
+    };
+    const onUpdateSession = vi.fn();
+    renderSession({ template, session: { ...makeSession(), enabledModeIds: ['a'] }, onUpdateSession });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'All' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Module B' })); });
+    expect(onUpdateSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ enabledModeIds: ['b'] }));
+  });
+
   it('copies an item straight into the board, remembering its source for a later expansion rename', async () => {
     const template = makeTemplate();
     template.scoreboardModes = { options: [{ id: 'a', name: 'Expansion A' }], columns: [] };
