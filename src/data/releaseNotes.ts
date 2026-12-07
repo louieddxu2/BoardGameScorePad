@@ -25,8 +25,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'new', zh: '模組化計分板：項目可分成模組，每局自選要用哪些。',
         en: 'Modular scoreboards: split items into modules and pick which ones each game uses.' },
-      { kind: 'improved', zh: '「每幾個得幾分」的範圍查表，計分表的項目名稱下會直接寫出算法，例如「每 5元 1 分」。',
-        en: 'Lookup tables that work out to a fixed rate now show it under the item name on the score sheet, such as “1 pt per 5 coins”.' },
+      { kind: 'improved', zh: '範圍查表的項目名稱下會顯示「元 → 分」；設定為每幾個得幾分時，會寫出比例，例如「5元 → 1分」。',
+        en: 'Lookup items show “coins → pts” under their name, or the rate when they score a fixed amount per step, such as “5 coins → 1 pt”.' },
       { kind: 'improved', zh: '新的範圍查表會先填好第一列「0 以上得 0 分」。',
         en: 'A new lookup table starts with its first row, 0 and up scoring 0, already filled in.' },
       { kind: 'fixed', zh: 'iPhone 上計分表滑到底再往上滑，可以正常開啟工具箱；「展示」直向開啟時不會再切掉部分內容。',
