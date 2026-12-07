@@ -67,15 +67,21 @@ it('marks an expansion as part of the base game', async () => {
     });
 });
 
-it('moves a module up or down and stores the new order at once', async () => {
+it('reorders modules by dragging a handle and stores the new order once on release', async () => {
     const onOptionsChange = vi.fn(async () => true);
-    render(<Harness onOptionsChange={onOptionsChange} />);
-    expect(screen.getByRole('button', { name: 'Move “Harbr” up' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move “Dragon” down' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Move “Dragon” up' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Move “Dragon” up' })).toBeDisabled());
-    expect(onOptionsChange).toHaveBeenLastCalledWith({
-        type: 'save', options: [{ id: 'dragon', name: 'Dragon' }, { id: 'harbor', name: 'Harbr' }],
+    const { container } = render(<Harness onOptionsChange={onOptionsChange} />);
+    container.querySelectorAll<HTMLElement>('[data-drag-id]').forEach((row, index) => {
+        row.getBoundingClientRect = () => ({ top: index * 40, height: 40, bottom: index * 40 + 40 }) as DOMRect;
     });
+    const handle = screen.getByRole('button', { name: 'Drag to reorder “Dragon”' });
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 60 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 10 });
+    expect(onOptionsChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 10 });
+    await waitFor(() => expect(onOptionsChange).toHaveBeenCalledExactlyOnceWith({
+        type: 'save', options: [{ id: 'dragon', name: 'Dragon' }, { id: 'harbor', name: 'Harbr' }],
+    }));
+    const names = [...container.querySelectorAll<HTMLElement>('[data-drag-id]')].map(row => row.dataset.dragId);
+    expect(names).toEqual(['dragon', 'harbor']);
     expect(screen.getByLabelText('Harbr')).toBeChecked();
 });
