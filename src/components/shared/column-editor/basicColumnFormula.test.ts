@@ -20,3 +20,13 @@ describe('saving weighted sum columns', () => {
         expect(calculateColumnScore({ ...column, ...updates }, [6, 12])).toBe(18);
     });
 });
+
+describe('saving a grouped rate', () => {
+    it('keeps the group formula, alone or per entry', () => {
+        const column: ScoreColumn = {
+            id: 'coins', name: 'Coins', formula: '[a1/c2]×c1', inputType: 'keypad', constants: { c1: 2, c2: 5 }, isScoring: true,
+        };
+        expect(getSavedBasicFormula(column, 'keypad').formula).toBe('[a1/c2]×c1');
+        expect(getSavedBasicFormula({ ...column, formula: '([a1/c2]×c1)+next' }, 'keypad').formula).toBe('([a1/c2]×c1)+next');
+    });
+});

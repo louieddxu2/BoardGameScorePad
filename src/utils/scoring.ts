@@ -2,7 +2,7 @@
 import { Player, ScoreColumn, GameTemplate, ScoreValue, MappingRule, QuickAction } from '../types';
 import { evaluateFormula } from './formulaEvaluator';
 import { getScoreRank, getPlayerRank, getTieCount } from './ranking';
-import { isSumPartsFormula } from './scoreColumnFormula';
+import { applyStandardRate, isSumPartsFormula, PER_COUNT_FORMULA } from './scoreColumnFormula';
 
 /**
  * Context required for auto-calculation.
@@ -257,7 +257,7 @@ const computeColumnScore = (
     }
 
     const valNum = parts[0] ?? 0;
-    calculated = col.formula === 'a1×c1' ? valNum * (col.constants?.c1 ?? 1) : valNum;
+    calculated = col.formula === 'a1×c1' || col.formula === PER_COUNT_FORMULA ? applyStandardRate(col, valNum) : valNum;
   }
 
   if (col.rounding && col.rounding !== 'none') {

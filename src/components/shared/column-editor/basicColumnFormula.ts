@@ -1,5 +1,5 @@
 import type { InputMethod, ScoreColumn } from '../../../types';
-import { hasSecondFactor, isSumPartsFormula } from '../../../utils/scoreColumnFormula';
+import { getPerCount, hasSecondFactor, isSumPartsFormula, PER_COUNT_FORMULA } from '../../../utils/scoreColumnFormula';
 
 export type CalculationMode = 'standard' | 'product';
 
@@ -7,8 +7,8 @@ export function getCalculationMode(formula: string): CalculationMode {
     return hasSecondFactor(formula) ? 'product' : 'standard';
 }
 
-export function buildDraftFormula(mode: CalculationMode, sumParts: boolean, multiplier: number): string {
-    const formula = mode === 'product' ? 'a1×a2' : multiplier !== 1 ? 'a1×c1' : 'a1';
+export function buildDraftFormula(mode: CalculationMode, sumParts: boolean, multiplier: number, per = 1): string {
+    const formula = mode === 'product' ? 'a1×a2' : per > 1 ? PER_COUNT_FORMULA : multiplier !== 1 ? 'a1×c1' : 'a1';
     if (!sumParts) return formula;
     return formula === 'a1' ? 'a1+next' : `(${formula})+next`;
 }
@@ -24,7 +24,7 @@ export function getSavedBasicFormula(
     const fallbackInputType = mode === 'standard' ? cachedSumPartsInputType : undefined;
 
     return {
-        formula: buildDraftFormula(mode, sumParts, multiplier),
+        formula: buildDraftFormula(mode, sumParts, multiplier, getPerCount(column)),
         inputType: sumParts ? inputType || fallbackInputType || 'keypad' : 'keypad',
     };
 }

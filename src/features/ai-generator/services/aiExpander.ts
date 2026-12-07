@@ -1,5 +1,7 @@
 import { GameTemplate } from "../../../types";
 import { generateId } from "../../../utils/idGenerator";
+import { getLookupRate } from "../../../utils/lookupSummary";
+import { PER_COUNT_FORMULA } from "../../../utils/scoreColumnFormula";
 
 /**
  * 🌟 【前端自我膨脹引擎】：單個欄位的膨脹邏輯
@@ -108,7 +110,12 @@ export const inflateScoringColumn = (col: any): any => {
                     }
                 }
             }
-            if (newF1.length > 0) {
+            const rate = getLookupRate(newF1);
+            if (rate) {
+                // "Every n gives m" is a plain rate: keep it in the standard formula, not a lookup.
+                finalFormula = rate.per > 1 ? PER_COUNT_FORMULA : 'a1×c1';
+                finalConstants = { ...finalConstants, c1: rate.points, ...(rate.per > 1 ? { c2: rate.per } : {}) };
+            } else if (newF1.length > 0) {
                 const last = newF1[newF1.length - 1];
                 if (!last.isLinear && last.max) {
                     delete last.max;

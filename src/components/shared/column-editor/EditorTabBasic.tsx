@@ -1,11 +1,11 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScoreColumn, InputMethod } from '../../../types';
 import { Calculator, Hash, Plus, X as Multiply, Square } from 'lucide-react';
 import QuickActionsEditor from './QuickActionsEditor';
 import { buildDraftFormula, getCalculationMode, type CalculationMode } from './basicColumnFormula';
 import { useColumnEditorTranslation } from '../../../i18n/column_editor'; // Changed Import
-import { isSumPartsFormula } from '../../../utils/scoreColumnFormula';
+import { getPerCount, isSumPartsFormula } from '../../../utils/scoreColumnFormula';
 
 interface EditorTabBasicProps {
     column: ScoreColumn;
@@ -98,6 +98,9 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
 
     const currentCalcMode = getCalculationMode(column.formula);
     const isSumPartsEnabled = isSumPartsFormula(column.formula);
+    const per = getPerCount(column);
+    /** The "every n" field while typing, so an empty or partial entry is not snapped at once. */
+    const [perDraft, setPerDraft] = useState<string>();
 
     // Sync current input type to cache when in sum-parts mode
     useEffect(() => {
@@ -109,7 +112,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
 
     const setCalculationMode = (mode: CalculationMode) => {
         const updates: Partial<ScoreColumn> = {
-            formula: buildDraftFormula(mode, isSumPartsEnabled, column.constants?.c1 ?? 1),
+            formula: buildDraftFormula(mode, isSumPartsEnabled, column.constants?.c1 ?? 1, per),
         };
 
         if (mode === 'product') {
@@ -133,7 +136,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
 
     const toggleSumParts = () => {
         onChange({
-            formula: buildDraftFormula(currentCalcMode, !isSumPartsEnabled, column.constants?.c1 ?? 1),
+            formula: buildDraftFormula(currentCalcMode, !isSumPartsEnabled, column.constants?.c1 ?? 1, per),
             inputType: isSumPartsEnabled ? 'keypad' : cachedSumPartsInputType,
         });
     };
@@ -154,7 +157,21 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
 
         onChange({
             constants: { ...column.constants, c1: num },
-            formula: buildDraftFormula('standard', isSumPartsEnabled, num)
+            formula: buildDraftFormula('standard', isSumPartsEnabled, num, per)
+        });
+    };
+
+    /** Sets how many of the unit make one step; 1 goes back to a plain multiplier. */
+    const commitPer = () => {
+        if (perDraft === undefined) return;
+        const parsed = Math.floor(parseFloat(perDraft));
+        const next = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+        setPerDraft(undefined);
+        const { c2: _previous, ...rest } = column.constants ?? {};
+        const multiplier = Number(column.constants?.c1 ?? 1);
+        onChange({
+            constants: next > 1 ? { ...rest, c2: next } : rest,
+            formula: buildDraftFormula('standard', isSumPartsEnabled, Number.isFinite(multiplier) ? multiplier : 1, next),
         });
     };
 
@@ -216,26 +233,42 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                             className="w-full bg-modal-bg border border-surface-border rounded-xl p-3 text-txt-primary font-black focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all placeholder-txt-muted/50 shadow-sm"
                         />
                     </div>
-                    <div className="bg-modal-bg border border-surface-border/50 p-4 rounded-xl flex items-center justify-center gap-3 shadow-inner">
-                        <span className="text-txt-secondary text-sm">{t('col_input_val')}</span>
-                        <span className="text-txt-muted">×</span>
+                    <div className="bg-modal-bg border border-surface-border/50 p-4 rounded-xl flex flex-wrap items-center justify-center gap-2 shadow-inner">
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={t('col_input_val')}
+                            value={perDraft ?? per}
+                            onChange={e => setPerDraft(e.target.value)}
+                            onBlur={commitPer}
+                            onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                            onFocus={e => e.target.select()}
+                            className="w-14 bg-modal-bg border border-surface-border text-txt-primary text-center font-black p-2 rounded-lg outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                        />
+                        <span className="text-txt-secondary text-sm font-bold">{column.unit || t('col_input_val')}</span>
+                        <span className="text-txt-muted">→</span>
                         <input
                             type="text"
                             inputMode="decimal"
+                            aria-label={t('col_score')}
                             value={column.constants?.c1 ?? 1}
                             onChange={e => updateMultiplier(e.target.value)}
                             onFocus={e => e.target.select()}
                             className="w-20 bg-modal-bg border-2 border-brand-primary text-brand-primary text-center font-black p-2 rounded-lg outline-none shadow-sm shadow-brand-primary/10 focus:ring-4 focus:ring-brand-primary/10 transition-all"
                         />
+                        <span className="text-txt-primary font-bold">{t('col_points')}</span>
                         {isSumPartsEnabled ? (
                             <>
                                 <span className="text-txt-muted font-bold px-1"><Plus size={14} /></span>
                                 <span className="text-txt-secondary text-sm">...</span>
                             </>
                         ) : null}
-                        <span className="text-txt-muted">=</span>
-                        <span className="text-txt-primary font-bold">{t('col_score')}</span>
                     </div>
+                    {per > 1 && (
+                        <p className="text-xs text-txt-secondary">
+                            {t('col_per_hint').replace('{n}', String(per)).replace('{unit}', column.unit || '')}
+                        </p>
+                    )}
                 </div>
             )}
 
@@ -302,7 +335,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                                 <span className="text-txt-secondary text-sm">...</span>
                             </>
                         )}
-                        <span className="text-txt-muted">=</span>
+                        <span className="text-txt-muted">→</span>
                         <span className="text-txt-primary font-bold">{t('col_score')}</span>
                     </div>
                 </div>

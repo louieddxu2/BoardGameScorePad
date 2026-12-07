@@ -4,6 +4,8 @@ import { ScoreColumn, ScoreValue } from '../../../types';
 import { getRawValue, getScoreHistory, calculateColumnScore } from '../../../utils/scoring';
 import { Calculator, X, PlusSquare, Ruler, ArrowRight, Hash } from 'lucide-react';
 import { useSessionTranslation } from '../../../i18n/session';
+import { getPerCount, PER_COUNT_FORMULA } from '../../../utils/scoreColumnFormula';
+import LookupRateLabel from './LookupRateLabel';
 
 // --- Helpers ---
 const formatNum = (n: number) => {
@@ -104,7 +106,8 @@ const InfoSumParts: React.FC<ScoreInfoPanelProps> = ({ column, value, localKeypa
     const parts = historyParts;
     const isProductSumParts = column.formula.includes('×a2');
     const constant = column.constants?.c1 ?? 1;
-    const hasMultiplier = constant !== 1;
+    const per = getPerCount(column);
+    const hasMultiplier = constant !== 1 || per > 1;
 
     // Show input preview for keypad OR if it's product-sum-parts mode
     const showInputPreview = column.inputType !== 'clicker' || isProductSumParts;
@@ -198,7 +201,7 @@ const InfoSumParts: React.FC<ScoreInfoPanelProps> = ({ column, value, localKeypa
                                 <span className="text-2xl font-bold text-txt-primary font-mono leading-tight">{currentInputStr}</span>
                             </div>
                             <span className="text-txt-muted text-xs font-bold flex items-center whitespace-nowrap gap-0.5">
-                                <X size={10} /> {constant}
+                                {per > 1 ? <LookupRateLabel rate={{ per, points: constant }} unit={column.unit} /> : <><X size={10} /> {constant}</>}
                             </span>
                         </div>
                     ) : (
@@ -431,7 +434,11 @@ const InfoStandard: React.FC<ScoreInfoPanelProps> = ({ column }) => {
             <div className="flex-1 overflow-y-auto no-scrollbar space-y-2 py-2">
                 <div className="bg-surface-alt rounded p-2 border border-surface-border text-center">
                     <div className="flex items-center justify-center gap-0.5 whitespace-nowrap">
-                        <span className="text-base font-bold text-txt-primary leading-none">{unit}</span>
+                        {column.formula === PER_COUNT_FORMULA ? (
+                            <span className="text-base font-bold text-txt-primary leading-none">
+                                <LookupRateLabel rate={{ per: getPerCount(column), points: column.constants?.c1 ?? 1 }} unit={unit} />
+                            </span>
+                        ) : <span className="text-base font-bold text-txt-primary leading-none">{unit}</span>}
                         {column.formula === 'a1×c1' ? (
                             <><span className="text-txt-muted text-xs leading-none">×</span><span className="text-xl font-bold text-status-success font-mono leading-none">{column.constants?.c1 ?? 1}</span></>
                         ) : null}

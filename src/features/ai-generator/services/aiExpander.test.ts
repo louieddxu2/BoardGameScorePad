@@ -38,6 +38,16 @@ describe('aiExpander - inflateGameTemplate', () => {
         expect(result.defaultScoringRule).toBe('HIGHEST_WINS');
     });
 
+    it('turns an "every n gives m" lookup into the standard rate', () => {
+        const cols = inflateGameTemplate([
+            { name: '金幣', formula: 'lookup[+5->2]', unit: '元' },
+            { name: '工人', formula: 'lookup[0->0, +1->3]' },
+        ]).columns!;
+        expect(cols[0]).toMatchObject({ formula: '[a1/c2]×c1', constants: { c1: 2, c2: 5 } });
+        expect(cols[0].f1).toBeUndefined();
+        expect(cols[1]).toMatchObject({ formula: 'a1×c1', constants: { c1: 3 } });
+    });
+
     it('應該能處理複雜的進階公式陣列', () => {
         const mockAiOutput = [
             { name: "地形", formula: "xy", subUnits: ["格", "冠"] },

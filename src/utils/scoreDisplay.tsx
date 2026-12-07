@@ -2,6 +2,7 @@
 import React from 'react';
 import { ScoreColumn, ScoreValue } from '../types';
 import { getRawValue, getEffectiveIds } from './scoring';
+import { applyStandardRate, getPerCount } from './scoreColumnFormula';
 
 // --- 1. Basic Formatting ---
 
@@ -145,8 +146,8 @@ export const getGhostPreview = (previewValue: any, column: ScoreColumn): { val: 
         let finalVal = rawVal;
 
         // If there is a multiplier, show the RESULT
-        if (constant !== 1) {
-            finalVal = rawVal * constant;
+        if (constant !== 1 || getPerCount(column) > 1) {
+            finalVal = applyStandardRate(column, rawVal);
             finalLabel = formatDisplayNumber(finalVal);
         } else {
             // No multiplier: use the raw display string (preserves "5.")

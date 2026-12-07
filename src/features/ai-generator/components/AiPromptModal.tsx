@@ -163,7 +163,7 @@ const AiPromptModal: React.FC<AiPromptModalProps> = ({
             const inputType = col.inputType || 'keypad';
 
             if (inputType === 'clicker') stats.list++;
-            else if (formula === 'a1×c1') stats.rate++;
+            else if (formula === 'a1×c1' || formula === '[a1/c2]×c1') stats.rate++;
             else if (formula === 'a1+next') stats.accum++;
             else if (formula === 'a1×a2') stats.product++;
             else if (formula === '(a1×a2)+next') stats.prodAccum++;

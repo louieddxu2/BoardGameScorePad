@@ -1,4 +1,5 @@
 import type { GameTemplate, ScoreboardMode, ScoreboardModes, ScoreColumn } from '../types';
+import { PER_COUNT_FORMULA } from './scoreColumnFormula';
 
 export const EMPTY_MODE_IDS: readonly string[] = [];
 
@@ -180,7 +181,7 @@ export function toggleMode(options: readonly ScoreboardMode[], ids: readonly str
 const covers = (required: readonly string[], selected: readonly string[]) => required.every(id => selected.includes(id));
 const isSingleQuantity = (column: ScoreColumn) =>
     column.inputType === 'keypad' && !column.isAuto && !column.isMultiSelect &&
-    (column.formula === 'a1' || column.formula === 'a1×c1' || column.formula?.startsWith('f1('));
+    (column.formula === 'a1' || column.formula === 'a1×c1' || column.formula === PER_COUNT_FORMULA || column.formula?.startsWith('f1('));
 
 export function canShareModeInput(first: ScoreColumn, second: ScoreColumn): boolean {
     return first.name === second.name && (first.unit ?? '') === (second.unit ?? '') &&

@@ -14,7 +14,7 @@ import {
     appendScoreHistoryPart, buildScoreHistoryInput, getDraftProductFactors,
     getPendingNumericScorePart, getPendingProductScorePart,
 } from '../scoreInputHistory';
-import { hasSecondFactor, isSumPartsFormula } from '../../../utils/scoreColumnFormula';
+import { applyStandardRate, hasSecondFactor, isSumPartsFormula } from '../../../utils/scoreColumnFormula';
 
 interface ColumnInputViewOptions {
     player: Player;
@@ -113,7 +113,7 @@ export const buildColumnInputView = ({
                 setOverwrite(true);
             }
         } else if (isSumPartsMode) {
-            const valToAdd = hasMultiplier ? action.value * constant : action.value;
+            const valToAdd = applyStandardRate(activeColumn, action.value);
             updateScore(activePlayer.id, activeColumn.id, appendScoreHistoryPart(cellScoreObject, valToAdd, action.isModifier));
         } else {
             // Priority 1: Multi-select Toggle Logic

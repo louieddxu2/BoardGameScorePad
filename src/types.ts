@@ -49,9 +49,11 @@ export interface ScoreColumn {
   copySource?: { name: string; generatedName: string };
 
   // Core Calculation Logic
-  formula: string; // e.g., "a1", "a1×c1", "a1+next", "f1(a1)", "a1×a2"
+  formula: string; // e.g., "a1", "a1×c1", "[a1/c2]×c1", "a1+next", "f1(a1)", "a1×a2"
   constants?: {
     c1?: number;
+    /** With "[a1/c2]×c1": how many of the unit make one step of c1 points. */
+    c2?: number;
   };
 
   // 函數定義：支援 f1, f2... 多個函數
