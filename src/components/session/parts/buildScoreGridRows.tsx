@@ -11,6 +11,8 @@ import { createColorReader } from '../../../utils/color';
 import type { ScoreGridColumn } from './groupScoreColumns';
 import type { ModeColumnLabel } from '../../../i18n/scoreboard_modes';
 import ScoreColumnModeLabel from './ScoreColumnModeLabel';
+import LookupRateLabel from './LookupRateLabel';
+import { getLookupRate } from '../../../utils/lookupSummary';
 
 interface ScoreGridRowsOptions {
   processedColumns: ScoreGridColumn[];
@@ -123,6 +125,8 @@ export function buildScoreGridRows({
                     if (col.formula.includes('a1×a2') && col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span>{col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span>{col.subUnits[1]}</span></div>;
                     if (col.inputType === 'clicker' && !col.formula.includes('+next')) return <div className="flex items-center justify-center gap-1 flex-wrap w-full"><Settings size={10} />{col.unit && <span className="text-[11px] break-words text-center">{col.unit}</span>}</div>;
                     if (col.formula?.includes('×c1')) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="break-words text-center">{col.unit}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="text-brand-primary font-bold font-mono">{col.constants?.c1 ?? 1}</span></div>;
+                    const rate = !col.isAuto && col.formula?.startsWith('f1(') ? getLookupRate(col.f1 ?? col.functions?.f1) : undefined;
+                    if (rate) return <LookupRateLabel rate={rate} unit={col.unit} />;
                     if (col.unit) return <span className="text-[11px] break-words w-full text-center">{col.unit}</span>;
                     return null;
                   })()}

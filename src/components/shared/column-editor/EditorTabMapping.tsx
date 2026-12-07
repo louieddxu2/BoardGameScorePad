@@ -24,6 +24,11 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
       }
   }, [hideUnitInput]);
 
+  // A lookup always starts from 0 -> 0; the user only adds the rows after it.
+  useEffect(() => {
+      if (!rules.length) onChange({ f1: [{ min: 0, score: 0, isLinear: false }] });
+  }, [rules.length]);
+
   const getMinConstraint = (idx: number, currentRules: MappingRule[]): number => {
     if (idx === 0) return -999999;
     const prevRule = currentRules[idx - 1];

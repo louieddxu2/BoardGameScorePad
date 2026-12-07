@@ -325,6 +325,8 @@ export const sessionTranslations = {
     screenshot_team_loss: "團隊落敗",
     score_display_title: "分數展示",
     score_display_rank: "第 {rank} 名",
+    lookup_rate: "每 {per}{unit} {points} 分",
+    lookup_rate_max: "最多 {max} 分",
   },
   'en': {
     // --- Session View ---
@@ -650,6 +652,8 @@ export const sessionTranslations = {
     screenshot_team_loss: "Team defeat",
     score_display_title: "Score display",
     score_display_rank: "Place {rank}",
+    lookup_rate: "{points} pt per {per} {unit}",
+    lookup_rate_max: "max {max}",
   },
 };
 
