@@ -26,3 +26,11 @@ it('lets the first row step up and starts it at 1', () => {
     fireEvent.click(screen.getByTitle('Mode: Fixed Score'));
     expect(onChange).toHaveBeenLastCalledWith({ f1: [{ min: 1, score: 0, isLinear: true, unit: 1, unitScore: 1 }] });
 });
+
+it('keeps a stepped first row at 1 and puts it back to 0 when switched back', () => {
+    const onChange = vi.fn();
+    render(<LanguageProvider><EditorTabMapping column={column([{ min: 1, score: 0, isLinear: true, unit: 5, unitScore: 1 }])} onChange={onChange} /></LanguageProvider>);
+    expect(screen.getAllByDisplayValue('1')[0]).toHaveAttribute('readonly');
+    fireEvent.click(screen.getByTitle('Mode: Linear (Per A add B)'));
+    expect(onChange).toHaveBeenLastCalledWith({ f1: [{ min: 0, score: 0, isLinear: false }] });
+});

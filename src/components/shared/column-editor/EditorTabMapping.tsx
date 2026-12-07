@@ -42,8 +42,9 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
 
     if (field === 'isLinear') {
       updatedRule.isLinear = val;
-      // A stepped first row counts from 1, so "every n" means n, 2n... from the start.
-      if (val && idx === 0) updatedRule.min = 1;
+      // A stepped first row counts from 1, so "every n" means n, 2n... from the start; it goes
+      // back to 0 when switched back to a fixed score.
+      if (idx === 0) updatedRule.min = val ? 1 : 0;
       // 當啟用線性時，預設單位為 1，並將目前的 score 作為 unitScore 基礎
       if (val) {
         updatedRule.unit = 1;
@@ -171,7 +172,8 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
                 }}
                 onBlur={() => handleBlur(idx, 'min')}
                 onFocus={e => e.target.select()}
-                className="w-14 bg-modal-bg border border-surface-border rounded-lg p-2 text-center text-txt-primary text-sm font-black outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                readOnly={idx === 0 && !!rule.isLinear}
+                className="w-14 read-only:opacity-60 bg-modal-bg border border-surface-border rounded-lg p-2 text-center text-txt-primary text-sm font-black outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
               />
               <span className="text-txt-muted">~</span>
               <div className="relative w-14">
