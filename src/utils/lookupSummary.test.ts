@@ -9,9 +9,13 @@ describe('getLookupRate', () => {
         ])).toEqual({ per: 3, points: 2 });
     });
 
+    it('reads a single stepped row from 1 the same way', () => {
+        expect(getLookupRate([{ min: 1, isLinear: true, unit: 5, unitScore: 1, score: 0 }])).toEqual({ per: 5, points: 1 });
+    });
+
     it('leaves other tables alone', () => {
         expect(getLookupRate([{ min: 0, score: 0 }])).toBeUndefined();
-        expect(getLookupRate([{ min: 1, isLinear: true, unit: 5, unitScore: 1, score: 0 }])).toBeUndefined();
+        expect(getLookupRate([{ min: 0, isLinear: true, unit: 5, unitScore: 1, score: 0 }])).toBeUndefined();
         expect(getLookupRate([{ min: 0, max: 'next', score: 0 }, { min: 5, score: 1 }])).toBeUndefined();
         expect(getLookupRate([{ min: 0, max: 'next', score: 1 }, { min: 1, isLinear: true, unit: 5, unitScore: 1, score: 0 }])).toBeUndefined();
     });

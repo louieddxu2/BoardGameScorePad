@@ -29,6 +29,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Lookup items show “coins → pts” under their name, or the rate when they score a fixed amount per step, such as “5 coins → 1 pt”.' },
       { kind: 'improved', zh: '新的範圍查表會先填好第一列「0 以上得 0 分」。',
         en: 'A new lookup table starts with its first row, 0 and up scoring 0, already filled in.' },
+      { kind: 'improved', zh: '範圍查表的第一列也能設為「每 a 加 b」，切換時起點會自動設為 1。',
+        en: 'The first row of a lookup table can now add points per step too; switching it sets its start to 1.' },
       { kind: 'fixed', zh: 'iPhone 上計分表滑到底再往上滑，可以正常開啟工具箱；「展示」直向開啟時不會再切掉部分內容。',
         en: 'On iPhone, swiping up at the bottom of the score sheet opens the toolbox again, and Display no longer cuts off part of the scores when opened in portrait.' },
       { kind: 'fixed', zh: '計分表截圖改用這一局的名稱與日期，不再印上截圖當天的日期。',

@@ -1,7 +1,7 @@
 
 import React, { useEffect } from 'react';
 import { ScoreColumn, MappingRule } from '../../../types';
-import { ArrowRight as ArrowRightIcon, Lock, TrendingUp, Trash2, Plus } from 'lucide-react';
+import { ArrowRight as ArrowRightIcon, TrendingUp, Trash2, Plus } from 'lucide-react';
 import { useColumnEditorTranslation } from '../../../i18n/column_editor'; // Changed Import
 
 interface EditorTabMappingProps {
@@ -40,8 +40,10 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
     const newRules = [...rules];
     let updatedRule = { ...newRules[idx] };
 
-    if (field === 'isLinear' && idx > 0) {
+    if (field === 'isLinear') {
       updatedRule.isLinear = val;
+      // A stepped first row counts from 1, so "every n" means n, 2n... from the start.
+      if (val && idx === 0) updatedRule.min = 1;
       // 當啟用線性時，預設單位為 1，並將目前的 score 作為 unitScore 基礎
       if (val) {
         updatedRule.unit = 1;
@@ -126,7 +128,6 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
     if (idx > 0 && idx === rules.length - 1 && newRules[newRules.length - 1]?.max === 'next') {
       newRules[newRules.length - 1].max = undefined;
     }
-    if (idx === 0 && newRules.length > 0) newRules[0].isLinear = false;
     onChange({ f1: newRules });
   };
 
@@ -205,22 +206,12 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
                 )}
               </div>
               <button
-                onClick={() => idx !== 0 && updateMappingRule(idx, 'isLinear', !rule.isLinear)}
-                disabled={idx === 0}
-                className={`w-8 h-[38px] flex flex-col items-center justify-center gap-0.5 rounded-lg shrink-0 transition-all active:scale-95 ${idx === 0 ? 'bg-modal-bg-recessed border border-dashed border-surface-border text-txt-muted opacity-50' : 'bg-modal-bg border border-surface-border text-txt-secondary hover:text-txt-primary shadow-sm'}`}
-                title={idx === 0 ? t('col_mapping_lock_hint') : (rule.isLinear ? t('col_mapping_mode_linear') : t('col_mapping_mode_fixed'))}
+                onClick={() => updateMappingRule(idx, 'isLinear', !rule.isLinear)}
+                className="w-8 h-[38px] flex flex-col items-center justify-center gap-0.5 rounded-lg shrink-0 transition-all active:scale-95 bg-modal-bg border border-surface-border text-txt-secondary hover:text-txt-primary shadow-sm"
+                title={rule.isLinear ? t('col_mapping_mode_linear') : t('col_mapping_mode_fixed')}
               >
-                {idx === 0 ? (
-                  <div className="flex flex-col items-center gap-0.5">
-                    <ArrowRightIcon size={12} className="text-brand-primary" />
-                    <Lock size={10} className="text-txt-muted" />
-                  </div>
-                ) : (
-                  <>
-                    <ArrowRightIcon size={12} className={`transition-all ${!rule.isLinear ? 'text-brand-primary opacity-100 scale-110' : 'text-txt-muted opacity-50'}`} />
-                    <TrendingUp size={12} className={`transition-all ${rule.isLinear ? 'text-brand-primary opacity-100 scale-110' : 'text-txt-muted opacity-50'}`} />
-                  </>
-                )}
+                <ArrowRightIcon size={12} className={`transition-all ${!rule.isLinear ? 'text-brand-primary opacity-100 scale-110' : 'text-txt-muted opacity-50'}`} />
+                <TrendingUp size={12} className={`transition-all ${rule.isLinear ? 'text-brand-primary opacity-100 scale-110' : 'text-txt-muted opacity-50'}`} />
               </button>
               <div className="flex-1 min-w-0">
                 {rule.isLinear ? (
