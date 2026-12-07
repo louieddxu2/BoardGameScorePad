@@ -15,6 +15,7 @@ import { injectSoftHyphens } from '../../../utils/text';
 import { groupScoreColumns } from './groupScoreColumns';
 import { getPerCount } from '../../../utils/scoreColumnFormula';
 import LookupRateLabel from './LookupRateLabel';
+import { getScoringKindIcon } from './ScoringKindIcon';
 
 interface ScreenshotLayout {
     itemWidth: number;
@@ -58,7 +59,8 @@ const ScreenshotHeaderCell: React.FC<{ col: any; baseImage?: string; children?: 
                     <div className="text-xs text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
                         {(() => {
                             if (props.col.formula.includes('a1×a2') && props.col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="">{props.col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="">{props.col.subUnits[1]}</span></div>;
-                            if (props.col.inputType === 'clicker' && !props.col.formula.includes('+next')) return <div className="flex items-center gap-1">{props.col.unit && <span className="text-xs">{props.col.unit}</span>}</div>;
+                            const kindIcon = getScoringKindIcon(props.col, 12);
+                            if (kindIcon) return <div className="flex items-center gap-1">{kindIcon}{props.col.unit && <span className="text-xs">{props.col.unit}</span>}</div>;
 
                             // Check for any formula involving multiplication by c1 (e.g. a1xc1, (a1+next)xc1)
                             if (getPerCount(props.col) > 1) return <LookupRateLabel rate={{ per: getPerCount(props.col), points: props.col.constants?.c1 ?? 1 }} unit={props.col.unit} />;

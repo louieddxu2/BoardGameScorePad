@@ -3,7 +3,8 @@ import type { GameSession, GameTemplate, ScoreColumn } from '../../../types';
 import type { useColumnDragAndDrop } from '../hooks/useColumnDragAndDrop';
 import ScoreCell from './ScoreCell';
 import TexturedBlock from './TexturedBlock';
-import { GripVertical, Settings } from 'lucide-react';
+import { GripVertical } from 'lucide-react';
+import { getScoringKindIcon } from './ScoringKindIcon';
 import { ContrastText } from '../../shared/ContrastText';
 import { injectSoftHyphens } from '../../../utils/text';
 import { buildScoreGridOverlay } from './buildScoreGridOverlay';
@@ -124,7 +125,8 @@ export function buildScoreGridRows({
                 <div className="text-[10px] text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
                   {(() => {
                     if (col.formula.includes('a1×a2') && col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span>{col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span>{col.subUnits[1]}</span></div>;
-                    if (col.inputType === 'clicker' && !col.formula.includes('+next')) return <div className="flex items-center justify-center gap-1 flex-wrap w-full"><Settings size={10} />{col.unit && <span className="text-[11px] break-words text-center">{col.unit}</span>}</div>;
+                    const kindIcon = getScoringKindIcon(col);
+                    if (kindIcon) return <div data-scoring-kind className="flex items-center justify-center gap-1 flex-wrap w-full">{kindIcon}{col.unit && <span className="text-[11px] break-words text-center">{col.unit}</span>}</div>;
                     if (getPerCount(col) > 1) return <LookupRateLabel rate={{ per: getPerCount(col), points: col.constants?.c1 ?? 1 }} unit={col.unit} />;
                     if (col.formula?.includes('×c1')) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="break-words text-center">{col.unit}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="text-brand-primary font-bold font-mono">{col.constants?.c1 ?? 1}</span></div>;
                     if (!col.isAuto && col.formula?.startsWith('f1(')) {
