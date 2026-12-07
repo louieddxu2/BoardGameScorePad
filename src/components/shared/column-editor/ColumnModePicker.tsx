@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GripVertical, Pencil } from 'lucide-react';
+import { GripVertical, Trash2 } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -47,7 +47,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const t = useScoreboardModesTranslation();
     const [name, setName] = useState('');
     const [duplicate, setDuplicate] = useState(false);
-    const [editing, setEditing] = useState<{ id: string; name: string; inBase: boolean; deleting: boolean }>();
+    /** Names being typed in the list, by expansion; stored when the field is left. */
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    /** The expansion whose delete asks first, because rows depend on it; and one whose new name was taken. */
+    const [deleting, setDeleting] = useState<string>();
+    const [taken, setTaken] = useState<string>();
     const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
     const popupRef = useRef<HTMLDivElement>(null);
@@ -101,69 +105,52 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         }
     };
 
-    const saveEdit = async () => {
-        if (!editing) return;
-        const trimmed = editing.name.trim();
-        if (!trimmed) return;
-        if (takenName(trimmed, editing.id)) {
-            setDuplicate(true);
-            return;
+    const saveOptions = (nextOptions: ScoreboardMode[]) => commit({ type: 'save', options: nextOptions },
+        { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) });
+
+    /** Stores a name typed in the list; an empty or taken name goes back to the stored one. */
+    const renameMode = async (option: ScoreboardMode) => {
+        const draft = drafts[option.id];
+        if (draft === undefined) return;
+        const trimmed = draft.trim();
+        const clear = () => setDrafts(({ [option.id]: _done, ...rest }) => rest);
+        if (!trimmed || trimmed === option.name) return clear();
+        if (takenName(trimmed, option.id)) {
+            setTaken(option.id);
+            return clear();
         }
-        const nextOptions = options.map(option => {
-            if (option.id !== editing.id) return option;
-            const { inBase: _previous, ...rest } = option;
-            return editing.inBase ? { ...rest, name: trimmed, inBase: true } : { ...rest, name: trimmed };
-        });
-        if (await commit({ type: 'save', options: nextOptions },
-            { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) })) setEditing(undefined);
+        await saveOptions(options.map(item => item.id === option.id ? { ...item, name: trimmed } : item));
+        clear();
     };
+
+    const toggleInBase = (option: ScoreboardMode) => saveOptions(options.map(item => {
+        if (item.id !== option.id) return item;
+        const { inBase, ...rest } = item;
+        return inBase ? rest : { ...rest, inBase: true };
+    }));
 
     /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
     const deleteMode = async (id: string) => {
         if (await commit({ type: 'delete', id },
             { options: options.filter(option => option.id !== id), requiredModeIds: requiredModeIds.filter(item => item !== id) })) {
-            setEditing(undefined);
+            setDeleting(undefined);
         }
     };
 
     /** Stores the order the expansions were dragged into; it is the order of the bar below the grid. */
     const reorder = useDragOrder(options.map(option => option.id), ids => {
-        const nextOptions = ids.map(id => options.find(option => option.id === id)!);
-        return commit({ type: 'save', options: nextOptions },
-            { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) });
+        return saveOptions(ids.map(id => options.find(option => option.id === id)!));
     });
 
-    const renderEditor = (option: ScoreboardMode) => {
-        if (!editing) return null;
-        const rows = countRows?.(option.id) ?? 0;
-        if (editing.deleting) return (
-            <div className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2 text-sm">
-                <p>{t('deleteAsk', { name: option.name, count: String(rows) })}</p>
-                <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={busy} onClick={() => deleteMode(option.id)} className={`${smallButton} text-status-danger`}>{t('delete')}</button>
-                    <button type="button" onClick={() => setEditing({ ...editing, deleting: false })} className={smallButton}>{t('cancel')}</button>
-                </div>
+    const renderDeleteAsk = (option: ScoreboardMode) => (
+        <div className="mb-1 flex flex-col gap-2 rounded-lg bg-surface-alt p-2 text-sm">
+            <p>{t('deleteAsk', { name: option.name, count: String(countRows?.(option.id) ?? 0) })}</p>
+            <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => deleteMode(option.id)} className={`${smallButton} text-status-danger`}>{t('delete')}</button>
+                <button type="button" onClick={() => setDeleting(undefined)} className={smallButton}>{t('cancel')}</button>
             </div>
-        );
-        return (
-            <div data-reveal className="flex flex-col gap-2 rounded-lg bg-surface-alt p-2">
-                <input aria-label={t('name')} value={editing.name} maxLength={60} placeholder={t('name')}
-                    onChange={event => { setEditing({ ...editing, name: event.target.value }); setDuplicate(false); }} className={inputClass} />
-                {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
-                <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={editing.inBase} onChange={event => setEditing({ ...editing, inBase: event.target.checked })} />
-                    <span>{t('inBase')}</span>
-                </label>
-                <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={busy || !editing.name.trim()} onClick={saveEdit}
-                        className={`${smallButton} text-brand-primary font-bold disabled:opacity-50`}>{t('save')}</button>
-                    <button type="button" onClick={() => { setEditing(undefined); setDuplicate(false); }} className={smallButton}>{t('cancel')}</button>
-                    <button type="button" disabled={busy} onClick={() => rows ? setEditing({ ...editing, deleting: true }) : deleteMode(option.id)}
-                        className={`${smallButton} ml-auto text-status-danger`}>{t('delete')}</button>
-                </div>
-            </div>
-        );
-    };
+        </div>
+    );
 
     return (
         <div className="relative min-w-0">
@@ -187,34 +174,45 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         {t('original')}
                     </button>
                     {options.length > 0 && <div data-drag-list className="mt-2">
-                        {reorder.order.map(id => options.find(option => option.id === id)).filter(option => !!option).map(option => editing?.id === option.id ? <div key={option.id} className="my-1">{renderEditor(option)}</div> : (
-                            <div key={option.id} data-drag-id={option.id}
-                                className={`flex min-h-10 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
+                        {reorder.order.map(id => options.find(option => option.id === id)).filter(option => !!option).map(option => <div key={option.id} data-drag-id={option.id}>
+                            <div data-reveal className={`flex min-h-10 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
                                 {onOptionsChange && options.length > 1 && <span {...reorder.handleProps(option.id)}
                                     role="button" aria-label={t('dragOrder', { name: option.name })} title={t('dragOrder', { name: option.name })}
                                     className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted cursor-grab">
                                     <GripVertical size={16} />
                                 </span>}
-                                <label className="flex flex-1 min-w-0 items-center gap-2 p-1 break-all text-sm">
-                                    <input type="checkbox" checked={requiredModeIds.includes(option.id)}
-                                        onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
-                                    <span>{option.name}</span>
-                                    {option.inBase && <span className="shrink-0 rounded border border-surface-border px-1 text-[10px] text-txt-muted">{t('baseTag')}</span>}
-                                </label>
-                                {onOptionsChange && <button type="button" aria-label={t('edit', { name: option.name })} title={t('edit', { name: option.name })}
-                                    onClick={() => { setDuplicate(false); setEditing({ id: option.id, name: option.name, inBase: !!option.inBase, deleting: false }); }}
-                                    className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
-                                    <Pencil size={14} />
-                                </button>}
+                                <input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)} className="shrink-0 m-1"
+                                    onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
+                                {onOptionsChange ? <>
+                                    <input aria-label={t('rename', { name: option.name })} value={drafts[option.id] ?? option.name} maxLength={60}
+                                        onChange={event => { setDrafts({ ...drafts, [option.id]: event.target.value }); setTaken(undefined); }}
+                                        onBlur={() => void renameMode(option)}
+                                        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                                        className="flex-1 min-w-0 rounded border border-transparent bg-transparent px-1 py-1.5 text-sm focus:border-surface-border focus:bg-modal-bg" />
+                                    <button type="button" aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}
+                                        onClick={() => void toggleInBase(option)}
+                                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] ${option.inBase
+                                            ? 'border-brand-primary bg-brand-primary text-txt-on-color font-bold'
+                                            : 'border-dashed border-surface-border text-txt-muted'}`}>
+                                        {t('baseTag')}
+                                    </button>
+                                    <button type="button" aria-label={t('deleteNamed', { name: option.name })} title={t('deleteNamed', { name: option.name })} disabled={busy}
+                                        onClick={() => countRows?.(option.id) ? setDeleting(option.id) : void deleteMode(option.id)}
+                                        className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-status-danger">
+                                        <Trash2 size={15} />
+                                    </button>
+                                </> : <span className="flex-1 min-w-0 p-1 break-all text-sm">{option.name}</span>}
                             </div>
-                        ))}
+                            {taken === option.id && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateName')}</p>}
+                            {deleting === option.id && renderDeleteAsk(option)}
+                        </div>)}
                     </div>}
                     {summary && <p aria-live="polite" className={`mt-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
                     <div data-reveal className="mt-2 flex flex-col gap-2 border-t border-surface-border pt-2">
                         <input aria-label={t('name')} value={name} maxLength={60} placeholder={t('name')}
                             onChange={event => { setName(event.target.value); setDuplicate(false); }}
                             className={inputClass} />
-                        {duplicate && !editing && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
+                        {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
                         <button type="button" disabled={busy || !name.trim()} onClick={addMode}
                             className="p-2 rounded-lg border border-surface-border text-brand-primary font-bold disabled:opacity-50">
                             {t('create')}

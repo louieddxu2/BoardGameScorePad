@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../../i18n';
@@ -16,24 +16,35 @@ function Harness({ onOptionsChange }: { onOptionsChange: (change: ModeOptionsCha
     </LanguageProvider>;
 }
 
-it('renames an expansion and deletes one with its items after one confirmation, storing each change at once', async () => {
+it('renames a module in place and deletes one with its items after one confirmation, storing each change at once', async () => {
     const onOptionsChange = vi.fn(async () => true);
     render(<Harness onOptionsChange={onOptionsChange} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “Harbr”' }));
-    fireEvent.change(screen.getByDisplayValue('Harbr'), { target: { value: 'Harbor' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const name = screen.getByRole('textbox', { name: 'Name of “Harbr”' });
+    fireEvent.change(name, { target: { value: 'Harbor' } });
+    expect(onOptionsChange).not.toHaveBeenCalled();
+    fireEvent.blur(name);
     await waitFor(() => expect(screen.getByLabelText('Harbor')).toBeChecked());
     expect(onOptionsChange).toHaveBeenLastCalledWith({
         type: 'save', options: [{ id: 'harbor', name: 'Harbor' }, { id: 'dragon', name: 'Dragon' }],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “Dragon”' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Dragon”' }));
     expect(screen.getByText('Its 2 items will be deleted with “Dragon”.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByLabelText('Dragon')).not.toBeInTheDocument());
     expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'dragon' });
+});
+
+it('puts back the stored name when the typed one is taken', async () => {
+    const onOptionsChange = vi.fn(async () => true);
+    render(<Harness onOptionsChange={onOptionsChange} />);
+    const name = screen.getByRole('textbox', { name: 'Name of “Harbr”' });
+    fireEvent.change(name, { target: { value: 'Dragon' } });
+    fireEvent.blur(name);
+    expect(screen.getByRole('alert')).toHaveTextContent('A module with that name already exists.');
+    expect(name).toHaveValue('Harbr');
+    expect(onOptionsChange).not.toHaveBeenCalled();
 });
 
 it('keeps the list unchanged when the change could not be stored', async () => {
@@ -44,24 +55,22 @@ it('keeps the list unchanged when the change could not be stored', async () => {
     expect(screen.queryByLabelText('Winter')).not.toBeInTheDocument();
 });
 
-it('deletes an expansion without items at once and offers no exclusive-group field', async () => {
+it('deletes a module without items at once', async () => {
     const onOptionsChange = vi.fn(async () => true);
     render(<Harness onOptionsChange={onOptionsChange} />);
-    expect(screen.getAllByRole('textbox')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “Harbr”' }));
-    expect(screen.getAllByRole('textbox')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete “Harbr”' }));
     await waitFor(() => expect(screen.queryByLabelText('Harbr')).not.toBeInTheDocument());
     expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'delete', id: 'harbor' });
 });
 
-it('marks an expansion as part of the base game', async () => {
+it('marks a module as part of the base game with one tap', async () => {
     const onOptionsChange = vi.fn(async () => true);
-    render(<Harness onOptionsChange={onOptionsChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “Dragon”' }));
-    fireEvent.click(screen.getByLabelText(/Part of the base game/));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.getByText('Base', { selector: 'span' })).toBeInTheDocument());
+    const { container } = render(<Harness onOptionsChange={onOptionsChange} />);
+    const dragonRow = container.querySelector<HTMLElement>('[data-drag-id="dragon"]')!;
+    const toggle = within(dragonRow).getByRole('button', { name: 'Base' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'));
     expect(onOptionsChange).toHaveBeenLastCalledWith({
         type: 'save', options: [{ id: 'harbor', name: 'Harbr' }, { id: 'dragon', name: 'Dragon', inBase: true }],
     });
