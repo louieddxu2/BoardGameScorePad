@@ -23,6 +23,7 @@ import GameSettingsEditor from '../../shared/GameSettingsEditor';
 import SearchTemplateOnlineModal from '../../dashboard/modals/SearchTemplateOnlineModal';
 import AiPromptModal from '../../../features/ai-generator/components/AiPromptModal';
 import AiSimplePromptModal from '../../../features/ai-generator/components/AiSimplePromptModal';
+import { getItemColumns } from '../../../utils/scoreboardModes';
 
 interface SessionDialogViewOptions {
   props: SessionViewProps;
@@ -188,7 +189,8 @@ export function buildSessionDialogViews({
         <ColumnConfigEditor
           key={editingColumn.id}
           column={editingColumn}
-          allColumns={displayTemplate.columns}
+          // An auto formula may use any item, module items included.
+          allColumns={getItemColumns(template)}
           modeAssignment={canConfigureModes ? {
             options: template.scoreboardModes?.options ?? [],
             requiredModeIds: template.scoreboardModes?.columns.find(entry => entry.column.id === editingColumn.id)?.requiredModeIds ?? [],

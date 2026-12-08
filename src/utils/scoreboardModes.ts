@@ -75,6 +75,25 @@ export function getDefinedColumns(template: GameTemplate): ScoreColumn[] {
     return config?.columns.length ? [...template.columns, ...config.columns.map(entry => entry.column)] : template.columns;
 }
 
+/**
+ * Every item of the board, base and modules, once each: module rows with the same name are one
+ * item, and one that replaces a base item is reached through that base item. For lists such as the items an auto formula can use.
+ */
+export function getItemColumns(template: GameTemplate): ScoreColumn[] {
+    // Module rows sharing a name are one item in play (or replace the base item with that name).
+    const names = new Set(template.columns.map(column => column.name));
+    const added = (template.scoreboardModes?.columns ?? []).flatMap(entry => {
+        if (names.has(entry.column.name)) return [];
+        names.add(entry.column.name);
+        return [entry.column];
+    });
+    return [...template.columns, ...added];
+}
+
+/** Whether the board has any item at all, in the base game or a module. */
+export const hasAnyItem = (template: Pick<GameTemplate, 'columns' | 'scoreboardModes'>) =>
+    !!template.columns?.length || !!template.scoreboardModes?.columns.length;
+
 /** Columns a play may hold input for: every defined row plus the direct-entry row each can turn into. */
 export function getInputColumns(template: GameTemplate): ScoreColumn[] {
     const defined = getDefinedColumns(template);

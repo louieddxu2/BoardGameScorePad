@@ -12,6 +12,7 @@ import SimpleScorepadPromo from './SimpleScorepadPromo';
 import { useColumnDragAndDrop } from '../hooks/useColumnDragAndDrop';
 import { usePlayerWidthSync } from '../../../hooks/usePlayerWidthSync';
 import type { ModeColumnLabel } from '../../../i18n/scoreboard_modes';
+import { hasAnyItem } from '../../../utils/scoreboardModes';
 
 interface ScoreGridProps {
   session: GameSession;
@@ -103,7 +104,8 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
     });
   }, [session.players]);
 
-  const isInitialSimpleScorepad = template.columns.length === 0 && isScoresEmpty;
+  // A board whose items are all in modules not chosen for this game is not a blank board.
+  const isInitialSimpleScorepad = !hasAnyItem(template) && isScoresEmpty;
 
   const [imageDims, setImageDims] = useState<{ width: number, height: number } | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);

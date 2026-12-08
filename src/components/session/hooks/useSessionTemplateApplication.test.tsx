@@ -108,4 +108,23 @@ describe('useSessionTemplateApplication', () => {
     expect(options.session.players[0].scores.old.parts).toEqual([9]);
   });
 
+  it('replaces the modules too: a community board brings its own and starts with its base setup, and AI items leave none', async () => {
+    const options = makeOptions();
+    const oldModules = { options: [{ id: 'old-mode', name: 'Old module' }], columns: [{ requiredModeIds: ['old-mode'], column: { ...options.template.columns[0], id: 'old-extra', name: 'Extra' } }] };
+    options.template = { ...options.template, scoreboardModes: oldModules };
+    options.session = { ...options.session, enabledModeIds: ['old-mode'] };
+    const { result } = renderHook(() => useSessionTemplateApplication(options));
+    const modules = {
+      options: [{ id: 'harbor', name: 'Harbor', inBase: true }, { id: 'dragon', name: 'Dragon' }],
+      columns: [{ requiredModeIds: ['dragon'], column: { ...options.template.columns[0], id: 'dragon-item', name: 'Dragon item' } }],
+    };
+    await act(async () => { await result.current.handleApplyTemplate({ payload: { columns: [{ ...options.template.columns[0], id: 'new' }], scoreboardModes: modules } }); });
+    expect(options.onUpdateTemplate.mock.calls[0][0].scoreboardModes).toEqual(modules);
+    expect(options.onUpdateSession.mock.calls[0][0].enabledModeIds).toEqual(['harbor']);
+
+    await act(async () => { await result.current.handleAiSuccess({ columns: [{ ...options.template.columns[0], id: 'generated' }] }); });
+    expect(options.onUpdateTemplate.mock.calls[1][0].scoreboardModes).toBeUndefined();
+    expect(options.onUpdateSession.mock.calls[1][0].enabledModeIds).toBeUndefined();
+  });
+
 });

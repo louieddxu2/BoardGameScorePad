@@ -6,6 +6,7 @@ import { FetchResponse } from '../../../services/cloudClient';
 import { classifyColumnFormula } from '../../../utils/templateUtils';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import { getContrastTextStyles } from '../../../utils/ui';
+import { getItemColumns } from '../../../utils/scoreboardModes';
 
 export interface SearchTemplateOnlineModalProps {
     isOpen: boolean;
@@ -56,7 +57,8 @@ const SearchTemplateOnlineModal: React.FC<SearchTemplateOnlineModalProps> = ({
         }
     }, [currentSuggestion]);
 
-    const cols = payload?.columns || [];
+    // Preview every item, module items included.
+    const cols = payload?.columns ? getItemColumns(payload) : [];
 
     if (!isOpen) return null;
 
@@ -187,7 +189,7 @@ const SearchTemplateOnlineModal: React.FC<SearchTemplateOnlineModalProps> = ({
                                             let gridCols: any[] = [];
                                             try {
                                                 const p = typeof tpl.payload === 'string' ? JSON.parse(tpl.payload) : tpl.payload;
-                                                gridCols = p?.columns || [];
+                                                gridCols = p?.columns ? getItemColumns(p) : [];
                                             } catch (e) {}
 
                                             const isSelected = selectedIdx === idx;

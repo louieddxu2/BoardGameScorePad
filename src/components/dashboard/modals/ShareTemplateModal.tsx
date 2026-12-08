@@ -111,7 +111,7 @@ const ShareTemplateModal: React.FC<ShareTemplateModalProps> = ({
             }
 
             // Validation: Prevent upload of unfinished templates
-            const hasNoColumns = !templateToShare.columns || templateToShare.columns.length === 0;
+            const hasNoColumns = getDefinedColumns(templateToShare).length === 0;
             // Module items count too: an unnamed one is as unfinished as a base item.
             const hasDefaultNames = getDefinedColumns(templateToShare).some(c => isDefaultItemName(c.name));
 

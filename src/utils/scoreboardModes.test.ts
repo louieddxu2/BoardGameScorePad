@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacements, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+import { findAmbiguousReplacements, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -263,5 +263,10 @@ describe('scoreboard expansions', () => {
         expect(kept.players[0].totalScore).toBe(6);
         expect(calculateScoreSession(kept, board).players[0].totalScore).toBe(calculateScoreSession({ ...play, enabledModeIds: ['a'] }, board).players[0].totalScore);
         expect(calculateScoreSession({ ...play, enabledModeIds: ['removed'] }, empty).enabledModeIds).toEqual([]);
+    });
+    it('counts module items as items: every item once, a replacement through the item it replaces', () => {
+        expect(getItemColumns(board).map(column => column.id)).toEqual(['shards', 'award-a', 'bonus-b', 'side-c']);
+        expect(hasAnyItem({ columns: [], scoreboardModes: board.scoreboardModes })).toBe(true);
+        expect(hasAnyItem({ columns: [], scoreboardModes: { options, columns: [] } })).toBe(false);
     });
 });

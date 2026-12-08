@@ -4,6 +4,7 @@ import type { GameSession, GameTemplate } from '../../../types';
 import type { useToast } from '../../../hooks/useToast';
 import type { useSessionTranslation } from '../../../i18n/session';
 import { markPendingAiShare } from '../../../utils/pendingAiShare';
+import { getStartModeIds, isScoreboardModes } from '../../../utils/scoreboardModes';
 
 interface SessionTemplateApplicationOptions {
   session: GameSession;
@@ -47,9 +48,13 @@ export const useSessionTemplateApplication = ({
     }));
 
     // 2. 原地覆寫模板屬性
+    const columns = payloadObj.columns || [];
+    // The applied board's modules replace this board's; a play starts with its base setup.
+    const scoreboardModes = isScoreboardModes(payloadObj.scoreboardModes, columns) ? payloadObj.scoreboardModes : undefined;
     const updatedTemplate: GameTemplate = {
       ...template,
-      columns: payloadObj.columns || [],
+      columns,
+      scoreboardModes,
       defaultScoringRule: payloadObj.defaultScoringRule || template.defaultScoringRule,
       supportedColors: payloadObj.supportedColors || template.supportedColors,
       globalVisuals: payloadObj.globalVisuals || template.globalVisuals,
@@ -66,6 +71,7 @@ export const useSessionTemplateApplication = ({
       players: newPlayers,
       winnerIds: [], // 清空 winners
       scoringRule: updatedTemplate.defaultScoringRule,
+      enabledModeIds: scoreboardModes ? getStartModeIds(scoreboardModes) : undefined,
     };
 
     // 4. 原地驅動 React 狀態流更新（IndexedDB 寫入由上層 onUpdate 自動非同步完成）
@@ -91,6 +97,8 @@ export const useSessionTemplateApplication = ({
     const updatedTemplate: GameTemplate = {
       ...template,
       columns: result.columns,
+      // Generated items replace every item, module items included.
+      scoreboardModes: undefined,
       defaultScoringRule: result.defaultScoringRule || template.defaultScoringRule,
       updatedAt: Date.now(),
     };
@@ -101,6 +109,7 @@ export const useSessionTemplateApplication = ({
       players: newPlayers,
       winnerIds: [],
       scoringRule: updatedTemplate.defaultScoringRule,
+      enabledModeIds: undefined,
     };
 
     // 4. 原地驅動 React 狀態更新
