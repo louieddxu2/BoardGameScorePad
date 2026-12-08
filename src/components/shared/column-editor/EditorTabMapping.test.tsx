@@ -34,3 +34,12 @@ it('keeps a stepped first row at 1 and puts it back to 0 when switched back', ()
     fireEvent.click(screen.getByTitle('Mode: Linear (Per A add B)'));
     expect(onChange).toHaveBeenLastCalledWith({ f1: [{ min: 0, score: 0, isLinear: false }] });
 });
+
+it('starts the new first row at 1 when deleting the first row leaves a stepped row first', () => {
+    const onChange = vi.fn();
+    const { container } = render(<LanguageProvider><EditorTabMapping column={column([
+        { min: 0, max: 'next', score: 0, isLinear: false }, { min: 6, score: 0, isLinear: true, unit: 2, unitScore: 1 },
+    ])} onChange={onChange} /></LanguageProvider>);
+    fireEvent.click(container.querySelector('.lucide-trash2, .lucide-trash-2')!.closest('button')!);
+    expect(onChange).toHaveBeenLastCalledWith({ f1: [{ min: 1, score: 0, isLinear: true, unit: 2, unitScore: 1 }] });
+});

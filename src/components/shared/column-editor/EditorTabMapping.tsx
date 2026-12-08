@@ -126,6 +126,8 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
 
   const removeMappingRule = (idx: number) => {
     let newRules = rules.filter((_, i) => i !== idx);
+    // A stepped first row always starts at 1 (its start is not editable), as when it is switched on.
+    if (idx === 0 && newRules[0]?.isLinear) newRules[0] = { ...newRules[0], min: 1 };
     if (idx > 0 && idx === rules.length - 1 && newRules[newRules.length - 1]?.max === 'next') {
       newRules[newRules.length - 1].max = undefined;
     }
