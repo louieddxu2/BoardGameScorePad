@@ -146,7 +146,7 @@ export const getGhostPreview = (previewValue: any, column: ScoreColumn): { val: 
         let finalVal = rawVal;
 
         // If there is a multiplier, show the RESULT
-        if (constant !== 1 || getPerCount(column) > 1) {
+        if (constant !== 1 || getPerCount(column) !== 1) {
             finalVal = applyStandardRate(column, rawVal);
             finalLabel = formatDisplayNumber(finalVal);
         } else {

@@ -14,7 +14,18 @@ export const PER_COUNT_FORMULA = '[a1/c2]×c1';
 export function getPerCount(column: { formula?: string; constants?: { c2?: number } }): number {
     if (!(column.formula || '').includes('[a1/c2]')) return 1;
     const per = Number(column.constants?.c2);
-    return Number.isFinite(per) && per >= 1 ? Math.floor(per) : 1;
+    return Number.isFinite(per) && per > 0 ? per : 1;
+}
+
+/**
+ * Whole steps of size `per` in `value`, tolerant of floating-point error so that 3.3 in steps of
+ * 1.1 counts 3 steps. Rounds toward zero by default, or down when `floor` is set.
+ */
+export function countSteps(value: number, per: number, floor = false): number {
+    const q = value / per;
+    const nearest = Math.round(q);
+    if (Math.abs(q - nearest) < 1e-9) return nearest;
+    return floor ? Math.floor(q) : Math.trunc(q);
 }
 
 /**
@@ -24,5 +35,5 @@ export function getPerCount(column: { formula?: string; constants?: { c2?: numbe
 export function applyStandardRate(column: { formula?: string; constants?: { c1?: number; c2?: number } }, value: number): number {
     const points = Number(column.constants?.c1 ?? 1);
     const per = getPerCount(column);
-    return per > 1 ? Math.trunc(value / per) * points : value * points;
+    return per !== 1 ? countSteps(value, per) * points : value * points;
 }

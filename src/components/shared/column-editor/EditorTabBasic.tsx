@@ -164,13 +164,13 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
     /** Sets how many of the unit make one step; 1 goes back to a plain multiplier. */
     const commitPer = () => {
         if (perDraft === undefined) return;
-        const parsed = Math.floor(parseFloat(perDraft));
-        const next = Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+        const parsed = parseFloat(perDraft);
+        const next = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
         setPerDraft(undefined);
         const { c2: _previous, ...rest } = column.constants ?? {};
         const multiplier = Number(column.constants?.c1 ?? 1);
         onChange({
-            constants: next > 1 ? { ...rest, c2: next } : rest,
+            constants: next !== 1 ? { ...rest, c2: next } : rest,
             formula: buildDraftFormula('standard', isSumPartsEnabled, Number.isFinite(multiplier) ? multiplier : 1, next),
         });
     };
@@ -236,7 +236,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                     <div className="bg-modal-bg border border-surface-border/50 p-4 rounded-xl flex flex-wrap items-center justify-center gap-2 shadow-inner">
                         <input
                             type="text"
-                            inputMode="numeric"
+                            inputMode="decimal"
                             aria-label={t('col_input_val')}
                             value={perDraft ?? per}
                             onChange={e => setPerDraft(e.target.value)}
@@ -264,7 +264,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                             </>
                         ) : null}
                     </div>
-                    {per > 1 && (
+                    {per !== 1 && (
                         <p className="text-xs text-txt-secondary">
                             {t('col_per_hint').replace('{n}', String(per)).replace('{unit}', column.unit || '')}
                         </p>

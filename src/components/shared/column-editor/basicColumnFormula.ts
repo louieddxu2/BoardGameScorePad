@@ -8,7 +8,7 @@ export function getCalculationMode(formula: string): CalculationMode {
 }
 
 export function buildDraftFormula(mode: CalculationMode, sumParts: boolean, multiplier: number, per = 1): string {
-    const formula = mode === 'product' ? 'a1×a2' : per > 1 ? PER_COUNT_FORMULA : multiplier !== 1 ? 'a1×c1' : 'a1';
+    const formula = mode === 'product' ? 'a1×a2' : per !== 1 ? PER_COUNT_FORMULA : multiplier !== 1 ? 'a1×c1' : 'a1';
     if (!sumParts) return formula;
     return formula === 'a1' ? 'a1+next' : `(${formula})+next`;
 }

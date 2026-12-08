@@ -2,7 +2,7 @@
 import { Player, ScoreColumn, GameTemplate, ScoreValue, MappingRule, QuickAction } from '../types';
 import { evaluateFormula } from './formulaEvaluator';
 import { getScoreRank, getPlayerRank, getTieCount } from './ranking';
-import { applyStandardRate, isSumPartsFormula, PER_COUNT_FORMULA } from './scoreColumnFormula';
+import { applyStandardRate, countSteps, isSumPartsFormula, PER_COUNT_FORMULA } from './scoreColumnFormula';
 
 /**
  * Context required for auto-calculation.
@@ -53,9 +53,9 @@ const createLookupFunction = (rules: MappingRule[]): Function => {
       const startVal = rule.min ?? 0;
       const prevEnd = startVal - 1;
       const baseScore = ruleIndex > 0 ? (createLookupFunction(rules)(prevEnd)) : 0;
-      const unit = Math.max(1, rule.unit || 1);
+      const unit = rule.unit && rule.unit > 0 ? rule.unit : 1;
       const offset = val - prevEnd;
-      const increments = Math.floor(offset / unit);
+      const increments = countSteps(offset, unit, true);
       const stepScore = rule.unitScore !== undefined ? rule.unitScore : rule.score;
       return baseScore + (increments * stepScore);
     }

@@ -4,7 +4,7 @@ import { ScoreColumn, ScoreValue } from '../../../types';
 import { getRawValue, getScoreHistory, calculateColumnScore } from '../../../utils/scoring';
 import { Calculator, X, PlusSquare, Ruler, ArrowRight, Hash } from 'lucide-react';
 import { useSessionTranslation } from '../../../i18n/session';
-import { getPerCount, PER_COUNT_FORMULA } from '../../../utils/scoreColumnFormula';
+import { countSteps, getPerCount, PER_COUNT_FORMULA } from '../../../utils/scoreColumnFormula';
 import LookupRateLabel from './LookupRateLabel';
 
 // --- Helpers ---
@@ -107,7 +107,7 @@ const InfoSumParts: React.FC<ScoreInfoPanelProps> = ({ column, value, localKeypa
     const isProductSumParts = column.formula.includes('×a2');
     const constant = column.constants?.c1 ?? 1;
     const per = getPerCount(column);
-    const hasMultiplier = constant !== 1 || per > 1;
+    const hasMultiplier = constant !== 1 || per !== 1;
 
     // Show input preview for keypad OR if it's product-sum-parts mode
     const showInputPreview = column.inputType !== 'clicker' || isProductSumParts;
@@ -201,7 +201,7 @@ const InfoSumParts: React.FC<ScoreInfoPanelProps> = ({ column, value, localKeypa
                                 <span className="text-2xl font-bold text-txt-primary font-mono leading-tight">{currentInputStr}</span>
                             </div>
                             <span className="text-txt-muted text-xs font-bold flex items-center whitespace-nowrap gap-0.5">
-                                {per > 1 ? <LookupRateLabel rate={{ per, points: constant }} unit={column.unit} /> : <><X size={10} /> {constant}</>}
+                                {per !== 1 ? <LookupRateLabel rate={{ per, points: constant }} unit={column.unit} /> : <><X size={10} /> {constant}</>}
                             </span>
                         </div>
                     ) : (
@@ -277,9 +277,9 @@ const InfoMapping: React.FC<ScoreInfoPanelProps> = ({ column, value, localKeypad
             const min = activeRule.min ?? 0;
             const prevLimit = min - 1;
             const baseScore = calculateColumnScore(column, [prevLimit]);
-            const ruleUnit = Math.max(1, activeRule.unit || 1);
+            const ruleUnit = activeRule.unit && activeRule.unit > 0 ? activeRule.unit : 1;
             const excess = currentVal - prevLimit;
-            const count = Math.floor(excess / ruleUnit);
+            const count = countSteps(excess, ruleUnit, true);
             const stepScore = activeRule.unitScore !== undefined ? activeRule.unitScore : activeRule.score;
             finalScore = baseScore + (count * stepScore);
         } else {
@@ -293,7 +293,7 @@ const InfoMapping: React.FC<ScoreInfoPanelProps> = ({ column, value, localKeypad
             const min = activeRule.min ?? 0;
             const prevLimit = min - 1;
             const baseScore = calculateColumnScore(column, [prevLimit]);
-            const count = Math.floor((currentVal - prevLimit) / Math.max(1, activeRule.unit || 1));
+            const count = countSteps(currentVal - prevLimit, activeRule.unit && activeRule.unit > 0 ? activeRule.unit : 1, true);
             const stepScore = activeRule.unitScore !== undefined ? activeRule.unitScore : activeRule.score;
 
             footerCalculationNode = (

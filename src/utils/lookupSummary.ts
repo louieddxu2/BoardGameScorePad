@@ -23,5 +23,5 @@ export function getLookupRate(rules: readonly MappingRule[] | undefined): Lookup
     if (!step.isLinear || step.min !== 1 || (step.max !== undefined && step.max !== 'next')) return undefined;
     const per = num(step.unit) ?? 1;
     const points = num(step.unitScore) ?? num(step.score);
-    return per >= 1 && points ? { per, points } : undefined;
+    return per > 0 && points ? { per, points } : undefined;
 }

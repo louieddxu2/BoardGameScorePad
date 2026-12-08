@@ -94,9 +94,9 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
             updatedRule.max = undefined;
         }
     } else if (field === 'unit') {
-        // unit 至少為 1
+        // unit must be positive; decimals are allowed
         if (val !== undefined) {
-            updatedRule.unit = Math.max(1, val);
+            updatedRule.unit = val > 0 ? val : 1;
         } else {
             updatedRule.unit = 1;
         }

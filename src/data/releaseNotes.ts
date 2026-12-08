@@ -25,8 +25,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'new', zh: '模組化計分板：項目可分成模組，每局自選要用哪些。',
         en: 'Modular scoreboards: split items into modules and pick which ones each game uses.' },
-      { kind: 'improved', zh: '標準計分可以設定「每 5 元 2 分」這種換算，未滿的部分不計分，也不會算出小數；AI 產生的「每幾個得幾分」也會改用這種設定。',
-        en: 'Standard scoring can now count in groups, such as 2 pts per 5 coins, with leftovers scoring nothing and no decimals; AI-generated “points per n” items use it too.' },
+      { kind: 'improved', zh: '標準計分可以設定「每 5 元 2 分」這種換算，未滿的部分不計分；每組的數量也可以是小數。AI 產生的「每幾個得幾分」也會改用這種設定。',
+        en: 'Standard scoring can now count in groups, such as 2 pts per 5 coins, with leftovers scoring nothing; the group size can be a decimal. AI-generated “points per n” items use it too.' },
+      { kind: 'improved', zh: '範圍查表的「每 a 加 b」也能用小數當作每一步的數量，例如每 0.5 加 1 分。',
+        en: 'A lookup row that adds points per step can now use a decimal step size, such as 1 pt per 0.5.' },
       { kind: 'improved', zh: '計分表的項目名稱下，列表選單改用清單圖示（可複選時帶勾選），自動計分的項目顯示星星。',
         en: 'On the score sheet, list items now show a list icon under their name (with ticks when several can be picked), and auto-scored items show a sparkle.' },
       { kind: 'improved', zh: '範圍查表的項目名稱下會顯示「元 → 分」；設定為每幾個得幾分時，會寫出比例，例如「5元 → 1分」。',

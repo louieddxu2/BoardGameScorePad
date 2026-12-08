@@ -63,7 +63,7 @@ const ScreenshotHeaderCell: React.FC<{ col: any; baseImage?: string; children?: 
                             if (kindIcon) return <div className="flex items-center gap-1">{kindIcon}{props.col.unit && <span className="text-xs">{props.col.unit}</span>}</div>;
 
                             // Check for any formula involving multiplication by c1 (e.g. a1xc1, (a1+next)xc1)
-                            if (getPerCount(props.col) > 1) return <LookupRateLabel rate={{ per: getPerCount(props.col), points: props.col.constants?.c1 ?? 1 }} unit={props.col.unit} />;
+                            if (getPerCount(props.col) !== 1) return <LookupRateLabel rate={{ per: getPerCount(props.col), points: props.col.constants?.c1 ?? 1 }} unit={props.col.unit} />;
                             if (props.col.formula?.includes('×c1')) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="">{props.col.unit}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="text-brand-primary font-bold font-mono">{props.col.constants?.c1 ?? 1}</span></div>;
 
                             if (props.col.unit) return <span className="text-xs">{props.col.unit}</span>;

@@ -127,7 +127,7 @@ export function buildScoreGridRows({
                     if (col.formula.includes('a1×a2') && col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span>{col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span>{col.subUnits[1]}</span></div>;
                     const kindIcon = getScoringKindIcon(col);
                     if (kindIcon) return <div data-scoring-kind className="flex items-center justify-center gap-1 flex-wrap w-full">{kindIcon}{col.unit && <span className="text-[11px] break-words text-center">{col.unit}</span>}</div>;
-                    if (getPerCount(col) > 1) return <LookupRateLabel rate={{ per: getPerCount(col), points: col.constants?.c1 ?? 1 }} unit={col.unit} />;
+                    if (getPerCount(col) !== 1) return <LookupRateLabel rate={{ per: getPerCount(col), points: col.constants?.c1 ?? 1 }} unit={col.unit} />;
                     if (col.formula?.includes('×c1')) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="break-words text-center">{col.unit}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="text-brand-primary font-bold font-mono">{col.constants?.c1 ?? 1}</span></div>;
                     if (!col.isAuto && col.formula?.startsWith('f1(')) {
                       const rate = getLookupRate(col.f1 ?? col.functions?.f1);
