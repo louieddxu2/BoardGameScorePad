@@ -49,6 +49,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Collapsed sections in the home library stay collapsed when you switch to History or Settings and back.' },
       { kind: 'fixed', zh: '從雲端還原時，寫入失敗的歷史紀錄會正確算成失敗。',
         en: 'When restoring from the cloud, history records that fail to save are now counted as failed.' },
+      { kind: 'fixed', zh: '多人連線使用內建計分板時，若雙方版本不同，加入者的計分板清單不會再多出一份同名計分板。',
+        en: 'When a multiplayer game uses a built-in scoreboard of a different version, joining players no longer get an extra copy of it in their scoreboards.' },
       { kind: 'fixed', zh: '匯入 ZIP 備份時，殘留的房間紀錄不再擋下匯入，只有進行中的多人同步房間才會。',
         en: 'Leftover room data no longer blocks importing a ZIP backup; only a multiplayer room that is still running does.' },
     ],
