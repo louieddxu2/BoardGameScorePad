@@ -4,7 +4,7 @@ import type { GameSession, GameTemplate } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
-import { findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveAllRows, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
+import { chooseGroupMode, findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveAllRows, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
 
@@ -80,6 +80,17 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
+  /** Picks one module of a group of alternatives, or none (the empty id) when the group allows it. */
+  const handleGroupSelect = async (group: string, id: string) => {
+    const fromAll = showAll;
+    setShowAll(false);
+    if (!canManageSession || modeChangePending.current) return;
+    const allOptions = template.scoreboardModes?.options ?? [];
+    const applied = normalizeModeIds(allOptions, session.enabledModeIds);
+    const ids = chooseGroupMode(allOptions, applied, group, id);
+    if (fromAll || !sameIds(ids, applied)) await changeModes(ids, template, session);
+  };
+
   /** Opens or closes the whole-table view; tapping a score cell there closes it. */
   const toggleShowAll = () => {
     setShowAll(!showAll);
@@ -92,12 +103,13 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     if (!canManageSession || modeChangePending.current || !required.length) return;
     const allOptions = board.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, play.enabledModeIds);
-    const ids = normalizeModeIds(allOptions, [...applied, ...required]);
+    // A grouped module replaces the other choice in its group.
+    const ids = required.reduce((list, id) => list.includes(id) ? list : toggleMode(allOptions, list, id), applied);
     if (sameIds(ids, applied)) return;
     const added = allOptions.filter(option => ids.includes(option.id) && !applied.includes(option.id)).map(option => option.name).join('、');
     showToast({ message: t('enabledForPlay', { modes: added }), type: 'info' });
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeLabels, gridModes, fixedRowIds: allRows?.fixedRowIds, showAll: !!allRows, toggleShowAll, handleModeSelect, enableModes };
+  return { modeOptions, modeLabels, gridModes, fixedRowIds: allRows?.fixedRowIds, showAll: !!allRows, toggleShowAll, handleModeSelect, handleGroupSelect, enableModes };
 }

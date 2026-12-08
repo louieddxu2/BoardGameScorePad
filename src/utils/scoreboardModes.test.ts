@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacements, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode } from './scoreboardModes';
+import { findAmbiguousReplacements, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, moveShownRows, resolveAllRows, resolveScoreboardModes, toggleMode, chooseGroupMode, getBaseModeIds, normalizeModeIds } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -282,5 +282,39 @@ describe('module expansion IDs', () => {
         expect(isScoreboardModes({ ...withIds.scoreboardModes, options: [{ id: 'a', name: 'A', bggIds: ['x'] }] }, withIds.columns)).toBe(false);
         expect(getEnabledExpansionBggIds(withIds, ['c', 'a', 'b'])).toEqual(['100', '300']);
         expect(getEnabledExpansionBggIds(withIds, [])).toEqual([]);
+    });
+});
+
+describe('groups of alternative modules', () => {
+    const options = [
+        { id: 'bearA', name: 'Bear A', group: 'Bear' },
+        { id: 'bearB', name: 'Bear B', group: 'Bear', inBase: true },
+        { id: 'elkA', name: 'Elk A', group: 'Elk' },
+        { id: 'elkB', name: 'Elk B', group: 'Elk' },
+        { id: 'fox', name: 'Fox', group: 'Fox', groupOptional: true },
+        { id: 'harbor', name: 'Harbor' },
+    ];
+
+    it('keeps one choice per group and fills the groups that need one', () => {
+        expect(normalizeModeIds(options, ['bearB', 'bearA', 'harbor'])).toEqual(['bearA', 'harbor']);
+        expect(getBaseModeIds(options)).toEqual(['bearB', 'elkA']);
+        expect(getStartModeIds({ options, columns: [] }, ['harbor'])).toEqual(['bearB', 'elkA', 'harbor']);
+        expect(getStartModeIds({ options, columns: [] })).toEqual(['bearB', 'elkA']);
+    });
+
+    it('replaces the other choice of a group when one is turned on', () => {
+        expect(toggleMode(options, ['bearA', 'harbor'], 'bearB')).toEqual(['bearB', 'harbor']);
+        expect(toggleMode(options, ['bearA', 'harbor'], 'harbor')).toEqual(['bearA']);
+    });
+
+    it('chooses within a group, leaving it empty only when it is optional', () => {
+        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkB')).toEqual(['bearA', 'elkB']);
+        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', '')).toEqual(['bearA', 'elkA']);
+        expect(chooseGroupMode(options, ['bearA', 'fox'], 'Fox', '')).toEqual(['bearA']);
+    });
+
+    it('accepts groups in stored boards and rejects an empty group name', () => {
+        expect(isScoreboardModes({ options, columns: [] })).toBe(true);
+        expect(isScoreboardModes({ options: [{ id: 'a', name: 'A', group: '' }], columns: [] })).toBe(false);
     });
 });

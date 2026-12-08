@@ -32,7 +32,9 @@ export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[
     const ids = options.map(option => option?.id);
     if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0 &&
         (option.inBase === undefined || typeof option.inBase === 'boolean') &&
-        (option.bggIds === undefined || (Array.isArray(option.bggIds) && option.bggIds.every(isBggIdText))))) return false;
+        (option.bggIds === undefined || (Array.isArray(option.bggIds) && option.bggIds.every(isBggIdText))) &&
+        (option.group === undefined || (typeof option.group === 'string' && option.group.length > 0)) &&
+        (option.groupOptional === undefined || typeof option.groupOptional === 'boolean'))) return false;
     if (value.order !== undefined && !(Array.isArray(value.order) && value.order.every(id => typeof id === 'string'))) return false;
     const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));
     return value.columns.every(entry => {
@@ -84,7 +86,7 @@ export function getEnabledModeNames(template: GameTemplate | undefined, ids: rea
 export function getStartModeIds(config: ScoreboardModes | undefined, last?: readonly string[]): string[] {
     const options = config?.options ?? [];
     const carried = normalizeModeIds(options, last);
-    if (last && (carried.length || !last.length)) return carried;
+    if (last && (carried.length || !last.length)) return fillModeGroups(options, carried);
     return getBaseModeIds(options);
 }
 
@@ -198,21 +200,76 @@ export function resolveAllRows(template: GameTemplate, enabled: readonly string[
     return { template: { ...template, columns }, sources, directInputs: [] as string[], enabled: [...enabled], orderKeys, fixedRowIds };
 }
 
-/** The selected expansions that still exist, in the board's expansion order. */
+/**
+ * The selected expansions that still exist, in the board's expansion order. A group keeps only
+ * its first selected member.
+ */
 export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {
-    return options.filter(option => ids.includes(option.id)).map(option => option.id);
+    const groups = new Set<string>();
+    return options.filter(option => {
+        if (!ids.includes(option.id)) return false;
+        if (!option.group) return true;
+        if (groups.has(option.group)) return false;
+        groups.add(option.group);
+        return true;
+    }).map(option => option.id);
 }
 
-/** The base setup: the expansions marked as part of the base game (none for most boards). */
+export interface ModeGroup {
+    name: string;
+    members: ScoreboardMode[];
+    optional: boolean;
+}
+
+/** The groups of alternative modules, in the order their first member appears. */
+export function getModeGroups(options: readonly ScoreboardMode[]): ModeGroup[] {
+    const groups = new Map<string, ModeGroup>();
+    for (const option of options) {
+        if (!option.group) continue;
+        const group = groups.get(option.group) ?? { name: option.group, members: [], optional: false };
+        group.members.push(option);
+        group.optional ||= !!option.groupOptional;
+        groups.set(option.group, group);
+    }
+    return [...groups.values()];
+}
+
+/** Adds a choice for every group that needs one and has none: its base-game member, or its first. */
+export function fillModeGroups(options: readonly ScoreboardMode[], ids: readonly string[]): string[] {
+    const selected = normalizeModeIds(options, ids);
+    const missing = getModeGroups(options).filter(group => !group.optional && !group.members.some(member => selected.includes(member.id)));
+    if (!missing.length) return selected;
+    const added = missing.map(group => (group.members.find(member => member.inBase) ?? group.members[0]).id);
+    return normalizeModeIds(options, [...selected, ...added]);
+}
+
+/**
+ * The base setup: the expansions marked as part of the base game (none for most boards), plus a
+ * choice for every group that needs one.
+ */
 export function getBaseModeIds(options: readonly ScoreboardMode[]): string[] {
-    return options.filter(option => option.inBase).map(option => option.id);
+    return fillModeGroups(options, options.filter(option => option.inBase).map(option => option.id));
 }
 
-/** Turns one expansion on or off; the empty id switches to the base setup. */
+/**
+ * Turns one expansion on or off; turning on a grouped one replaces the other choice in its group.
+ * The empty id switches to the base setup.
+ */
 export function toggleMode(options: readonly ScoreboardMode[], ids: readonly string[], modeId: string): string[] {
     if (modeId === '') return getBaseModeIds(options);
-    const next = ids.includes(modeId) ? ids.filter(id => id !== modeId) : [...ids, modeId];
-    return normalizeModeIds(options, next);
+    if (ids.includes(modeId)) return normalizeModeIds(options, ids.filter(id => id !== modeId));
+    const group = options.find(option => option.id === modeId)?.group;
+    const others = group ? ids.filter(id => options.find(option => option.id === id)?.group !== group) : ids;
+    return normalizeModeIds(options, [...others, modeId]);
+}
+
+/** Chooses one member of a group for a play, or none (the empty id) when the group allows it. */
+export function chooseGroupMode(options: readonly ScoreboardMode[], ids: readonly string[], groupName: string, modeId: string): string[] {
+    const group = getModeGroups(options).find(entry => entry.name === groupName);
+    if (!group) return normalizeModeIds(options, ids);
+    const rest = ids.filter(id => !group.members.some(member => member.id === id));
+    if (!modeId) return group.optional ? normalizeModeIds(options, rest) : normalizeModeIds(options, ids);
+    return normalizeModeIds(options, [...rest, modeId]);
 }
 
 const covers = (required: readonly string[], selected: readonly string[]) => required.every(id => selected.includes(id));

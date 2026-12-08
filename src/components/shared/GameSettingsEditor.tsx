@@ -10,8 +10,7 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { useCommonTranslation } from '../../i18n/common';
 import { gameSettingsTranslations } from '../../i18n/gameSettings';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
-import GameSettingsModuleExpansions from './GameSettingsModuleExpansions';
-import { parseBggIds } from '../../utils/scoreboardModes';
+import GameSettingsModuleExpansions, { applyModuleSettingsDraft, createModuleSettingsDraft } from './GameSettingsModuleExpansions';
 
 interface GameSettingsEditorProps {
     isOpen: boolean;
@@ -30,8 +29,7 @@ const GameSettingsEditor: React.FC<GameSettingsEditorProps> = ({ isOpen, templat
     const [supportedColors, setSupportedColors] = useState<string[]>(template.supportedColors || []);
     const [bggId, setBggId] = useState<string>(template.bggId || '');
     const modeOptions = template.scoreboardModes?.options ?? [];
-    const [moduleBggIds, setModuleBggIds] = useState<Record<string, string>>(() =>
-        Object.fromEntries(modeOptions.map(option => [option.id, (option.bggIds ?? []).join(', ')])));
+    const [moduleDraft, setModuleDraft] = useState(() => createModuleSettingsDraft(modeOptions));
 
     const { confirm } = useConfirm();
     const { t: tCommon } = useCommonTranslation();
@@ -53,11 +51,7 @@ const GameSettingsEditor: React.FC<GameSettingsEditorProps> = ({ isOpen, templat
         onSave({
             supportedColors,
             bggId: bggId.trim(),
-            ...(modes ? { scoreboardModes: { ...modes, options: modes.options.map(option => {
-                const { bggIds: _previous, ...rest } = option;
-                const ids = parseBggIds(moduleBggIds[option.id] ?? '');
-                return ids.length ? { ...rest, bggIds: ids } : rest;
-            }) } } : {}),
+            ...(modes ? { scoreboardModes: { ...modes, options: applyModuleSettingsDraft(modes.options, moduleDraft) } } : {}),
         });
     };
 
@@ -121,8 +115,7 @@ const GameSettingsEditor: React.FC<GameSettingsEditorProps> = ({ isOpen, templat
                         </div>
                     </div>
 
-                    <GameSettingsModuleExpansions options={modeOptions} values={moduleBggIds} t={t}
-                        onChange={(id, text) => setModuleBggIds(previous => ({ ...previous, [id]: text }))} />
+                    <GameSettingsModuleExpansions options={modeOptions} draft={moduleDraft} t={t} onChange={setModuleDraft} />
 
                     {/* Colors Section */}
                     <div className="space-y-4">

@@ -186,6 +186,13 @@ export interface ScoreboardMode {
   inBase?: boolean;
   /** BoardGameGeek IDs of the published expansions this module stands for; none for variants and house rules. */
   bggIds?: string[];
+  /**
+   * Modules with the same group name are alternatives: a play uses at most one of them, such as
+   * one scoring card per animal. A group needs one chosen unless a member sets `groupOptional`.
+   */
+  group?: string;
+  /** The group may be left with none chosen (set on its members). */
+  groupOptional?: boolean;
 }
 
 export interface ScoreboardModes {

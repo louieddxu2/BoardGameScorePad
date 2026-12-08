@@ -16,13 +16,32 @@ it('stores each module’s BGG expansion IDs from the game settings, dropping wh
     };
     const onSave = vi.fn();
     render(<LanguageProvider><GameSettingsEditor isOpen template={template} onSave={onSave} onClose={vi.fn()} /></LanguageProvider>);
-    fireEvent.change(screen.getByLabelText('Harbor'), { target: { value: '5678, 0012 x' } });
+    fireEvent.change(screen.getByLabelText('Harbor BGG ID'), { target: { value: '5678, 0012 x' } });
     expect(await screen.findByText('Harbor Expansion')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Variant'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Variant BGG ID'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     expect(onSave.mock.calls[0][0].scoreboardModes.options).toEqual([
         { id: 'harbor', name: 'Harbor', inBase: true, bggIds: ['5678', '12'] },
         { id: 'variant', name: 'Variant' },
+    ]);
+});
+
+it('puts modules into a group of alternatives, which can be marked as optional', async () => {
+    const template: GameTemplate = {
+        id: 'board', name: 'Board', createdAt: 1, columns: [],
+        scoreboardModes: { options: [{ id: 'a', name: 'Bear A' }, { id: 'b', name: 'Bear B' }, { id: 'x', name: 'Other' }], columns: [] },
+    };
+    const onSave = vi.fn();
+    render(<LanguageProvider><GameSettingsEditor isOpen template={template} onSave={onSave} onClose={vi.fn()} /></LanguageProvider>);
+    fireEvent.change(screen.getByLabelText(/^Bear A Group/), { target: { value: 'Bear' } });
+    fireEvent.change(screen.getByLabelText(/^Bear B Group/), { target: { value: ' Bear ' } });
+    fireEvent.click(screen.getByLabelText('“Bear” can be left unused'));
+    fireEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.calls[0][0].scoreboardModes.options).toEqual([
+        { id: 'a', name: 'Bear A', group: 'Bear', groupOptional: true },
+        { id: 'b', name: 'Bear B', group: 'Bear', groupOptional: true },
+        { id: 'x', name: 'Other' },
     ]);
 });
