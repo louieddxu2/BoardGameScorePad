@@ -27,6 +27,6 @@ export function makeBlankItemName(taken: ReadonlySet<string>, start: number, for
 }
 
 /** Default "項目 N" / "Item N" names, which mark a board as unfinished for sharing. */
-const DEFAULT_ITEM_NAME = /^(項目|Item)\s*\d+$/i;
+const DEFAULT_ITEM_NAME = new RegExp('^(\\u9805\\u76ee|Item)\\s*\\d+$', 'i');
 
 export const isDefaultItemName = (name: string) => DEFAULT_ITEM_NAME.test(name);
