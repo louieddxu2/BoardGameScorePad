@@ -14,6 +14,25 @@ import {
 import type { SessionCompletedMessage } from './protocol';
 import { createScoreStateSyncAdapter } from './scoreStateSyncAdapter';
 import { generateId } from '../../utils/idGenerator';
+import { archiveOfficialVersion, isOfficialTemplateId, localOfficialVersion } from '../official-boards/officialBoards';
+
+/** Tables a room template write touches: official boards go to their versions, others to personal boards. */
+const templateTables = (template: GameTemplate) =>
+  isOfficialTemplateId(template.id) ? [db.builtins, db.officialVersions] : [db.templates];
+
+/**
+ * Stores the board a room plays with. An official board is never saved as a personal board:
+ * the installed version is used as it is, and another version is kept only as the version this
+ * game is pinned to, so the library and the installed official board stay unchanged.
+ */
+const writeRoomTemplate = async (template: GameTemplate) => {
+  if (!isOfficialTemplateId(template.id)) {
+    await db.templates.put(template);
+    return;
+  }
+  const installed = await db.builtins.get(template.id);
+  if (localOfficialVersion(installed) !== localOfficialVersion(template)) await archiveOfficialVersion(template);
+};
 
 const multiplayerRoomCleanupTables = [
   db.multiplayerRooms,
@@ -59,7 +78,7 @@ export const createMultiplayerLocalStore = (localOwnerId = generateId()): Multip
     return (await db.templates.get(id)) ?? await db.builtins.get(id);
   },
   putTemplate(template: GameTemplate) {
-    return db.templates.put(template);
+    return db.transaction('rw', templateTables(template), () => writeRoomTemplate(template));
   },
   putSession(session: GameSession) {
     return db.sessions.put(session);
@@ -69,7 +88,7 @@ export const createMultiplayerLocalStore = (localOwnerId = generateId()): Multip
   },
   persistBootstrap({ template, session, room, requireExistingSession, shouldPersist }: MultiplayerBootstrapRecords) {
     const tables = template
-      ? [db.templates, db.sessions, db.multiplayerRooms]
+      ? [...templateTables(template), db.sessions, db.multiplayerRooms]
       : [db.sessions, db.multiplayerRooms];
     return db.transaction('rw', tables, async () => {
       if (shouldPersist?.() === false) return false;
@@ -78,7 +97,7 @@ export const createMultiplayerLocalStore = (localOwnerId = generateId()): Multip
       } else {
         await db.sessions.put(session);
       }
-      if (template) await db.templates.put(template);
+      if (template) await writeRoomTemplate(template);
       await db.multiplayerRooms.put({ ...room, localOwnerId });
       return true;
     });
@@ -124,12 +143,12 @@ export const createMultiplayerLocalStore = (localOwnerId = generateId()): Multip
     return db.sessions.delete(sessionId);
   },
   async releaseRoomOwnership({ roomId, session, template, shouldPersist }: { roomId: string; session: GameSession; template?: GameTemplate; shouldPersist?: () => boolean }): Promise<boolean> {
-    const tables = [db.sessions, ...multiplayerRoomCleanupTables, ...(template ? [db.templates] : [])];
+    const tables = [db.sessions, ...multiplayerRoomCleanupTables, ...(template ? templateTables(template) : [])];
     return db.transaction('rw', tables, async () => {
       if (shouldPersist?.() === false) return false;
       const count = await replaceExistingSession(session, shouldPersist);
       if (shouldPersist?.() === false) return false;
-      if (count > 0 && template) await db.templates.put(template);
+      if (count > 0 && template) await writeRoomTemplate(template);
       await purgeMultiplayerRoomData(roomId);
       return count > 0;
     });
