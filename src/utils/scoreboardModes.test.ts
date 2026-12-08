@@ -270,3 +270,17 @@ describe('scoreboard expansions', () => {
         expect(hasAnyItem({ columns: [], scoreboardModes: { options, columns: [] } })).toBe(false);
     });
 });
+
+describe('module expansion IDs', () => {
+    it('reads typed IDs, validates stored ones and lists a play’s expansions in module order', async () => {
+        const { parseBggIds, getEnabledExpansionBggIds } = await import('./scoreboardModes');
+        expect(parseBggIds('12, 0034\n12 abc')).toEqual(['12', '34']);
+        const withIds = { ...board, scoreboardModes: { ...board.scoreboardModes!, options: [
+            { id: 'a', name: 'A', bggIds: ['100'] }, { id: 'b', name: 'B' }, { id: 'c', name: 'C', bggIds: ['300', '100'] }, { id: 'd', name: 'D' },
+        ] } };
+        expect(isScoreboardModes(withIds.scoreboardModes, withIds.columns)).toBe(true);
+        expect(isScoreboardModes({ ...withIds.scoreboardModes, options: [{ id: 'a', name: 'A', bggIds: ['x'] }] }, withIds.columns)).toBe(false);
+        expect(getEnabledExpansionBggIds(withIds, ['c', 'a', 'b'])).toEqual(['100', '300']);
+        expect(getEnabledExpansionBggIds(withIds, [])).toEqual([]);
+    });
+});

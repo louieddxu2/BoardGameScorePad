@@ -184,6 +184,8 @@ export interface ScoreboardMode {
   name: string;
   /** Part of the base game: on in the base setup (what the base-game choice switches to). */
   inBase?: boolean;
+  /** BoardGameGeek IDs of the published expansions this module stands for; none for variants and house rules. */
+  bggIds?: string[];
 }
 
 export interface ScoreboardModes {

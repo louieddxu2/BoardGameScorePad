@@ -178,6 +178,8 @@ export function buildSessionDialogViews({
     ),
     gameSettings: (
       <GameSettingsEditor
+        // Opened fresh each time, so it shows the board as it is now.
+        key={isGameSettingsOpen ? 'open' : 'closed'}
         isOpen={isGameSettingsOpen}
         template={template}
         onSave={eventHandlers.handleSaveGameSettings}

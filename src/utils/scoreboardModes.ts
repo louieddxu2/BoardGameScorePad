@@ -6,6 +6,23 @@ export const EMPTY_MODE_IDS: readonly string[] = [];
 const isObject = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object' && !Array.isArray(value);
 
+const isBggIdText = (value: unknown) => typeof value === 'string' && /^\d+$/.test(value);
+
+/** BGG IDs typed as a list ("1234, 5678" or one per line); anything that is not a number is dropped. */
+export function parseBggIds(text: string): string[] {
+    return [...new Set(text.split(/[^\d]+/).filter(id => id && Number(id) > 0).map(id => String(Number(id))))];
+}
+
+/**
+ * The published expansions a play used: the BGG IDs of its modules, in module order. Modules
+ * without IDs (variants, house rules) add none.
+ */
+export function getEnabledExpansionBggIds(template: GameTemplate | undefined, ids: readonly string[] = EMPTY_MODE_IDS): string[] {
+    const options = getPlayableModeOptions(template?.scoreboardModes);
+    const enabled = new Set(normalizeModeIds(options, ids));
+    return [...new Set(options.filter(option => enabled.has(option.id)).flatMap(option => option.bggIds ?? []))];
+}
+
 export const isModeIdList = (value: unknown): value is string[] =>
     Array.isArray(value) && value.every(id => typeof id === 'string' && id.length > 0) && value.length === new Set(value).size;
 
@@ -14,7 +31,8 @@ export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[
     const options = value.options;
     const ids = options.map(option => option?.id);
     if (!isModeIdList(ids) || !options.every(option => typeof option.name === 'string' && option.name.length > 0 &&
-        (option.inBase === undefined || typeof option.inBase === 'boolean'))) return false;
+        (option.inBase === undefined || typeof option.inBase === 'boolean') &&
+        (option.bggIds === undefined || (Array.isArray(option.bggIds) && option.bggIds.every(isBggIdText))))) return false;
     if (value.order !== undefined && !(Array.isArray(value.order) && value.order.every(id => typeof id === 'string'))) return false;
     const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));
     return value.columns.every(entry => {
