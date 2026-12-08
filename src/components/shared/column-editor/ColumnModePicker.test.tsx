@@ -94,3 +94,26 @@ it('reorders modules by dragging a handle and stores the new order once on relea
     expect(names).toEqual(['dragon', 'harbor']);
     expect(screen.getByLabelText('Harbr')).toBeChecked();
 });
+
+it('keeps scrolling the module list while a held row rests near its bottom edge', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    try {
+        const { container } = render(<Harness onOptionsChange={vi.fn(async () => true)} />);
+        const box = container.querySelector<HTMLElement>('[data-drag-scroll]')!;
+        box.getBoundingClientRect = () => ({ top: 0, bottom: 200, height: 200 }) as DOMRect;
+        let scrolled = 0;
+        Object.defineProperty(box, 'scrollTop', { get: () => scrolled, set: (value: number) => { scrolled = Math.min(20, Math.max(0, value)); } });
+        const handle = screen.getByRole('button', { name: 'Drag to reorder “Harbr”' });
+        fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 20 });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientY: 190 });
+        // The finger now stays still; each frame scrolls further until the list ends.
+        for (let i = 0; i < 10 && frames.length; i++) frames.shift()!(0);
+        expect(scrolled).toBe(20);
+        expect(frames).toHaveLength(0);
+        fireEvent.pointerUp(handle, { pointerId: 1, clientY: 190 });
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});

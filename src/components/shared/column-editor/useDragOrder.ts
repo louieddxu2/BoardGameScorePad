@@ -1,20 +1,68 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 
 /** Room near the scroll box edges where a held row scrolls the list. */
 const EDGE = 32;
+/** Pixels scrolled per frame while the finger rests in an edge zone. */
+const SPEED = 8;
+
+type Drag = { id: string; order: string[]; list: HTMLElement; y: number; frame: number | null };
 
 /**
  * Reorders a short list by dragging a handle. Rows carry `data-drag-id`; while a handle is held the
- * list shows the order under the finger, and the new order is handed over once on release.
+ * list shows the order under the finger, and the new order is handed over once on release. Holding
+ * the finger near the top or bottom of the `data-drag-scroll` box keeps scrolling it.
  */
 export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) => void | Promise<unknown>) {
     const [order, setOrder] = useState<string[] | null>(null);
-    const drag = useRef<{ id: string; order: string[] } | null>(null);
+    const drag = useRef<Drag | null>(null);
+
+    const stopScrolling = (current: Drag) => {
+        if (current.frame !== null) cancelAnimationFrame(current.frame);
+        current.frame = null;
+    };
+
+    useEffect(() => () => { if (drag.current) stopScrolling(drag.current); }, []);
+
+    // The held row goes before the first other row whose middle is below the finger.
+    const place = (current: Drag) => {
+        const others = [...current.list.querySelectorAll<HTMLElement>('[data-drag-id]')].filter(row => row.dataset.dragId !== current.id);
+        const index = others.filter(row => {
+            const rect = row.getBoundingClientRect();
+            return rect.top + rect.height / 2 < current.y;
+        }).length;
+        const rest = current.order.filter(item => item !== current.id);
+        const next = [...rest.slice(0, index), current.id, ...rest.slice(index)];
+        if (next.some((item, position) => item !== current.order[position])) {
+            current.order = next;
+            setOrder(next);
+        }
+    };
+
+    /** Scroll step for the finger's position: negative near the top, positive near the bottom. */
+    const edgeStep = (current: Drag) => {
+        const box = current.list.closest<HTMLElement>('[data-drag-scroll]');
+        if (!box) return { box, step: 0 };
+        const { top, bottom } = box.getBoundingClientRect();
+        const step = current.y < top + EDGE ? -SPEED : current.y > bottom - EDGE ? SPEED : 0;
+        return { box, step };
+    };
+
+    const scrollFrame = () => {
+        const current = drag.current;
+        if (!current) return;
+        const { box, step } = edgeStep(current);
+        const before = box?.scrollTop ?? 0;
+        if (box && step) box.scrollTop += step;
+        if (!box || !step || box.scrollTop === before) { current.frame = null; return; }
+        place(current);
+        current.frame = requestAnimationFrame(scrollFrame);
+    };
 
     const end = async (commit: boolean) => {
         const current = drag.current;
         drag.current = null;
+        if (current) stopScrolling(current);
         if (commit && current && current.order.some((id, index) => id !== ids[index])) await onDrop(current.order);
         setOrder(null);
     };
@@ -24,34 +72,19 @@ export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) =
         style: { touchAction: 'none' } as React.CSSProperties,
         onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
             if (event.button > 0 || ids.length < 2) return;
+            const list = event.currentTarget.closest<HTMLElement>('[data-drag-list]');
+            if (!list) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture?.(event.pointerId);
-            drag.current = { id, order: [...ids] };
+            drag.current = { id, order: [...ids], list, y: event.clientY, frame: null };
             setOrder(drag.current.order);
         },
         onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
             const current = drag.current;
             if (!current) return;
-            const list = event.currentTarget.closest<HTMLElement>('[data-drag-list]');
-            if (!list) return;
-            const box = list.closest<HTMLElement>('[data-drag-scroll]');
-            if (box) {
-                const { top, bottom } = box.getBoundingClientRect();
-                if (event.clientY < top + EDGE) box.scrollTop -= 8;
-                else if (event.clientY > bottom - EDGE) box.scrollTop += 8;
-            }
-            // The held row goes before the first other row whose middle is below the finger.
-            const others = [...list.querySelectorAll<HTMLElement>('[data-drag-id]')].filter(row => row.dataset.dragId !== current.id);
-            const index = others.filter(row => {
-                const rect = row.getBoundingClientRect();
-                return rect.top + rect.height / 2 < event.clientY;
-            }).length;
-            const rest = current.order.filter(item => item !== current.id);
-            const next = [...rest.slice(0, index), current.id, ...rest.slice(index)];
-            if (next.some((item, position) => item !== current.order[position])) {
-                current.order = next;
-                setOrder(next);
-            }
+            current.y = event.clientY;
+            place(current);
+            if (current.frame === null && edgeStep(current).step) current.frame = requestAnimationFrame(scrollFrame);
         },
         onPointerUp: () => { void end(true); },
         onPointerCancel: () => { void end(false); },
