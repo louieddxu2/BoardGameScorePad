@@ -41,8 +41,23 @@ export function saveModeColumn(
             : [...conditional, replacement];
     } else {
         baseColumns = inBase ? baseColumns.map(item => item.id === source.id ? column : item) : [...baseColumns, column];
+        conditional = renameReplacements(template, source.id, column.name, conditional);
     }
     return withModes(template, baseColumns, assignment.options, conditional);
+}
+
+/**
+ * Module items replace the base item with the same name, so renaming a base item renames them
+ * too and they keep replacing it. Skipped when the old name is shared by several base items:
+ * no module item can tell which one it meant, and renaming one of them is how that is fixed.
+ */
+function renameReplacements(
+    template: GameTemplate, baseId: string, name: string,
+    conditional: NonNullable<GameTemplate['scoreboardModes']>['columns'],
+) {
+    const previous = template.columns.find(item => item.id === baseId);
+    if (!previous || previous.name === name || template.columns.filter(item => item.name === previous.name).length > 1) return conditional;
+    return conditional.map(entry => entry.column.name === previous.name ? { ...entry, column: { ...entry.column, name } } : entry);
 }
 
 /** Saves the expansion list itself (added or renamed), keeping every row. */

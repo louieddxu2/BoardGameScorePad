@@ -121,6 +121,19 @@ describe('scoreboard expansions', () => {
         expect(moved.scoreboardModes!.columns).toEqual([{ requiredModeIds: ['a'], column: { ...coins, name: 'Harbor coins' } }]);
     });
 
+    it('renames the module items that replace a base item when that base item is renamed', () => {
+        const renamed = saveModeColumn(board, shards, { name: 'Crystals' }, { options, requiredModeIds: [] });
+        const names = renamed.scoreboardModes!.columns.map(entry => entry.column.name);
+        expect(names).toEqual(['Crystals', 'Awards', 'Crystals', 'Bonus', 'Crystals', 'Awards', 'Side', 'Crystals']);
+        expect(resolveScoreboardModes(renamed, ['b']).sources.get(shards.id)?.replaced).toBe(true);
+        // Renaming a module item, or a base item whose name several base items share, renames nothing else.
+        const moduleOnly = saveModeColumn(board, table, { name: 'Crystals' }, { options, requiredModeIds: ['a'] });
+        expect(moduleOnly.scoreboardModes!.columns.filter(entry => entry.column.name === 'Shards')).toHaveLength(3);
+        const twin = { ...shards, id: 'twin' };
+        const shared = saveModeColumn({ ...board, columns: [shards, twin] }, twin, { name: 'Crystals' }, { options, requiredModeIds: [] });
+        expect(shared.scoreboardModes!.columns.filter(entry => entry.column.name === 'Shards')).toHaveLength(4);
+    });
+
     it('keeps one order for the whole table: rows reorder with expansions on, and keep their place when moved', () => {
         const coins: ScoreColumn = { ...shards, id: 'coins', name: 'Coins' };
         const sets: ScoreColumn = { ...shards, id: 'sets', name: 'Sets' };
