@@ -5,13 +5,19 @@ import type React from 'react';
 const EDGE = 32;
 /** Pixels scrolled per frame while the finger rests in an edge zone. */
 const SPEED = 8;
+/**
+ * How far the finger must move toward an edge, from where it pressed, before that edge scrolls.
+ * A row already sitting in an edge zone would otherwise start scrolling on the slightest jitter.
+ */
+const SLOP = 12;
 
-type Drag = { id: string; order: string[]; list: HTMLElement; y: number; frame: number | null };
+type Drag = { id: string; order: string[]; list: HTMLElement; startY: number; y: number; frame: number | null };
 
 /**
  * Reorders a short list by dragging a handle. Rows carry `data-drag-id`; while a handle is held the
  * list shows the order under the finger, and the new order is handed over once on release. Holding
- * the finger near the top or bottom of the `data-drag-scroll` box keeps scrolling it.
+ * the finger near the top or bottom of the `data-drag-scroll` box keeps scrolling it, once the finger
+ * has moved toward that edge.
  */
 export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) => void | Promise<unknown>) {
     const [order, setOrder] = useState<string[] | null>(null);
@@ -44,7 +50,9 @@ export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) =
         const box = current.list.closest<HTMLElement>('[data-drag-scroll]');
         if (!box) return { box, step: 0 };
         const { top, bottom } = box.getBoundingClientRect();
-        const step = current.y < top + EDGE ? -SPEED : current.y > bottom - EDGE ? SPEED : 0;
+        const moved = current.y - current.startY;
+        const step = current.y < top + EDGE && moved < -SLOP ? -SPEED
+            : current.y > bottom - EDGE && moved > SLOP ? SPEED : 0;
         return { box, step };
     };
 
@@ -76,7 +84,7 @@ export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) =
             if (!list) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture?.(event.pointerId);
-            drag.current = { id, order: [...ids], list, y: event.clientY, frame: null };
+            drag.current = { id, order: [...ids], list, startY: event.clientY, y: event.clientY, frame: null };
             setOrder(drag.current.order);
         },
         onPointerMove: (event: React.PointerEvent<HTMLElement>) => {

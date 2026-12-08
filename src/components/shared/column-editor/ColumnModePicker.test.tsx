@@ -117,3 +117,28 @@ it('keeps scrolling the module list while a held row rests near its bottom edge'
         vi.unstubAllGlobals();
     }
 });
+
+it('does not scroll when a row pressed inside an edge zone only jitters, but does once it is dragged toward that edge', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    try {
+        const { container } = render(<Harness onOptionsChange={vi.fn(async () => true)} />);
+        const box = container.querySelector<HTMLElement>('[data-drag-scroll]')!;
+        box.getBoundingClientRect = () => ({ top: 0, bottom: 200, height: 200 }) as DOMRect;
+        let scrolled = 0;
+        Object.defineProperty(box, 'scrollTop', { get: () => scrolled, set: (value: number) => { scrolled = Math.min(20, Math.max(0, value)); } });
+        frames.length = 0; // The popup's own positioning frame on open.
+        const handle = screen.getByRole('button', { name: 'Drag to reorder “Dragon”' });
+        fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 188 });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientY: 194 });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientY: 183 });
+        expect(frames).toHaveLength(0);
+        fireEvent.pointerMove(handle, { pointerId: 1, clientY: 204 });
+        for (let i = 0; i < 10 && frames.length; i++) frames.shift()!(0);
+        expect(scrolled).toBe(20);
+        fireEvent.pointerUp(handle, { pointerId: 1, clientY: 204 });
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
