@@ -48,6 +48,11 @@ describe('aiExpander - inflateGameTemplate', () => {
         expect(cols[1]).toMatchObject({ formula: 'a1×c1', constants: { c1: 3 } });
     });
 
+    it('keeps a fractional step as a lookup, since the standard rate counts whole steps', () => {
+        const [col] = inflateGameTemplate([{ name: 'Track', formula: 'lookup[+2.5->1]' }]).columns!;
+        expect(col.formula).toBe('f1(a1)');
+    });
+
     it('應該能處理複雜的進階公式陣列', () => {
         const mockAiOutput = [
             { name: "地形", formula: "xy", subUnits: ["格", "冠"] },
