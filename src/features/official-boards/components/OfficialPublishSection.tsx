@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, ChevronDown, ChevronRight, Loader2, RotateCcw, Send } from 'lucide-react';
 import { db } from '../../../db';
 import type { GameTemplate } from '../../../types';
+import { getDefinedColumns } from '../../../utils/scoreboardModes';
+import { isDefaultItemName } from '../../../utils/copyName';
 import { useOfficialBoardsTranslation } from '../../../i18n/officialBoards';
 import { useAppTranslation } from '../../../i18n/app';
 import { OfficialApiError, fetchPublishTarget, publishOfficialTemplate } from '../officialApi';
@@ -17,7 +19,6 @@ type Lang = 'zh-TW' | 'en';
 type Notice = { tone: 'success' | 'error' | 'info'; text: string } | null;
 type ColumnDiff = { added: number; removed: number; renamed: number };
 
-const UNFINISHED_COLUMN_NAME = new RegExp('^(\\u9805\\u76ee|Item)\\s*\\d+$', 'i');
 
 const LOCAL_ONLY_KEYS =['createdAt', 'updatedAt', 'lastSyncedAt', 'imageId', 'hasImage', 'cloudImageId', 'sourceTemplateId', 'lastPlayerCount', 'officialVersion'] as const;
 
@@ -75,12 +76,15 @@ const OfficialPublishSection: React.FC<OfficialPublishSectionProps> = ({ templat
       const next = await fetchPublishTarget(bggId, lang);
       // A built-in is not in the cloud until its first publish; version 0 is the app's own copy.
       const bundledSource = next.exists ? null : await findBundledBuiltin(full, bggId, lang);
-      const baseColumns = next.latestPayload?.columns
-        ?? (next.exists && next.id ? (await db.builtins.get(next.id))?.columns : bundledSource?.columns);
+      const baseSource = next.latestPayload?.columns
+        ? next.latestPayload
+        : next.exists && next.id ? await db.builtins.get(next.id) : bundledSource;
+      // Compare every item, module items included.
+      const baseColumns = baseSource?.columns ? getDefinedColumns(baseSource as GameTemplate) : undefined;
       const bgg = await db.bggGames.get(bggId);
       setDraft(full);
       setTarget(next);
-      setDiff(baseColumns ? diffColumns(baseColumns, full.columns || []) : null);
+      setDiff(baseColumns ? diffColumns(baseColumns, full.columns ? getDefinedColumns(full) : []) : null);
       setBuiltin(bundledSource);
       setBundled(next.exists ? !!next.bundled : !!bundledSource);
       setEnName(next.enName || bgg?.name || '');
@@ -102,9 +106,9 @@ const OfficialPublishSection: React.FC<OfficialPublishSectionProps> = ({ templat
 
   const handlePublish = async () => {
     if (!bggId || !target || !draft) return;
-    const columns = draft.columns || [];
-    // Same unfinished-board check as cloud sharing (default "Item N" column names in either language).
-    if (columns.length === 0 || columns.some((c) => UNFINISHED_COLUMN_NAME.test(c.name))) {
+    const columns = draft.columns ? getDefinedColumns(draft) : [];
+    // Same unfinished-board check as cloud sharing (default "Item N" names in either language, module items included).
+    if (columns.length === 0 || columns.some((c) => isDefaultItemName(c.name))) {
       setNotice({ tone: 'error', text: t('official_publish_failed', { error: 'unfinished' }) });
       return;
     }

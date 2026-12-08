@@ -17,7 +17,7 @@ import { sessionHasPlayData } from '../../../hooks/sessionRecords';
 import { getInitialScoreInputPreviewValue } from '../scoreInputPreview';
 import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
-import { makeCopyName } from '../../../utils/copyName';
+import { makeBlankItemName, makeCopyName } from '../../../utils/copyName';
 import { getDefinedColumns } from '../../../utils/scoreboardModes';
 import type { ColumnModeAssignment, ModeOptionsChange } from '../../shared/column-editor/ColumnModePicker';
 import { deleteModeOption, saveModeColumn, saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
@@ -423,9 +423,10 @@ export const useSessionEvents = (
     // 獲取上次使用的單位作為預設值，若無則根據語系初始化
     const lastUnit = localStorage.getItem('sm_pref_standard_unit') ?? t('col_default_unit_pts');
 
+    const taken = new Set(getDefinedColumns(template).map(column => column.name));
     const newCol: ScoreColumn = {
       id: generateId(DATA_LIMITS.ID_LENGTH.DEFAULT),
-      name: t('col_name_with_index', { n: template.columns.length + 1 }),
+      name: makeBlankItemName(taken, template.columns.length + 1, n => t('col_name_with_index', { n })),
       isScoring: true,
       formula: 'a1',
       inputType: 'keypad',

@@ -11,6 +11,8 @@ import { useCommonTranslation } from '../../../i18n/common';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import { supportsCloudData } from '../../../features/cloud-data/cloudDataPreference';
 import OfficialPublishSection from '../../../features/official-boards/components/OfficialPublishSection';
+import { getDefinedColumns } from '../../../utils/scoreboardModes';
+import { isDefaultItemName } from '../../../utils/copyName';
 
 interface ShareTemplateModalProps {
     isOpen: boolean;
@@ -110,7 +112,8 @@ const ShareTemplateModal: React.FC<ShareTemplateModalProps> = ({
 
             // Validation: Prevent upload of unfinished templates
             const hasNoColumns = !templateToShare.columns || templateToShare.columns.length === 0;
-            const hasDefaultNames = templateToShare.columns?.some(c => /^(\u9805\u76ee|Item)\s*\d+$/i.test(c.name));
+            // Module items count too: an unnamed one is as unfinished as a base item.
+            const hasDefaultNames = getDefinedColumns(templateToShare).some(c => isDefaultItemName(c.name));
 
             if (hasNoColumns || hasDefaultNames) {
                 showToast({ message: t('msg_cloud_share_unfinished'), type: 'error' });

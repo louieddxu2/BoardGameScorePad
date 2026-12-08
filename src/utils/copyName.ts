@@ -15,3 +15,18 @@ export function makeCopyName(name: string, taken: ReadonlySet<string>, suffix: s
     for (let n = 2; taken.has(copy); n++) copy = `${base}${before}${n}${after}`;
     return { name: copy, base };
 }
+
+/**
+ * Default name for a new blank item: `format(n)` from `start` up, skipping names already taken
+ * (module items included, since a module item with the same name would replace the new one).
+ */
+export function makeBlankItemName(taken: ReadonlySet<string>, start: number, format: (n: number) => string): string {
+    let n = start;
+    while (taken.has(format(n))) n++;
+    return format(n);
+}
+
+/** Default "項目 N" / "Item N" names, which mark a board as unfinished for sharing. */
+const DEFAULT_ITEM_NAME = /^(項目|Item)\s*\d+$/i;
+
+export const isDefaultItemName = (name: string) => DEFAULT_ITEM_NAME.test(name);
