@@ -16,8 +16,10 @@ interface Props {
     /** Visible width of the grid, so the row stays put while the player columns scroll sideways. */
     width?: number;
     onSelect: (id: string) => void;
-    /** Picks a member of a group of alternatives; the empty id leaves the group unused. */
-    onSelectGroup: (group: string, id: string) => void;
+    /** Puts `toId` in the place of `fromId` in a group; empty ids mean a free place, or clearing one. */
+    onSelectGroup: (group: string, fromId: string, toId: string) => void;
+    /** Where each module's items sit in the table; a group's buttons follow it. */
+    itemRanks?: ReadonlyMap<string, number>;
 }
 
 /** Brings a tapped choice fully into view inside the row's own horizontal scroll. */
@@ -35,15 +37,19 @@ const chipClass = (active: boolean) => `shrink-0 rounded-lg border px-3 min-h-8 
     ? 'border-brand-primary bg-brand-primary text-txt-on-color font-bold'
     : 'border-[rgb(var(--c-grid-cell-border))] text-txt-secondary'}`;
 
+/** A value no menu option has, so nothing shows as chosen. */
+const NO_CHOICE = '\u0000';
+
 type Entry = { kind: 'mode'; option: ScoreboardMode } | { kind: 'group'; group: ModeGroup };
 
 /** The expansion choices, shown as a row of the score grid below its add/toolbox row. */
-export default function ScoreboardModeBar({ options, selected, readOnly, showAll, onToggleShowAll, width, onSelect, onSelectGroup }: Props) {
+export default function ScoreboardModeBar({ options, selected, readOnly, showAll, onToggleShowAll, width, onSelect, onSelectGroup, itemRanks }: Props) {
     const t = useScoreboardModesTranslation();
-    const [menu, setMenu] = useState<{ group: ModeGroup; anchor: UpwardSelectMenuAnchor }>();
+    /** The open group menu: the place it changes is held by `fromId` (empty for a free place). */
+    const [menu, setMenu] = useState<{ group: ModeGroup; fromId: string; anchor: UpwardSelectMenuAnchor }>();
     // "Base game" is the base setup: the expansions marked as part of it, or none.
     const isBase = sameModeSet(selected, getBaseModeIds(options));
-    // A group of alternatives takes one chip, at the place of its first module.
+    // A group takes one button per place, where its first module is listed.
     const groups = getModeGroups(options);
     const entries: Entry[] = options.flatMap((option): Entry[] => {
         if (!option.group) return [{ kind: 'mode', option }];
@@ -51,30 +57,47 @@ export default function ScoreboardModeBar({ options, selected, readOnly, showAll
         return group.members[0] === option ? [{ kind: 'group', group }] : [];
     });
 
-    const openGroup = (event: MouseEvent<HTMLButtonElement>, group: ModeGroup) => {
+    const rankOf = (option: ScoreboardMode) => itemRanks?.get(option.id) ?? Number.MAX_SAFE_INTEGER;
+    /** A group's chosen modules in the order their items are listed. */
+    const chosenOf = (group: ModeGroup) => showAll ? [] : group.members
+        .map((member, index) => ({ member, index }))
+        .filter(({ member }) => selected.includes(member.id))
+        .sort((left, right) => rankOf(left.member) - rankOf(right.member) || left.index - right.index)
+        .map(({ member }) => member);
+
+    const openGroup = (event: MouseEvent<HTMLButtonElement>, group: ModeGroup, fromId: string) => {
         revealChoice(event);
         const rect = event.currentTarget.getBoundingClientRect();
         const menuWidth = Math.min(Math.max(160, rect.width), window.innerWidth - 16);
-        setMenu({ group, anchor: {
+        setMenu({ group, fromId, anchor: {
             bottom: window.innerHeight - rect.top, top: rect.bottom, width: menuWidth,
             left: Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8)),
         } });
     };
 
-    const groupChip = (group: ModeGroup) => {
-        const chosen = showAll ? undefined : group.members.find(member => selected.includes(member.id));
-        const label = !chosen ? group.name
-            : chosen.name.includes(group.name) ? chosen.name : t('groupChoice', { group: group.name, name: chosen.name });
-        return <button type="button" key={`group:${group.name}`} aria-pressed={!!chosen} aria-haspopup="menu"
-            aria-expanded={menu?.group.name === group.name} disabled={readOnly}
-            onClick={event => openGroup(event, group)}
-            className={`${chipClass(!!chosen)} inline-flex items-center gap-1`}>
-            {label}
-            <ChevronDown size={14} className="shrink-0 opacity-70" />
-        </button>;
+    /** One button per place in the group: the chosen modules in item order, then any free places. */
+    const groupChips = (group: ModeGroup) => {
+        const chosen = chosenOf(group);
+        const places: (ScoreboardMode | undefined)[] = [...chosen, ...Array<undefined>(Math.max(0, group.pick - chosen.length)).fill(undefined)];
+        return places.map((member, index) => {
+            const label = !member ? group.name
+                : group.pick > 1 || member.name.includes(group.name) ? member.name : t('groupChoice', { group: group.name, name: member.name });
+            const fromId = member?.id ?? '';
+            return <button type="button" key={`group:${group.name}:${index}`} aria-pressed={!!member} aria-haspopup="menu"
+                aria-label={member && group.pick > 1 ? t('groupChoice', { group: group.name, name: member.name }) : undefined}
+                aria-expanded={menu?.group.name === group.name && menu.fromId === fromId} disabled={readOnly}
+                onClick={event => openGroup(event, group, fromId)}
+                className={`${chipClass(!!member)} inline-flex items-center gap-1`}>
+                {label}
+                <ChevronDown size={14} className="shrink-0 opacity-70" />
+            </button>;
+        });
     };
 
-    const chosenInMenu = menu?.group.members.find(member => selected.includes(member.id));
+    // The menu offers the place's own choice and the modules no other place holds.
+    const menuMembers = menu
+        ? menu.group.members.filter(member => showAll || member.id === menu.fromId || !selected.includes(member.id))
+        : [];
     return (
         <div role="group" aria-label={t('select')}
             className="sticky left-0 z-10 flex min-h-12 items-center gap-2 overflow-x-auto no-scrollbar px-2 py-2 border-b border-[rgb(var(--c-grid-cell-border))] touch-pan-x"
@@ -84,7 +107,7 @@ export default function ScoreboardModeBar({ options, selected, readOnly, showAll
                 {t('original')}
             </button>
             {entries.map(entry => {
-                if (entry.kind === 'group') return groupChip(entry.group);
+                if (entry.kind === 'group') return groupChips(entry.group);
                 const { option } = entry;
                 const active = !showAll && selected.includes(option.id);
                 return <button type="button" key={option.id} aria-pressed={active} disabled={readOnly}
@@ -101,11 +124,11 @@ export default function ScoreboardModeBar({ options, selected, readOnly, showAll
             {menu && createPortal(
                 <UpwardSelectMenu anchor={menu.anchor} onClose={() => setMenu(undefined)}
                     options={[
-                        ...menu.group.members.map(member => ({ value: member.id, label: member.name })),
+                        ...menuMembers.map(member => ({ value: member.id, label: member.name })),
                         ...(menu.group.optional ? [{ value: '', label: t('groupNone') }] : []),
                     ]}
-                    selectedValue={showAll ? '\u0000' : chosenInMenu?.id ?? (menu.group.optional ? '' : '\u0000')}
-                    onSelect={id => { const { group } = menu; setMenu(undefined); onSelectGroup(group.name, id); }} />,
+                    selectedValue={showAll ? NO_CHOICE : menu.fromId || (menu.group.optional ? '' : NO_CHOICE)}
+                    onSelect={id => { const { group, fromId } = menu; setMenu(undefined); onSelectGroup(group.name, fromId, id); }} />,
                 document.body,
             )}
         </div>

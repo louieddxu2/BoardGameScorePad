@@ -308,9 +308,33 @@ describe('groups of alternative modules', () => {
     });
 
     it('chooses within a group, leaving it empty only when it is optional', () => {
-        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkB')).toEqual(['bearA', 'elkB']);
-        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', '')).toEqual(['bearA', 'elkA']);
-        expect(chooseGroupMode(options, ['bearA', 'fox'], 'Fox', '')).toEqual(['bearA']);
+        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkA', 'elkB')).toEqual(['bearA', 'elkB']);
+        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkA', '')).toEqual(['bearA', 'elkA']);
+        expect(chooseGroupMode(options, ['bearA', 'fox'], 'Fox', 'fox', '')).toEqual(['bearA']);
+    });
+
+    const venues = [
+        { id: 'bistro', name: 'Bistro', group: 'Venue', groupPick: 3, inBase: true },
+        { id: 'festival', name: 'Festival', group: 'Venue', groupPick: 3, inBase: true },
+        { id: 'banca', name: 'Banca', group: 'Venue', groupPick: 3 },
+        { id: 'regioni', name: 'Regioni', group: 'Venue', groupPick: 3 },
+        { id: 'orders', name: 'New orders' },
+    ];
+
+    it('lets a group use several members, filling base members first', () => {
+        expect(getBaseModeIds(venues)).toEqual(['bistro', 'festival', 'banca']);
+        expect(normalizeModeIds(venues, ['regioni', 'banca', 'festival', 'bistro'])).toEqual(['bistro', 'festival', 'banca']);
+        expect(getStartModeIds({ options: venues, columns: [] }, ['orders', 'regioni'])).toEqual(['bistro', 'festival', 'regioni', 'orders']);
+    });
+
+    it('swaps one place of a several-member group and fills a free place', () => {
+        expect(chooseGroupMode(venues, ['bistro', 'festival', 'banca'], 'Venue', 'festival', 'regioni')).toEqual(['bistro', 'banca', 'regioni']);
+        expect(chooseGroupMode(venues, ['bistro', 'festival'], 'Venue', '', 'regioni')).toEqual(['bistro', 'festival', 'regioni']);
+        expect(chooseGroupMode(venues, ['bistro', 'festival', 'banca'], 'Venue', 'festival', 'banca')).toEqual(['bistro', 'festival', 'banca']);
+        expect(toggleMode(venues, ['bistro', 'festival', 'banca'], 'regioni')).toEqual(['festival', 'banca', 'regioni']);
+        expect(toggleMode(venues, ['bistro', 'festival'], 'regioni')).toEqual(['bistro', 'festival', 'regioni']);
+        expect(isScoreboardModes({ options: venues, columns: [] })).toBe(true);
+        expect(isScoreboardModes({ options: [{ id: 'a', name: 'A', group: 'G', groupPick: 0 }], columns: [] })).toBe(false);
     });
 
     it('accepts groups in stored boards and rejects an empty group name', () => {

@@ -10,9 +10,11 @@ export interface ModuleSettingsDraft {
     groups: Record<string, string>;
     /** Group names that may be left with none chosen. */
     optionalGroups: string[];
+    /** How many of each group a game uses, as typed, by group name. */
+    groupPicks: Record<string, string>;
 }
 
-type Key = 'modules_section' | 'modules_desc' | 'modules_placeholder' | 'modules_group_placeholder' | 'modules_group_optional';
+type Key = 'modules_section' | 'modules_desc' | 'modules_placeholder' | 'modules_group_placeholder' | 'modules_group_optional' | 'modules_group_pick';
 
 interface Props {
     options: readonly ScoreboardMode[];
@@ -27,13 +29,14 @@ export function createModuleSettingsDraft(options: readonly ScoreboardMode[]): M
         bggIds: Object.fromEntries(options.map(option => [option.id, (option.bggIds ?? []).join(', ')])),
         groups: Object.fromEntries(options.map(option => [option.id, option.group ?? ''])),
         optionalGroups: [...new Set(options.flatMap(option => option.group && option.groupOptional ? [option.group] : []))],
+        groupPicks: Object.fromEntries(options.flatMap(option => option.group && option.groupPick && option.groupPick > 1 ? [[option.group, String(option.groupPick)]] : [])),
     };
 }
 
 /** The modules with the draft's BGG IDs and groups written onto them. */
 export function applyModuleSettingsDraft(options: readonly ScoreboardMode[], draft: ModuleSettingsDraft): ScoreboardMode[] {
     return options.map(option => {
-        const { bggIds: _ids, group: _group, groupOptional: _optional, ...rest } = option;
+        const { bggIds: _ids, group: _group, groupOptional: _optional, groupPick: _pick, ...rest } = option;
         const ids = parseBggIds(draft.bggIds[option.id] ?? '');
         const group = (draft.groups[option.id] ?? '').trim();
         return {
@@ -41,9 +44,16 @@ export function applyModuleSettingsDraft(options: readonly ScoreboardMode[], dra
             ...(ids.length ? { bggIds: ids } : {}),
             ...(group ? { group } : {}),
             ...(group && draft.optionalGroups.includes(group) ? { groupOptional: true } : {}),
+            ...(group && pickOf(draft, group) > 1 ? { groupPick: pickOf(draft, group) } : {}),
         };
     });
 }
+
+/** How many of a group a game uses, from what is typed; 1 unless a whole number above 1. */
+const pickOf = (draft: ModuleSettingsDraft, group: string) => {
+    const value = Number(draft.groupPicks[group]);
+    return Number.isInteger(value) && value > 1 ? value : 1;
+};
 
 /** Names of the typed BGG IDs that this device knows, so a wrong number is easy to spot. */
 function useKnownGameNames(ids: string[]) {
@@ -103,14 +113,28 @@ const GameSettingsModuleExpansions: React.FC<Props> = ({ options, draft, onChang
                         );
                     })}
                 </div>
-                {groupNames.length > 0 && <div className="mt-3 space-y-1">
-                    {groupNames.map(group => (
-                        <label key={group} className="flex items-center gap-2 min-h-9 text-sm text-txt-secondary">
-                            <input type="checkbox" checked={draft.optionalGroups.includes(group)} onChange={() => toggleOptional(group)}
-                                className="w-4 h-4 accent-brand-primary" />
-                            <span className="truncate">{t('modules_group_optional').replace('{group}', group)}</span>
-                        </label>
-                    ))}
+                {groupNames.length > 0 && <div className="mt-3 space-y-2">
+                    {groupNames.map(group => {
+                        const [before, after = ''] = t('modules_group_pick').split('{n}');
+                        return (
+                            <div key={group} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-txt-secondary">
+                                <span className="font-bold text-txt-primary truncate max-w-full">{group}</span>
+                                <label className="flex items-center gap-1">
+                                    {before.trim()}
+                                    <input type="text" inputMode="numeric" aria-label={`${group} ${t('modules_group_pick').replace('{n}', '').trim()}`}
+                                        value={draft.groupPicks[group] ?? '1'} onFocus={event => event.target.select()}
+                                        onChange={event => onChange({ ...draft, groupPicks: { ...draft.groupPicks, [group]: event.target.value } })}
+                                        className="w-10 bg-app-bg-deep border border-surface-border rounded-lg p-1 text-center text-txt-primary focus:border-brand-primary outline-none" />
+                                    {after.trim()}
+                                </label>
+                                <label className="flex items-center gap-2 min-h-9">
+                                    <input type="checkbox" checked={draft.optionalGroups.includes(group)} onChange={() => toggleOptional(group)}
+                                        aria-label={`${group} ${t('modules_group_optional')}`} className="w-4 h-4 accent-brand-primary" />
+                                    {t('modules_group_optional')}
+                                </label>
+                            </div>
+                        );
+                    })}
                 </div>}
             </div>
         </div>

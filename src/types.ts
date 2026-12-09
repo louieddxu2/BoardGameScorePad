@@ -193,6 +193,8 @@ export interface ScoreboardMode {
   group?: string;
   /** The group may be left with none chosen (set on its members). */
   groupOptional?: boolean;
+  /** How many members of the group a play uses (set on its members); 1 when unset. */
+  groupPick?: number;
 }
 
 export interface ScoreboardModes {

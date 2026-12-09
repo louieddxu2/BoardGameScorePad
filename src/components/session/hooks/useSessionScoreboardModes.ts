@@ -4,7 +4,7 @@ import type { GameSession, GameTemplate } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
-import { chooseGroupMode, findAmbiguousReplacements, getPlayableModeOptions, normalizeModeIds, resolveAllRows, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
+import { chooseGroupMode, findAmbiguousReplacements, getModeItemRanks, getPlayableModeOptions, normalizeModeIds, resolveAllRows, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
 
@@ -36,6 +36,8 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   latest.current = { template, session };
 
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
+  /** Where each module's items sit in the table, for ordering a group's buttons like its items. */
+  const modeItemRanks = useMemo(() => getModeItemRanks(template), [template]);
   const allRows = useMemo(() => showAll && modeOptions.length ? resolveAllRows(template, activeModes.enabled) : undefined,
     [activeModes.enabled, modeOptions.length, showAll, template]);
   const gridModes: ModeResult = allRows ?? activeModes;
@@ -80,14 +82,14 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
-  /** Picks one module of a group of alternatives, or none (the empty id) when the group allows it. */
-  const handleGroupSelect = async (group: string, id: string) => {
+  /** Puts `toId` in the place of `fromId` in a group (an empty `fromId` fills a free place; an empty `toId` clears one). */
+  const handleGroupSelect = async (group: string, fromId: string, toId: string) => {
     const fromAll = showAll;
     setShowAll(false);
     if (!canManageSession || modeChangePending.current) return;
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
-    const ids = chooseGroupMode(allOptions, applied, group, id);
+    const ids = chooseGroupMode(allOptions, applied, group, fromId, toId);
     if (fromAll || !sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
@@ -111,5 +113,5 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeLabels, gridModes, fixedRowIds: allRows?.fixedRowIds, showAll: !!allRows, toggleShowAll, handleModeSelect, handleGroupSelect, enableModes };
+  return { modeOptions, modeItemRanks, modeLabels, gridModes, fixedRowIds: allRows?.fixedRowIds, showAll: !!allRows, toggleShowAll, handleModeSelect, handleGroupSelect, enableModes };
 }

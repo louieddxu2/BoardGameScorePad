@@ -36,12 +36,13 @@ it('puts modules into a group of alternatives, which can be marked as optional',
     render(<LanguageProvider><GameSettingsEditor isOpen template={template} onSave={onSave} onClose={vi.fn()} /></LanguageProvider>);
     fireEvent.change(screen.getByLabelText(/^Bear A Group/), { target: { value: 'Bear' } });
     fireEvent.change(screen.getByLabelText(/^Bear B Group/), { target: { value: ' Bear ' } });
-    fireEvent.click(screen.getByLabelText('“Bear” can be left unused'));
+    fireEvent.click(screen.getByLabelText('Bear Can be left unused'));
+    fireEvent.change(screen.getByLabelText('Bear Pick per game'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     expect(onSave.mock.calls[0][0].scoreboardModes.options).toEqual([
-        { id: 'a', name: 'Bear A', group: 'Bear', groupOptional: true },
-        { id: 'b', name: 'Bear B', group: 'Bear', groupOptional: true },
+        { id: 'a', name: 'Bear A', group: 'Bear', groupOptional: true, groupPick: 2 },
+        { id: 'b', name: 'Bear B', group: 'Bear', groupOptional: true, groupPick: 2 },
         { id: 'x', name: 'Other' },
     ]);
 });

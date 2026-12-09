@@ -27,7 +27,7 @@ it('shows a group of alternatives as one chip that opens a menu of its modules',
     fireEvent.click(screen.getByRole('button', { name: 'Bear A' }));
     expect(screen.queryByText('None')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bear B' }));
-    expect(onSelectGroup).toHaveBeenCalledWith('Bear', 'bearB');
+    expect(onSelectGroup).toHaveBeenCalledWith('Bear', 'bearA', 'bearB');
     expect(screen.queryByRole('button', { name: 'Bear B' })).toBeNull();
 });
 
@@ -35,5 +35,26 @@ it('names the group beside a short module name and offers None for an optional g
     const { onSelectGroup } = renderBar(['bearA', 'foxA']);
     fireEvent.click(screen.getByRole('button', { name: 'Fox: A' }));
     fireEvent.click(screen.getByRole('button', { name: 'None' }));
-    expect(onSelectGroup).toHaveBeenCalledWith('Fox', '');
+    expect(onSelectGroup).toHaveBeenCalledWith('Fox', 'foxA', '');
+});
+
+it('shows one button per place of a several-member group, in item order, offering only the free modules', () => {
+    const venues = [
+        { id: 'bistro', name: 'Bistro', group: 'Venue', groupPick: 3 },
+        { id: 'festival', name: 'Festival', group: 'Venue', groupPick: 3 },
+        { id: 'banca', name: 'Banca', group: 'Venue', groupPick: 3 },
+        { id: 'regioni', name: 'Regioni', group: 'Venue', groupPick: 3 },
+    ];
+    const onSelectGroup = vi.fn();
+    render(<LanguageProvider><ScoreboardModeBar options={venues} selected={['bistro', 'banca']} readOnly={false} showAll={false}
+        itemRanks={new Map([['banca', 0], ['bistro', 5]])}
+        onToggleShowAll={vi.fn()} onSelect={vi.fn()} onSelectGroup={onSelectGroup} /></LanguageProvider>);
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Base', 'Banca', 'Bistro', 'Venue', 'All']);
+    fireEvent.click(screen.getByRole('button', { name: 'Venue: Bistro' }));
+    expect(screen.queryByRole('button', { name: 'Banca' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Regioni' }));
+    expect(onSelectGroup).toHaveBeenCalledWith('Venue', 'bistro', 'regioni');
+    fireEvent.click(screen.getByRole('button', { name: 'Venue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Festival' }));
+    expect(onSelectGroup).toHaveBeenLastCalledWith('Venue', '', 'festival');
 });

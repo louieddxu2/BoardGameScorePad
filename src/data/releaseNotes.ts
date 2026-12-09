@@ -22,6 +22,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    items: [
+      { kind: 'improved', zh: '模組分組可以設定每局選幾個，例如 8 個場地選 4 個；本局模組列會依項目順序，每個位置顯示一個按鈕。',
+        en: 'A module group can now use several modules per game, such as 4 of 8 venues; the module bar shows one button per place, in item order.' },
+    ],
+  },
+  {
     date: '2026-12-08',
     items: [
       { kind: 'new', zh: '模組化計分板：項目可以分成模組，例如擴充或變體，每局選要用哪些；同一組的模組每局只選一個，例如輪換的計分卡。',

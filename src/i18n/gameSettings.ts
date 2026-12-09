@@ -15,10 +15,11 @@ export const gameSettingsTranslations = {
     reset_colors_confirm_msg: "確認要重設色盤為預設值嗎？這會清除目前的排序。",
     colors_auto_assign: "(系統自動分配)",
     modules_section: "模組",
-    modules_desc: "分組：同一組的模組每局只選一個，例如每種動物的計分卡。\nBGG ID：模組對應的擴充，用來記錄每局玩了哪些擴充；變體或自訂規則留空。",
+    modules_desc: "分組：同一組的模組每局只選固定幾個，例如每種動物選一張計分卡。\nBGG ID：模組對應的擴充，用來記錄每局玩了哪些擴充；變體或自訂規則留空。",
     modules_placeholder: "BGG ID，多個用逗號分隔",
     modules_group_placeholder: "分組（不分組留空）",
-    modules_group_optional: "「{group}」可以不選"
+    modules_group_optional: "可以不選",
+    modules_group_pick: "每局選 {n} 個"
   },
   'en': {
     title: "Game Settings",
@@ -34,9 +35,10 @@ export const gameSettingsTranslations = {
     reset_colors_confirm_msg: "Reset colors to default? This will clear the current order.",
     colors_auto_assign: "(Auto-assigned)",
     modules_section: "Modules",
-    modules_desc: "Group: a game uses only one module from each group, such as one scoring card per animal.\nBGG ID: the expansion a module stands for, to record which expansions each game used; leave variants and house rules empty.",
+    modules_desc: "Group: a game uses a set number of modules from each group, such as one scoring card per animal.\nBGG ID: the expansion a module stands for, to record which expansions each game used; leave variants and house rules empty.",
     modules_placeholder: "BGG ID; separate several with commas",
     modules_group_placeholder: "Group (leave empty for none)",
-    modules_group_optional: "“{group}” can be left unused"
+    modules_group_optional: "Can be left unused",
+    modules_group_pick: "Pick {n} per game"
   }
 };
