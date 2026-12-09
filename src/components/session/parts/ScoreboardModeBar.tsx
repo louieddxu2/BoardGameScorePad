@@ -5,6 +5,7 @@ import type { ScoreboardMode } from '../../../types';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import { getBaseModeIds, getModeGroups, sameModeSet, type ModeGroup } from '../../../utils/scoreboardModes';
 import UpwardSelectMenu, { type UpwardSelectMenuAnchor } from '../../shared/UpwardSelectMenu';
+import { placeMenu } from '../../../utils/menuPlacement';
 
 interface Props {
     options: readonly ScoreboardMode[];
@@ -68,11 +69,9 @@ export default function ScoreboardModeBar({ options, selected, readOnly, showAll
     const openGroup = (event: MouseEvent<HTMLButtonElement>, group: ModeGroup, fromId: string) => {
         revealChoice(event);
         const rect = event.currentTarget.getBoundingClientRect();
-        const menuWidth = Math.min(Math.max(160, rect.width), window.innerWidth - 16);
-        setMenu({ group, fromId, anchor: {
-            bottom: window.innerHeight - rect.top, top: rect.bottom, width: menuWidth,
-            left: Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8)),
-        } });
+        // Count the rows the menu will show: the free modules, this place's own, and "None".
+        const rows = group.members.filter(member => member.id === fromId || !selected.includes(member.id)).length + (group.optional ? 1 : 0);
+        setMenu({ group, fromId, anchor: placeMenu(rect, rows, { width: window.innerWidth, height: window.innerHeight }) });
     };
 
     /** One button per place in the group: the chosen modules in item order, then any free places. */

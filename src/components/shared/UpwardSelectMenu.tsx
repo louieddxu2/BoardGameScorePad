@@ -11,6 +11,8 @@ export interface UpwardSelectMenuAnchor {
   bottom: number;
   /** When set, the menu opens below the button instead: its distance from the viewport top. */
   top?: number;
+  /** Tallest the menu may be, so it stays on screen; longer lists scroll inside it. */
+  maxHeight?: number;
   left: number;
   width: number;
 }
@@ -48,11 +50,12 @@ const UpwardSelectMenu = <T extends string>({
       />
       <div
         ref={listRef}
-        className={`fixed bg-surface-bg border border-surface-border rounded-xl shadow-ui-floating overflow-hidden max-h-[50vh] overflow-y-auto no-scrollbar flex flex-col animate-in zoom-in-95 ${anchor.top === undefined ? 'slide-in-from-bottom-2' : 'slide-in-from-top-2'} duration-200 pointer-events-auto`}
+        className={`fixed bg-surface-bg border border-surface-border rounded-xl shadow-ui-floating overflow-hidden max-h-[50vh] overflow-y-auto overscroll-contain no-scrollbar flex flex-col animate-in zoom-in-95 ${anchor.top === undefined ? 'slide-in-from-bottom-2' : 'slide-in-from-top-2'} duration-200 pointer-events-auto`}
         style={{
           ...(anchor.top === undefined ? { bottom: `${anchor.bottom + 8}px` } : { top: `${anchor.top + 8}px` }),
           left: `${anchor.left}px`,
           width: `${anchor.width}px`,
+          ...(anchor.maxHeight !== undefined ? { maxHeight: `${anchor.maxHeight}px` } : {}),
           zIndex: menuZIndex
         }}
         onClick={(event) => event.stopPropagation()}
