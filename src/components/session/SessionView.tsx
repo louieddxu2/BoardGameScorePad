@@ -81,7 +81,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
-  const { modeOptions, modeItemRanks, modeLabels, gridModes, fixedRowIds, showAll, toggleShowAll, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
+  const { modeOptions, modeItemRanks, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
     template, session, activeModes, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
     applyModeIds: (ids, play) => handleSessionUpdate({ ...play, enabledModeIds: ids }),
@@ -405,7 +405,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           template={gridModes.template}
           editingCell={editingCell}
           editingPlayerId={editingPlayerId}
-          onCellClick={showAll ? toggleShowAll : handleCellClickSafe}
+          onCellClick={handleCellClickSafe}
           onPlayerHeaderClick={(playerId, event) => {
             if (capabilities.role === 'player') {
               props.onRequestMultiplayerPlayerClaim?.(playerId);
@@ -446,9 +446,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           editablePlayerIds={capabilities.role === 'player' ? capabilities.playerIds : undefined}
           rulesEntry={gameRules.entry}
           columnModeLabels={modeLabels}
-          fixedRowIds={fixedRowIds}
           renderModeBar={showModeBar ? width => (
-            <ScoreboardModeBar options={modeOptions} itemRanks={modeItemRanks} selected={activeModes.enabled} showAll={showAll} onToggleShowAll={toggleShowAll}
+            <ScoreboardModeBar options={modeOptions} itemRanks={modeItemRanks} selected={activeModes.enabled}
               readOnly={!capabilities.canManageSession} width={width} onSelect={handleModeSelect} onSelectGroup={handleGroupSelect} />
           ) : undefined}
         />

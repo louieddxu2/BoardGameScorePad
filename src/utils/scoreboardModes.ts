@@ -175,33 +175,6 @@ export function moveShownRows(template: GameTemplate, shown: readonly { id: stri
 }
 
 /**
- * Every row of the table at once (base and all expansions), for arranging and reviewing it.
- * A replacement sits right under the base item it replaces and moves with it, as it does in play;
- * renamed so it no longer matches, it is an added row with its own place.
- */
-export function resolveAllRows(template: GameTemplate, enabled: readonly string[] = EMPTY_MODE_IDS) {
-    const config = template.scoreboardModes;
-    const sources = new Map<string, ModeColumnSource>();
-    const orderKeys = new Map<string, string>();
-    /** Replacement rows, which follow their base row instead of being dragged on their own. */
-    const fixedRowIds = new Set<string>();
-    const order = getRowOrder(template);
-    const following = new Map<string, ScoreColumn[]>();
-    for (const entry of byOrder(config?.columns ?? [], order, item => item.column.id)) {
-        const base = template.columns.find(column => column.name === entry.column.name);
-        sources.set(entry.column.id, { column: entry.column, requiredModeIds: entry.requiredModeIds, replaced: !!base });
-        if (!base) continue;
-        following.set(base.id, [...(following.get(base.id) ?? []), entry.column]);
-        orderKeys.set(entry.column.id, base.id);
-        fixedRowIds.add(entry.column.id);
-    }
-    const columns = byOrder(getDefinedColumns(template), order, column => column.id)
-        .filter(column => !fixedRowIds.has(column.id))
-        .flatMap(column => [column, ...(following.get(column.id) ?? [])]);
-    return { template: { ...template, columns }, sources, directInputs: [] as string[], enabled: [...enabled], orderKeys, fixedRowIds };
-}
-
-/**
  * The selected expansions that still exist, in the board's expansion order. A group keeps only
  * as many of its selected members as it allows, the first ones.
  */

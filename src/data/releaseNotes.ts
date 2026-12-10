@@ -23,10 +23,12 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'improved', zh: '模組分組可以設定每局選幾個，例如 8 個場地選 4 個；本局模組列會依項目順序，每個位置顯示一個按鈕。',
-        en: 'A module group can now use several modules per game, such as 4 of 8 venues; the module bar shows one button per place, in item order.' },
+      { kind: 'improved', zh: '模組分組可以設定每局選幾個，例如 8 個場地選 4 個；這種分組在模組列自成一行，依項目順序每個位置顯示一個按鈕。',
+        en: 'A module group can now use several modules per game, such as 4 of 8 venues; such a group gets its own line in the module bar, with one button per place in item order.' },
       { kind: 'fixed', zh: '本局模組的分組選單不會再超出畫面，空間不夠時可以在選單裡滑動。',
         en: 'Module group menus no longer run off the screen; when space is short, they scroll.' },
+      { kind: 'improved', zh: '移除模組列的「全部」按鈕。',
+        en: 'Removed the “All” button from the module bar.' },
     ],
   },
   {

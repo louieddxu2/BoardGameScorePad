@@ -15,15 +15,15 @@ const options = [
 const renderBar = (selected: string[]) => {
     const onSelect = vi.fn();
     const onSelectGroup = vi.fn();
-    render(<LanguageProvider><ScoreboardModeBar options={options} selected={selected} readOnly={false} showAll={false}
-        onToggleShowAll={vi.fn()} onSelect={onSelect} onSelectGroup={onSelectGroup} /></LanguageProvider>);
+    render(<LanguageProvider><ScoreboardModeBar options={options} selected={selected} readOnly={false}
+        onSelect={onSelect} onSelectGroup={onSelectGroup} /></LanguageProvider>);
     return { onSelect, onSelectGroup };
 };
 
 it('shows a group of alternatives as one chip that opens a menu of its modules', () => {
     const { onSelectGroup } = renderBar(['bearA']);
     const chips = screen.getAllByRole('button').map(button => button.textContent);
-    expect(chips).toEqual(['Base', 'Bear A', 'Harbor', 'Fox', 'All']);
+    expect(chips).toEqual(['Base', 'Bear A', 'Harbor', 'Fox']);
     fireEvent.click(screen.getByRole('button', { name: 'Bear A' }));
     expect(screen.queryByText('None')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bear B' }));
@@ -46,10 +46,12 @@ it('shows one button per place of a several-member group, in item order, offerin
         { id: 'regioni', name: 'Regioni', group: 'Venue', groupPick: 3 },
     ];
     const onSelectGroup = vi.fn();
-    render(<LanguageProvider><ScoreboardModeBar options={venues} selected={['bistro', 'banca']} readOnly={false} showAll={false}
+    render(<LanguageProvider><ScoreboardModeBar options={venues} selected={['bistro', 'banca']} readOnly={false}
         itemRanks={new Map([['banca', 0], ['bistro', 5]])}
-        onToggleShowAll={vi.fn()} onSelect={vi.fn()} onSelectGroup={onSelectGroup} /></LanguageProvider>);
-    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Base', 'Banca', 'Bistro', 'Venue', 'All']);
+        onSelect={vi.fn()} onSelectGroup={onSelectGroup} /></LanguageProvider>);
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Base', 'Banca', 'Bistro', 'Venue']);
+    // The several-pick group sits on a line of its own, headed by its name.
+    expect(screen.getByRole('group', { name: 'Venue' }).querySelectorAll('button')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Venue: Bistro' }));
     expect(screen.queryByRole('button', { name: 'Banca' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Regioni' }));

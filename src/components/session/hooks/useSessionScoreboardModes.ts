@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import type React from 'react';
 import type { GameSession, GameTemplate } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
-import { chooseGroupMode, findAmbiguousReplacements, getModeItemRanks, getPlayableModeOptions, normalizeModeIds, resolveAllRows, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
+import { chooseGroupMode, findAmbiguousReplacements, getModeItemRanks, getPlayableModeOptions, normalizeModeIds, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
 
@@ -29,8 +29,6 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   const t = useScoreboardModesTranslation();
   const { showToast } = useToast();
   const modeChangePending = useRef(false);
-  /** The whole item table at once, for arranging and reviewing it; score entry pauses meanwhile. */
-  const [showAll, setShowAll] = useState(false);
   // Read when a save finishes, after the board (and possibly this play) has re-rendered.
   const latest = useRef({ template, session });
   latest.current = { template, session };
@@ -38,9 +36,7 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
   /** Where each module's items sit in the table, for ordering a group's buttons like its items. */
   const modeItemRanks = useMemo(() => getModeItemRanks(template), [template]);
-  const allRows = useMemo(() => showAll && modeOptions.length ? resolveAllRows(template, activeModes.enabled) : undefined,
-    [activeModes.enabled, modeOptions.length, showAll, template]);
-  const gridModes: ModeResult = allRows ?? activeModes;
+  const gridModes: ModeResult = activeModes;
   const modeLabels = useMemo(() => {
     const labels = getModeColumnLabels(gridModes, modeOptions, t);
     // Flag base rows that share a name an expansion replaces, so the fix is easy to find.
@@ -71,32 +67,21 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   };
 
   const handleModeSelect = async (id: string) => {
-    // In the whole-table view no choice shows as selected, so a tap there starts a fresh choice.
-    const fromAll = showAll;
-    setShowAll(false);
     if (!canManageSession || modeChangePending.current) return;
     // Toggle against every defined expansion so one that has no rows right now stays selected.
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
-    const ids = toggleMode(allOptions, fromAll ? [] : applied, id);
+    const ids = toggleMode(allOptions, applied, id);
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
   /** Puts `toId` in the place of `fromId` in a group (an empty `fromId` fills a free place; an empty `toId` clears one). */
   const handleGroupSelect = async (group: string, fromId: string, toId: string) => {
-    const fromAll = showAll;
-    setShowAll(false);
     if (!canManageSession || modeChangePending.current) return;
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
     const ids = chooseGroupMode(allOptions, applied, group, fromId, toId);
-    if (fromAll || !sameIds(ids, applied)) await changeModes(ids, template, session);
-  };
-
-  /** Opens or closes the whole-table view; tapping a score cell there closes it. */
-  const toggleShowAll = () => {
-    setShowAll(!showAll);
-    if (!showAll) showToast({ message: t('showAllHint'), type: 'info' });
+    if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
   /** After an item is saved under expansions, turn them on for this play so the item shows. */
@@ -113,5 +98,5 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeItemRanks, modeLabels, gridModes, fixedRowIds: allRows?.fixedRowIds, showAll: !!allRows, toggleShowAll, handleModeSelect, handleGroupSelect, enableModes };
+  return { modeOptions, modeItemRanks, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes };
 }
