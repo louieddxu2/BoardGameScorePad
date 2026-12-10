@@ -23,7 +23,11 @@ const renderBar = (selected: string[]) => {
 it('shows a group of alternatives as one chip that opens a menu of its modules', () => {
     const { onSelectGroup } = renderBar(['bearA']);
     const chips = screen.getAllByRole('button').map(button => button.textContent);
-    expect(chips).toEqual(['Base', 'Bear A', 'Harbor', 'Fox']);
+    // Modules switched on and off come first; the pick-one groups share the next line.
+    expect(chips).toEqual(['Base', 'Harbor', 'Bear A', 'Fox']);
+    const lines = screen.getByRole('group', { name: 'Modules for this game' }).children;
+    expect([...lines].map(line => [...line.querySelectorAll('button')].map(button => button.textContent)))
+        .toEqual([['Base', 'Harbor'], ['Bear A', 'Fox']]);
     fireEvent.click(screen.getByRole('button', { name: 'Bear A' }));
     expect(screen.queryByText('None')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bear B' }));

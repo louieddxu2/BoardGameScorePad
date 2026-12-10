@@ -52,15 +52,24 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
     const [menu, setMenu] = useState<{ group: ModeGroup; fromId: string; anchor: UpwardSelectMenuAnchor }>();
     // "Base game" is the base setup: the expansions marked as part of it, or none.
     const isBase = sameModeSet(selected, getBaseModeIds(options));
-    // A group takes one button per place, where its first module is listed. A group that uses
-    // several modules gets a line of its own under the others, headed by its name, so its places read as one set.
+    // Modules switched on and off share the first line. Groups that pick one module share a line of
+    // their own below it (or join the first line when nothing else is there), and a group that uses
+    // several modules gets a line of its own, headed by its name, so its places read as one set.
     const groups = getModeGroups(options);
-    const entries: Entry[] = options.flatMap((option): Entry[] => {
-        if (!option.group) return [{ kind: 'mode', option }];
-        const group = groups.find(entry => entry.name === option.group)!;
-        return group.members[0] === option && group.pick === 1 ? [{ kind: 'group', group }] : [];
-    });
+    const modes: Entry[] = options.filter(option => !option.group).map(option => ({ kind: 'mode', option }));
+    const singleGroups: Entry[] = groups.filter(group => group.pick === 1).map(group => ({ kind: 'group', group }));
+    const firstLine = modes.length ? modes : singleGroups;
+    const choiceLine = modes.length ? singleGroups : [];
     const setGroups = groups.filter(group => group.pick > 1);
+    const renderEntry = (entry: Entry) => {
+        if (entry.kind === 'group') return groupChips(entry.group);
+        const { option } = entry;
+        const active = selected.includes(option.id);
+        return <button type="button" key={option.id} aria-pressed={active} disabled={readOnly}
+            onClick={event => { revealChoice(event); onSelect(option.id); }} className={chipClass(active)}>
+            {option.name}
+        </button>;
+    };
 
     const rankOf = (option: ScoreboardMode) => itemRanks?.get(option.id) ?? Number.MAX_SAFE_INTEGER;
     /** A group's chosen modules in the order their items are listed. */
@@ -110,16 +119,9 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
                     onClick={event => { revealChoice(event); onSelect(''); }} className={chipClass(isBase)}>
                     {t('original')}
                 </button>
-                {entries.map(entry => {
-                    if (entry.kind === 'group') return groupChips(entry.group);
-                    const { option } = entry;
-                    const active = selected.includes(option.id);
-                    return <button type="button" key={option.id} aria-pressed={active} disabled={readOnly}
-                        onClick={event => { revealChoice(event); onSelect(option.id); }} className={chipClass(active)}>
-                        {option.name}
-                    </button>;
-                })}
+                {firstLine.map(renderEntry)}
             </div>
+            {choiceLine.length > 0 && <div className={rowClass}>{choiceLine.map(renderEntry)}</div>}
             {setGroups.map(group => (
                 <div key={group.name} role="group" aria-label={group.name} className={rowClass}>
                     <span className="shrink-0 text-xs text-txt-secondary">{group.name}</span>
