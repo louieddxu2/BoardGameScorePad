@@ -81,7 +81,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
-  const { modeOptions, modeItemRanks, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
+  const { modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
     template, session, activeModes, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
     applyModeIds: (ids, play) => handleSessionUpdate({ ...play, enabledModeIds: ids }),
@@ -447,7 +447,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           rulesEntry={gameRules.entry}
           columnModeLabels={modeLabels}
           renderModeBar={showModeBar ? width => (
-            <ScoreboardModeBar options={modeOptions} itemRanks={modeItemRanks} selected={activeModes.enabled}
+            <ScoreboardModeBar options={modeOptions} itemRanks={modeItemRanks} baseRowNames={baseRowNames} selected={activeModes.enabled}
               readOnly={!capabilities.canManageSession} width={width} onSelect={handleModeSelect} onSelectGroup={handleGroupSelect} />
           ) : undefined}
         />

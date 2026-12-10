@@ -27,6 +27,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'A module group can now use several modules per game, such as 4 of 8 venues; such a group gets its own line in the module bar, with one button per place in item order.' },
       { kind: 'fixed', zh: '本局模組的分組選單不會再超出畫面，空間不夠時可以在選單裡滑動。',
         en: 'Module group menus no longer run off the screen; when space is short, they scroll.' },
+      { kind: 'improved', zh: '可以不選的模組分組若和原版項目同名，選單第一項會是原版項目，選了模組才會取代它。',
+        en: 'When an optional module group shares its name with a base item, its menu lists that base item first; choosing a module replaces it.' },
       { kind: 'improved', zh: '移除模組列的「全部」按鈕。',
         en: 'Removed the “All” button from the module bar.' },
     ],

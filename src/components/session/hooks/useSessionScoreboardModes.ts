@@ -36,6 +36,8 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
   /** Where each module's items sit in the table, for ordering a group's buttons like its items. */
   const modeItemRanks = useMemo(() => getModeItemRanks(template), [template]);
+  /** The base game's own item names, for naming the plain choice of a group that replaces one. */
+  const baseRowNames = useMemo(() => new Set(template.columns.map(column => column.name)), [template.columns]);
   const gridModes: ModeResult = activeModes;
   const modeLabels = useMemo(() => {
     const labels = getModeColumnLabels(gridModes, modeOptions, t);
@@ -98,5 +100,5 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeItemRanks, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes };
+  return { modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes };
 }

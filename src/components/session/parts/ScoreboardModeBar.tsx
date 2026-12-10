@@ -18,6 +18,8 @@ interface Props {
     onSelectGroup: (group: string, fromId: string, toId: string) => void;
     /** Where each module's items sit in the table; a group's buttons follow it. */
     itemRanks?: ReadonlyMap<string, number>;
+    /** Names of the base game's own items; an optional group named like one offers that plain item first. */
+    baseRowNames?: ReadonlySet<string>;
 }
 
 /** Brings a tapped choice fully into view inside the row's own horizontal scroll. */
@@ -44,7 +46,7 @@ type Entry = { kind: 'mode'; option: ScoreboardMode } | { kind: 'group'; group: 
 const rowClass = 'relative flex min-h-10 items-center gap-2 overflow-x-auto no-scrollbar px-2 touch-pan-x';
 
 /** The expansion choices, shown as a row of the score grid below its add/toolbox row. */
-export default function ScoreboardModeBar({ options, selected, readOnly, width, onSelect, onSelectGroup, itemRanks }: Props) {
+export default function ScoreboardModeBar({ options, selected, readOnly, width, onSelect, onSelectGroup, itemRanks, baseRowNames }: Props) {
     const t = useScoreboardModesTranslation();
     /** The open group menu: the place it changes is held by `fromId` (empty for a free place). */
     const [menu, setMenu] = useState<{ group: ModeGroup; fromId: string; anchor: UpwardSelectMenuAnchor }>();
@@ -127,8 +129,11 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
             {menu && createPortal(
                 <UpwardSelectMenu anchor={menu.anchor} onClose={() => setMenu(undefined)}
                     options={[
+                        // Leaving an optional group unchosen keeps the base item of the same name, so that
+                        // plain item comes first and the modules that replace it follow.
+                        ...(menu.group.optional && baseRowNames?.has(menu.group.name) ? [{ value: '', label: menu.group.name }] : []),
                         ...menuMembers.map(member => ({ value: member.id, label: member.name })),
-                        ...(menu.group.optional ? [{ value: '', label: t('groupNone') }] : []),
+                        ...(menu.group.optional && !baseRowNames?.has(menu.group.name) ? [{ value: '', label: t('groupNone') }] : []),
                     ]}
                     selectedValue={menu.fromId || (menu.group.optional ? '' : NO_CHOICE)}
                     onSelect={id => { const { group, fromId } = menu; setMenu(undefined); onSelectGroup(group.name, fromId, id); }} />,

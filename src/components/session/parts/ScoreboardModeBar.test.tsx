@@ -60,3 +60,20 @@ it('shows one button per place of a several-member group, in item order, offerin
     fireEvent.click(screen.getByRole('button', { name: 'Festival' }));
     expect(onSelectGroup).toHaveBeenLastCalledWith('Venue', '', 'festival');
 });
+
+it('offers the base item of the same name first when an optional group replaces it', () => {
+    const cards = [
+        { id: 'bearA', name: 'Bear A', group: 'Bear', groupOptional: true },
+        { id: 'bearB', name: 'Bear B', group: 'Bear', groupOptional: true },
+    ];
+    const onSelectGroup = vi.fn();
+    render(<LanguageProvider><ScoreboardModeBar options={cards} selected={['bearA']} readOnly={false} baseRowNames={new Set(['Bear'])}
+        onSelect={vi.fn()} onSelectGroup={onSelectGroup} /></LanguageProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Bear A' }));
+    const menu = screen.getAllByRole('button').map(button => button.textContent).slice(-3);
+    expect(menu).toEqual(['Bear', 'Bear A', 'Bear B']);
+    expect(screen.queryByRole('button', { name: 'None' })).toBeNull();
+    const plain = screen.getAllByRole('button', { name: 'Bear' });
+    fireEvent.click(plain[plain.length - 1]);
+    expect(onSelectGroup).toHaveBeenCalledWith('Bear', 'bearA', '');
+});
