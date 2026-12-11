@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { GripVertical, Trash2 } from 'lucide-react';
+import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -46,8 +46,6 @@ const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 
 export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, onOptionsChange, countRows }: Props) {
     const t = useScoreboardModesTranslation();
-    const [name, setName] = useState('');
-    const [duplicate, setDuplicate] = useState(false);
     /** Names being typed in the list, by expansion; stored when the field is left. */
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     /** The expansion whose delete asks first, because rows depend on it; and one whose new name was taken. */
@@ -55,6 +53,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const [taken, setTaken] = useState<string>();
     /** The module whose group is being typed, and what is typed. */
     const [grouping, setGrouping] = useState<{ id: string; value: string }>();
+    /** A module just added, whose name field takes the focus so it can be named straight away. */
+    const [naming, setNaming] = useState<string>();
     const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
     const popupRef = useRef<HTMLDivElement>(null);
@@ -83,6 +83,15 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
 
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
 
+    useEffect(() => {
+        if (!naming) return;
+        const field = popupRef.current?.querySelector<HTMLInputElement>(`[data-mode-name="${naming}"]`);
+        if (!field) return;
+        setNaming(undefined);
+        field.focus();
+        field.select();
+    }, [naming, options]);
+
     /** Stores the change first, so the list in the popup never shows an expansion the board does not have. */
     const commit = async (change: ModeOptionsChange, next: ColumnModeAssignment) => {
         if (busy) return false;
@@ -93,18 +102,15 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         return saved;
     };
 
+    /** Adds a module with a placeholder name and puts the cursor in its name, ready to be typed over. */
     const addMode = async () => {
-        const trimmed = name.trim();
-        if (!trimmed) return;
-        if (takenName(trimmed)) {
-            setDuplicate(true);
-            return;
-        }
-        const option = { id: generateId(), name: trimmed };
+        let count = options.length + 1;
+        while (takenName(t('newModeName', { n: String(count) }))) count += 1;
+        const option = { id: generateId(), name: t('newModeName', { n: String(count) }) };
         const nextOptions = [...options, option];
         if (await commit({ type: 'save', options: nextOptions },
             { options: nextOptions, requiredModeIds: toggleMode(nextOptions, requiredModeIds, option.id) })) {
-            setName('');
+            setNaming(option.id);
         }
     };
 
@@ -196,12 +202,16 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                 </span>}
                                 <input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)} className="shrink-0 m-1"
                                     onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
-                                {onOptionsChange ? <>
+                                <span className="relative flex-1 min-w-0">
                                     <input aria-label={t('rename', { name: option.name })} value={drafts[option.id] ?? option.name} maxLength={60}
+                                        data-mode-name={option.id}
                                         onChange={event => { setDrafts({ ...drafts, [option.id]: event.target.value }); setTaken(undefined); }}
                                         onBlur={() => void renameMode(option)}
                                         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                        className="flex-1 min-w-0 rounded border border-transparent bg-transparent px-1 py-1.5 text-sm focus:border-surface-border focus:bg-modal-bg" />
+                                        className="w-full rounded border border-surface-border bg-modal-bg py-1.5 pl-2 pr-6 text-sm focus:border-brand-primary outline-none" />
+                                    <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-txt-muted" />
+                                </span>
+                                {onOptionsChange && <>
                                     <button type="button" aria-expanded={grouping?.id === option.id} disabled={busy}
                                         aria-label={t('groupOf', { name: option.name })} title={t('groupOf', { name: option.name })}
                                         onClick={() => setGrouping(grouping?.id === option.id ? undefined : { id: option.id, value: option.group ?? '' })}
@@ -222,7 +232,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                         className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-status-danger">
                                         <Trash2 size={15} />
                                     </button>
-                                </> : <span className="flex-1 min-w-0 p-1 break-all text-sm">{option.name}</span>}
+                                </>}
                             </div>
                             {grouping?.id === option.id && <div data-reveal className="mb-1 pl-8">
                                 <input autoFocus list={`mode-groups-${option.id}`} aria-label={t('groupOf', { name: option.name })}
@@ -237,18 +247,12 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             {deleting === option.id && renderDeleteAsk(option)}
                         </div>)}
                     </div>}
+                    <button type="button" disabled={busy} onClick={addMode}
+                        className="mt-2 w-full flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-brand-primary font-bold disabled:opacity-50">
+                        <Plus size={16} />{t('create')}
+                    </button>
                     {onOptionsChange && <ColumnModeGroups options={options} busy={busy} onSave={saveOptions} />}
                     {summary && <p aria-live="polite" className={`mt-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
-                    <div data-reveal className="mt-2 flex flex-col gap-2 border-t border-surface-border pt-2">
-                        <input aria-label={t('name')} value={name} maxLength={60} placeholder={t('name')}
-                            onChange={event => { setName(event.target.value); setDuplicate(false); }}
-                            className={inputClass} />
-                        {duplicate && <p role="alert" className="text-xs text-status-danger">{t('duplicateName')}</p>}
-                        <button type="button" disabled={busy || !name.trim()} onClick={addMode}
-                            className="p-2 rounded-lg border border-surface-border text-brand-primary font-bold disabled:opacity-50">
-                            {t('create')}
-                        </button>
-                    </div>
                 </div>
             )}
         </div>

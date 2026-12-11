@@ -41,8 +41,10 @@ describe('expansion editor', () => {
         const onSave = renderEditor(copy, { options: [a], requiredModeIds: [] });
         fireEvent.click(screen.getByRole('button', { name: 'Modules' }));
         fireEvent.click(screen.getByRole('checkbox', { name: 'A' }));
-        fireEvent.change(screen.getByRole('textbox', { name: 'Module name' }), { target: { value: 'B' } });
         fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
+        const added = screen.getByRole('textbox', { name: 'Name of “Module 2”' });
+        fireEvent.change(added, { target: { value: 'B' } });
+        fireEvent.blur(added);
         save();
         expect(onSave).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

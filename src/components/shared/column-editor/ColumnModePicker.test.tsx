@@ -49,10 +49,9 @@ it('puts back the stored name when the typed one is taken', async () => {
 
 it('keeps the list unchanged when the change could not be stored', async () => {
     render(<Harness onOptionsChange={async () => false} />);
-    fireEvent.change(screen.getByPlaceholderText('Module name'), { target: { value: 'Winter' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add module' })).not.toBeDisabled());
-    expect(screen.queryByLabelText('Winter')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Module 3')).not.toBeInTheDocument();
 });
 
 it('deletes a module without items at once', async () => {
@@ -185,4 +184,16 @@ it('puts modules into a group from the module menu and sets the group there', as
         { id: 'harbor', name: 'Harbr', group: 'Ocean', groupPick: 2, groupOptional: true },
         { id: 'dragon', name: 'Dragon', group: 'Ocean', groupPick: 2, groupOptional: true },
     ] }));
+});
+
+it('adds a module with one tap and puts the cursor in its name, ready to be typed over', async () => {
+    const onOptionsChange = vi.fn(async () => true);
+    render(<Harness onOptionsChange={onOptionsChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add module' }));
+    const name = await screen.findByRole('textbox', { name: 'Name of “Module 3”' });
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(screen.getByRole('checkbox', { name: 'Module 3' })).toBeChecked();
+    fireEvent.change(name, { target: { value: 'Winter' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Winter' })).toBeInTheDocument());
 });

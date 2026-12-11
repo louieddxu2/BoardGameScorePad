@@ -35,6 +35,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Module groups are now set up in the item editor’s module menu, where a whole group can be renamed at once; game settings keep only the expansions’ BGG IDs.' },
       { kind: 'improved', zh: '模組選單最上方改成「始終顯示」勾選框，勾選任一模組時自動取消。',
         en: 'The top of the module menu is now an “Always shown” checkbox, cleared when any module is ticked.' },
+      { kind: 'improved', zh: '新增模組改成一個按鈕，按下後直接在列表裡輸入名稱；模組名稱的欄位也更容易看出可以編輯。',
+        en: 'Adding a module is now one button that puts the cursor in the new module’s name; module names look more clearly editable.' },
       { kind: 'improved', zh: '移除模組列的「全部」按鈕。',
         en: 'Removed the “All” button from the module bar.' },
     ],
