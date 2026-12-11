@@ -6,12 +6,12 @@ import ColumnModePicker, { type ColumnModeAssignment, type ModeOptionsChange } f
 
 beforeEach(() => localStorage.setItem('app_language', 'en'));
 
-function Harness({ onOptionsChange }: { onOptionsChange: (change: ModeOptionsChange) => Promise<boolean> }) {
+function Harness({ onOptionsChange, onToggle = () => undefined }: { onOptionsChange: (change: ModeOptionsChange) => Promise<boolean>; onToggle?: () => void }) {
     const [assignment, setAssignment] = useState<ColumnModeAssignment>({
         options: [{ id: 'harbor', name: 'Harbr' }, { id: 'dragon', name: 'Dragon' }], requiredModeIds: ['harbor'],
     });
     return <LanguageProvider>
-        <ColumnModePicker assignment={assignment} open onToggle={() => undefined} onChange={setAssignment}
+        <ColumnModePicker assignment={assignment} open onToggle={onToggle} onChange={setAssignment}
             onOptionsChange={onOptionsChange} countRows={id => id === 'dragon' ? 2 : 0} />
     </LanguageProvider>;
 }
@@ -65,7 +65,7 @@ it('deletes a module without items at once', async () => {
 it('marks a module as part of the base game with one tap', async () => {
     const onOptionsChange = vi.fn(async () => true);
     const { container } = render(<Harness onOptionsChange={onOptionsChange} />);
-    const dragonRow = container.querySelector<HTMLElement>('[data-drag-id="dragon"]')!;
+    const dragonRow = document.body.querySelector<HTMLElement>('[data-drag-id="dragon"]')!;
     const toggle = within(dragonRow).getByRole('button', { name: 'Base' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggle);
@@ -78,7 +78,7 @@ it('marks a module as part of the base game with one tap', async () => {
 it('reorders modules by dragging a handle and stores the new order once on release', async () => {
     const onOptionsChange = vi.fn(async () => true);
     const { container } = render(<Harness onOptionsChange={onOptionsChange} />);
-    container.querySelectorAll<HTMLElement>('[data-drag-id]').forEach((row, index) => {
+    document.body.querySelectorAll<HTMLElement>('[data-drag-id]').forEach((row, index) => {
         row.getBoundingClientRect = () => ({ top: index * 40, height: 40, bottom: index * 40 + 40 }) as DOMRect;
     });
     const handle = screen.getByRole('button', { name: 'Drag to reorder “Dragon”' });
@@ -89,7 +89,7 @@ it('reorders modules by dragging a handle and stores the new order once on relea
     await waitFor(() => expect(onOptionsChange).toHaveBeenCalledExactlyOnceWith({
         type: 'save', options: [{ id: 'dragon', name: 'Dragon' }, { id: 'harbor', name: 'Harbr' }],
     }));
-    const names = [...container.querySelectorAll<HTMLElement>('[data-drag-id]')].map(row => row.dataset.dragId);
+    const names = [...document.body.querySelectorAll<HTMLElement>('[data-drag-id]')].map(row => row.dataset.dragId);
     expect(names).toEqual(['dragon', 'harbor']);
     expect(screen.getByLabelText('Harbr')).toBeChecked();
 });
@@ -100,7 +100,7 @@ it('keeps scrolling the module list while a held row rests near its bottom edge'
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     try {
         const { container } = render(<Harness onOptionsChange={vi.fn(async () => true)} />);
-        const box = container.querySelector<HTMLElement>('[data-drag-scroll]')!;
+        const box = document.body.querySelector<HTMLElement>('[data-drag-scroll]')!;
         box.getBoundingClientRect = () => ({ top: 0, bottom: 200, height: 200 }) as DOMRect;
         let scrolled = 0;
         Object.defineProperty(box, 'scrollTop', { get: () => scrolled, set: (value: number) => { scrolled = Math.min(20, Math.max(0, value)); } });
@@ -123,7 +123,7 @@ it('does not scroll when a row pressed inside an edge zone only jitters, but doe
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     try {
         const { container } = render(<Harness onOptionsChange={vi.fn(async () => true)} />);
-        const box = container.querySelector<HTMLElement>('[data-drag-scroll]')!;
+        const box = document.body.querySelector<HTMLElement>('[data-drag-scroll]')!;
         box.getBoundingClientRect = () => ({ top: 0, bottom: 200, height: 200 }) as DOMRect;
         let scrolled = 0;
         Object.defineProperty(box, 'scrollTop', { get: () => scrolled, set: (value: number) => { scrolled = Math.min(20, Math.max(0, value)); } });
@@ -171,17 +171,29 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
         ['Harbr', undefined], ['Dragon', undefined], ['Module 3', 'Sea'], ['Module 4', 'Sea'],
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings of “Sea”' }));
     const pick = screen.getByRole('textbox', { name: 'How many of “Sea” per game' });
     fireEvent.change(pick, { target: { value: '2' } });
     fireEvent.blur(pick);
     await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
     fireEvent.click(screen.getByRole('checkbox', { name: '“Sea” can be left unused' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Settings of “Sea”' })).toHaveTextContent('Pick 2 · optional'));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: '“Sea” can be left unused' })).toBeChecked());
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
-    expect(screen.getByText('1 ticked')).toBeInTheDocument();
+    expect(screen.getByText(/Pick 2 · optional/)).toHaveTextContent('Pick 2 · optional · 1 ticked');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));
+    await waitFor(() => expect(saved().map(option => option.group)).toEqual([undefined, undefined, undefined, undefined]));
+    expect(screen.getByRole('checkbox', { name: 'Module 4' })).toBeInTheDocument();
+});
+
+it('closes when tapping outside the panel or its close button', () => {
+    const onToggle = vi.fn();
+    render(<Harness onOptionsChange={vi.fn(async () => true)} onToggle={onToggle} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('dialog', { name: 'Modules' }).parentElement!);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Always shown' }));
+    expect(onToggle).toHaveBeenCalledTimes(2);
 });
 it('adds a module with one tap and puts the cursor in its name, ready to be typed over', async () => {
     const onOptionsChange = vi.fn(async () => true);

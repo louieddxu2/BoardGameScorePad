@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -31,9 +33,6 @@ interface Props {
     countRows?: (id: string) => number;
 }
 
-/** Room kept below the popup for the editor footer it opens from (its padding and button row). */
-const FOOTER_SPACE = 96;
-
 /** Scrolls the popup so a block (the field being typed in, with its buttons) is fully visible. */
 const revealIn = (box: HTMLElement, block: HTMLElement) => {
     const top = block.offsetTop - 8;
@@ -59,15 +58,19 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
     const popupRef = useRef<HTMLDivElement>(null);
     const focusedBlock = useRef<HTMLElement | null>(null);
-    const [visibleHeight, setVisibleHeight] = useState<number>();
+    /** The part of the window above an on-screen keyboard: its height, and how much of the window's bottom it covers. */
+    const [visible, setVisible] = useState<{ height: number; covered: number }>();
 
-    // An on-screen keyboard shrinks the visible area; keep the popup inside it and the active field in view.
+    // Back, like tapping outside or the close button, closes the menu.
+    const { zIndex } = useModalBackHandler(open, () => { if (open) onToggle(); }, 'column-mode-picker');
+
+    // An on-screen keyboard shrinks the visible area; keep the panel above it and the active field in view.
     useEffect(() => {
         const viewport = window.visualViewport;
         if (!open || !viewport) return;
         let frame = 0;
         const update = () => {
-            setVisibleHeight(viewport.height);
+            setVisible({ height: viewport.height, covered: Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) });
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
                 if (popupRef.current && focusedBlock.current?.isConnected) revealIn(popupRef.current, focusedBlock.current);
@@ -194,18 +197,32 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                 title={requiredModeIds.length ? options.filter(option => requiredModeIds.includes(option.id)).map(option => option.name).join(' + ') : t('original')}>
                 {t('modes')}{requiredModeIds.length > 0 && ` (${requiredModeIds.length})`}
             </button>
-            {open && (
-                <div ref={popupRef} data-drag-scroll aria-label={t('modes')} role="group"
-                    className="absolute left-0 bottom-full mb-2 w-[22rem] max-w-[calc(100vw-2rem)] z-30 overflow-auto rounded-xl border border-surface-border bg-modal-bg-elevated p-3 shadow-xl"
-                    style={{ maxHeight: visibleHeight ? `min(70vh, ${Math.max(160, visibleHeight - FOOTER_SPACE)}px)` : '70vh' }}
+            {open && createPortal(
+                <div className="fixed inset-0 flex items-end justify-center bg-black/50"
+                    style={{ zIndex, paddingBottom: visible?.covered }}
+                    onClick={event => { if (event.target === event.currentTarget) onToggle(); }}>
+                    <div role="dialog" aria-label={t('modes')}
+                        className="w-full max-w-lg flex flex-col rounded-t-2xl border border-surface-border bg-modal-bg-elevated shadow-xl"
+                        style={{ maxHeight: visible ? Math.max(240, Math.min(visible.height * 0.85, visible.height - 24)) : '85vh' }}>
+                    <div className="flex-none flex items-center justify-between border-b border-surface-border py-2 pl-4 pr-2">
+                        <h2 className="font-bold text-txt-primary">{t('modes')}</h2>
+                        <button type="button" aria-label={t('closeMenu')} onClick={onToggle}
+                            className="w-10 h-10 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
+                            <X size={20} />
+                        </button>
+                    </div>
+                    <div ref={popupRef} data-drag-scroll className="flex-1 min-h-0 overflow-auto px-3 pt-2 pb-3"
                     onFocus={event => {
                         const block = (event.target as HTMLElement).closest<HTMLElement>('[data-reveal]');
                         focusedBlock.current = block;
                         if (block && popupRef.current) revealIn(popupRef.current, block);
                     }}>
-                    <label className="flex min-h-10 items-center gap-1 px-1 text-sm text-txt-primary">
-                        <input type="checkbox" checked={!requiredModeIds.length} className="shrink-0 m-1"
-                            onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />
+                    <p className="px-1 pb-1 text-xs text-txt-muted">{t('menuHint')}</p>
+                    <label className="flex min-h-11 items-center gap-1 text-sm text-txt-primary">
+                        <span className="shrink-0 w-8 flex justify-center">
+                            <input type="checkbox" checked={!requiredModeIds.length}
+                                onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />
+                        </span>
                         {t('alwaysShown')}
                     </label>
                     {options.length > 0 && <div data-drag-list className="mt-2">
@@ -223,23 +240,20 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             const option = options.find(item => item.id === slot);
                             if (!option) return null;
                             const inGroup = slot === reorder.dragging ? !!groupAbove(reorder.order, index, options, openGroup) : !!option.group;
-                            return <div key={option.id} data-drag-id={option.id} className={inGroup ? 'ml-3 border-l-2 border-brand-primary pl-1' : ''}>
-                            <div data-reveal className={`flex min-h-10 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
-                                {onOptionsChange && options.length > 1 && <span {...reorder.handleProps(option.id)}
-                                    role="button" aria-label={t('dragOrder', { name: option.name })} title={t('dragOrder', { name: option.name })}
-                                    className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted cursor-grab">
-                                    <GripVertical size={16} />
-                                </span>}
-                                <input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)} className="shrink-0 m-1"
-                                    onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
+                            return <div key={option.id} data-drag-id={option.id} className={inGroup ? 'ml-4 border-l-2 border-brand-primary pl-3' : ''}>
+                            <div data-reveal className={`flex min-h-11 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
+                                <span className="shrink-0 w-8 flex justify-center">
+                                    <input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}
+                                        onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
+                                </span>
                                 <span className="relative flex-1 min-w-0">
                                     <input aria-label={t('rename', { name: option.name })} value={drafts[option.id] ?? option.name} maxLength={60}
                                         data-mode-name={option.id}
                                         onChange={event => { setDrafts({ ...drafts, [option.id]: event.target.value }); setTaken(undefined); }}
                                         onBlur={() => void renameMode(option)}
                                         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                        className="w-full rounded border border-surface-border bg-modal-bg py-1.5 pl-2 pr-6 text-sm focus:border-brand-primary outline-none" />
-                                    <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-txt-muted" />
+                                        className="w-full rounded border border-surface-border bg-modal-bg py-2 pl-2 pr-7 text-sm focus:border-brand-primary outline-none" />
+                                    <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-txt-muted" />
                                 </span>
                                 {onOptionsChange && <>
                                     <button type="button" aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}
@@ -255,6 +269,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                         <Trash2 size={15} />
                                     </button>
                                 </>}
+                                {onOptionsChange && options.length > 1 && <span {...reorder.handleProps(option.id)}
+                                    role="button" aria-label={t('dragOrder', { name: option.name })} title={t('dragOrder', { name: option.name })}
+                                    className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted cursor-grab">
+                                    <GripVertical size={16} />
+                                </span>}
                             </div>
                             {taken === option.id && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateName')}</p>}
                             {deleting === option.id && renderDeleteAsk(option)}
@@ -269,8 +288,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             </button>
                         ))}
                     </div>
-                    {summary && <p aria-live="polite" className={`mt-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
-                </div>
+                    </div>
+                    {summary && <p aria-live="polite" className={`flex-none border-t border-surface-border px-4 py-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
+                    </div>
+                </div>,
+                document.body,
             )}
         </div>
     );

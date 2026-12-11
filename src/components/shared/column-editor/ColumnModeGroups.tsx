@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Pencil, Plus } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Ungroup } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import type { ModeGroup } from '../../../utils/scoreboardModes';
@@ -37,15 +37,15 @@ interface Props {
 const fieldClass = 'rounded border border-surface-border bg-modal-bg px-1 py-1 text-sm';
 
 /**
- * The title row of a group of modules in the module menu: it folds the group, renames it, adds a
- * module to it, and opens the group's settings (how many a game uses, and whether it may be left unchosen).
+ * The title row of a group of modules in the module menu: it folds the group, renames it, adds a module
+ * to it and dissolves it. An open group shows its settings (how many a game uses, and whether it may be
+ * left unchosen) under the title; a folded one shows them in short.
  */
 export default function ColumnModeGroupHeader({ group, options, busy, open, checked, onToggle, onAdd, onSave, onRenamed }: Props) {
     const t = useScoreboardModesTranslation();
     /** The name and count being typed; stored when the field is left. */
     const [name, setName] = useState<string>();
     const [pick, setPick] = useState<string>();
-    const [settings, setSettings] = useState(false);
 
     const rename = async () => {
         const typed = name?.trim();
@@ -64,38 +64,40 @@ export default function ColumnModeGroupHeader({ group, options, busy, open, chec
         await onSave(updateGroup(options, group.name, ({ groupPick: _pick, ...rest }) => next > 1 ? { ...rest, groupPick: next } : rest));
     };
 
+    /** Takes every member out of the group; the modules themselves stay. */
+    const ungroup = () => onSave(options.map(option => option.group === group.name ? withGroup(options, option, '') : option));
+
     const toggleOptional = () => onSave(updateGroup(options, group.name,
         ({ groupOptional: _optional, ...rest }) => group.optional ? rest : { ...rest, groupOptional: true }));
 
     const [before, after = ''] = t('groupPick').split('{n}');
     const summary = t('groupPickShort', { n: String(group.pick) }) + (group.optional ? ` · ${t('groupOptionalShort')}` : '');
     return <>
-        <div data-reveal className="flex min-h-10 items-center gap-1 rounded-lg">
+        <div data-reveal className="flex min-h-11 items-center gap-1">
             <button type="button" aria-expanded={open} aria-label={t('groupToggle', { group: group.name })} onClick={onToggle}
-                className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted">
-                <ChevronRight size={16} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+                className="shrink-0 w-8 h-10 flex items-center justify-center text-txt-muted">
+                <ChevronRight size={18} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
             </button>
             <span className="relative flex-1 min-w-0">
                 <input aria-label={t('groupRename', { group: group.name })} value={name ?? group.name} maxLength={60}
                     data-group-name={group.name} disabled={busy}
                     onChange={event => setName(event.target.value)}
                     onBlur={() => void rename()} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                    className="w-full rounded border border-surface-border bg-modal-bg py-1.5 pl-2 pr-6 text-sm font-bold focus:border-brand-primary outline-none" />
-                <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-txt-muted" />
+                    className="w-full rounded border border-surface-border bg-modal-bg py-2 pl-2 pr-7 text-sm font-bold focus:border-brand-primary outline-none" />
+                <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-txt-muted" />
             </span>
-            {!open && checked > 0 && <span className="shrink-0 text-[11px] font-bold text-brand-primary">{t('groupChecked', { n: String(checked) })}</span>}
-            <button type="button" aria-expanded={settings} aria-label={t('groupSettingsOf', { group: group.name })}
-                onClick={() => setSettings(!settings)}
-                className="shrink-0 max-w-[6rem] truncate rounded border border-surface-border px-1.5 py-0.5 text-[11px] text-txt-secondary">
-                {summary}
-            </button>
             <button type="button" aria-label={t('groupAddTo', { group: group.name })} title={t('groupAddTo', { group: group.name })}
                 disabled={busy} onClick={onAdd}
-                className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-brand-primary disabled:opacity-50">
-                <Plus size={16} />
+                className="shrink-0 w-10 h-10 flex items-center justify-center rounded-lg text-brand-primary disabled:opacity-50">
+                <Plus size={18} />
+            </button>
+            <button type="button" aria-label={t('groupUngroup', { group: group.name })} title={t('groupUngroup', { group: group.name })}
+                disabled={busy} onClick={() => void ungroup()}
+                className="shrink-0 w-10 h-10 flex items-center justify-center rounded-lg text-txt-muted hover:text-status-danger disabled:opacity-50">
+                <Ungroup size={17} />
             </button>
         </div>
-        {settings && <div data-reveal className="mb-1 ml-8 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-surface-alt px-2 py-1 text-sm text-txt-secondary">
+        {open ? <div data-reveal className="ml-9 mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-txt-secondary">
             <label className="flex items-center gap-1">
                 {before.trim()}
                 <input type="text" inputMode="numeric" aria-label={t('groupPickOf', { group: group.name })}
@@ -103,14 +105,16 @@ export default function ColumnModeGroupHeader({ group, options, busy, open, chec
                     onFocus={event => event.target.select()}
                     onChange={event => setPick(event.target.value)}
                     onBlur={() => void savePick()} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                    className={`${fieldClass} w-9 text-center text-txt-primary`} />
+                    className={`${fieldClass} w-10 text-center text-txt-primary`} />
                 {after.trim()}
             </label>
-            <label className="flex min-h-9 items-center gap-1">
+            <label className="flex min-h-10 items-center gap-1.5">
                 <input type="checkbox" checked={group.optional} disabled={busy} onChange={() => void toggleOptional()}
                     aria-label={t('groupOptionalOf', { group: group.name })} />
                 {t('groupOptional')}
             </label>
-        </div>}
+        </div> : <p className="ml-9 -mt-1 mb-1 text-xs text-txt-muted">
+            {summary}{checked > 0 && <span className="font-bold text-brand-primary"> · {t('groupChecked', { n: String(checked) })}</span>}
+        </p>}
     </>;
 }
