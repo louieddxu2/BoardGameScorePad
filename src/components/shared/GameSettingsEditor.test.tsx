@@ -27,22 +27,19 @@ it('stores each module’s BGG expansion IDs from the game settings, dropping wh
     ]);
 });
 
-it('puts modules into a group of alternatives, which can be marked as optional', async () => {
+it('stores only BGG IDs for modules and keeps their groups as they are', async () => {
     const template: GameTemplate = {
         id: 'board', name: 'Board', createdAt: 1, columns: [],
-        scoreboardModes: { options: [{ id: 'a', name: 'Bear A' }, { id: 'b', name: 'Bear B' }, { id: 'x', name: 'Other' }], columns: [] },
+        scoreboardModes: { options: [{ id: 'a', name: 'Bear A', group: 'Bear', groupPick: 2, groupOptional: true }, { id: 'x', name: 'Other' }], columns: [] },
     };
     const onSave = vi.fn();
     render(<LanguageProvider><GameSettingsEditor isOpen template={template} onSave={onSave} onClose={vi.fn()} /></LanguageProvider>);
-    fireEvent.change(screen.getByLabelText(/^Bear A Group/), { target: { value: 'Bear' } });
-    fireEvent.change(screen.getByLabelText(/^Bear B Group/), { target: { value: ' Bear ' } });
-    fireEvent.click(screen.getByLabelText('Bear Can be left unused'));
-    fireEvent.change(screen.getByLabelText('Bear Pick per game'), { target: { value: '2' } });
+    expect(screen.queryByLabelText(/Group/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Other BGG ID'), { target: { value: '385318' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     expect(onSave.mock.calls[0][0].scoreboardModes.options).toEqual([
-        { id: 'a', name: 'Bear A', group: 'Bear', groupOptional: true, groupPick: 2 },
-        { id: 'b', name: 'Bear B', group: 'Bear', groupOptional: true, groupPick: 2 },
-        { id: 'x', name: 'Other' },
+        { id: 'a', name: 'Bear A', group: 'Bear', groupPick: 2, groupOptional: true },
+        { id: 'x', name: 'Other', bggIds: ['385318'] },
     ]);
 });

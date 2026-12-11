@@ -142,3 +142,47 @@ it('does not scroll when a row pressed inside an edge zone only jitters, but doe
         vi.unstubAllGlobals();
     }
 });
+
+it('shows an item as always shown until a module is ticked, and clears the modules when that is ticked again', () => {
+    render(<Harness onOptionsChange={vi.fn(async () => true)} />);
+    const always = screen.getByRole('checkbox', { name: 'Always shown' });
+    expect(always).not.toBeChecked();
+    fireEvent.click(always);
+    expect(always).toBeChecked();
+    expect(screen.getByLabelText('Harbr')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Dragon'));
+    expect(always).not.toBeChecked();
+});
+
+it('puts modules into a group from the module menu and sets the group there', async () => {
+    const onOptionsChange = vi.fn(async () => true);
+    render(<Harness onOptionsChange={onOptionsChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Group of “Harbr”' }));
+    const field = screen.getByRole('combobox', { name: 'Group of “Harbr”' });
+    fireEvent.change(field, { target: { value: 'Sea' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(onOptionsChange).toHaveBeenLastCalledWith({
+        type: 'save', options: [{ id: 'harbor', name: 'Harbr', group: 'Sea' }, { id: 'dragon', name: 'Dragon' }],
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Group of “Dragon”' }));
+    const second = screen.getByRole('combobox', { name: 'Group of “Dragon”' });
+    fireEvent.change(second, { target: { value: 'Sea' } });
+    fireEvent.blur(second);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Group of “Dragon”' })).toHaveTextContent('Sea'));
+
+    const pick = screen.getByRole('textbox', { name: 'How many of “Sea” per game' });
+    fireEvent.change(pick, { target: { value: '2' } });
+    fireEvent.blur(pick);
+    await waitFor(() => expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'save', options: [
+        { id: 'harbor', name: 'Harbr', group: 'Sea', groupPick: 2 }, { id: 'dragon', name: 'Dragon', group: 'Sea', groupPick: 2 },
+    ] }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '“Sea” can be left unused' }));
+    const rename = screen.getByRole('textbox', { name: 'Name of group “Sea”' });
+    await waitFor(() => expect(rename).not.toBeDisabled());
+    fireEvent.change(rename, { target: { value: 'Ocean' } });
+    fireEvent.blur(rename);
+    await waitFor(() => expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'save', options: [
+        { id: 'harbor', name: 'Harbr', group: 'Ocean', groupPick: 2, groupOptional: true },
+        { id: 'dragon', name: 'Dragon', group: 'Ocean', groupPick: 2, groupOptional: true },
+    ] }));
+});
