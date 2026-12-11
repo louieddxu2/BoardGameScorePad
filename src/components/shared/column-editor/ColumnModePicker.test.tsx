@@ -153,39 +153,36 @@ it('shows an item as always shown until a module is ticked, and clears the modul
     expect(always).not.toBeChecked();
 });
 
-it('puts modules into a group from the module menu and sets the group there', async () => {
+it('adds a group with one tap, folds the other groups, and sets the group from its title row', async () => {
     const onOptionsChange = vi.fn(async () => true);
     render(<Harness onOptionsChange={onOptionsChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Group of “Harbr”' }));
-    const field = screen.getByRole('combobox', { name: 'Group of “Harbr”' });
-    fireEvent.change(field, { target: { value: 'Sea' } });
-    fireEvent.blur(field);
-    await waitFor(() => expect(onOptionsChange).toHaveBeenLastCalledWith({
-        type: 'save', options: [{ id: 'harbor', name: 'Harbr', group: 'Sea' }, { id: 'dragon', name: 'Dragon' }],
-    }));
-    fireEvent.click(screen.getByRole('button', { name: 'Group of “Dragon”' }));
-    const second = screen.getByRole('combobox', { name: 'Group of “Dragon”' });
-    fireEvent.change(second, { target: { value: 'Sea' } });
-    fireEvent.blur(second);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Group of “Dragon”' })).toHaveTextContent('Sea'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add group' }));
+    const name = await screen.findByRole('textbox', { name: 'Name of group “Group 1”' });
+    await waitFor(() => expect(name).toHaveFocus());
+    fireEvent.change(name, { target: { value: 'Sea' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name of group “Sea”' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('aria-expanded', 'true');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Add a module to “Sea”' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Name of “Module 4”' })).toHaveFocus());
+    const saved = () => (onOptionsChange.mock.lastCall as unknown as [{ options: { name: string; group?: string }[] }])[0].options;
+    expect(saved().map(option => [option.name, option.group])).toEqual([
+        ['Harbr', undefined], ['Dragon', undefined], ['Module 3', 'Sea'], ['Module 4', 'Sea'],
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Settings of “Sea”' }));
     const pick = screen.getByRole('textbox', { name: 'How many of “Sea” per game' });
     fireEvent.change(pick, { target: { value: '2' } });
     fireEvent.blur(pick);
-    await waitFor(() => expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'save', options: [
-        { id: 'harbor', name: 'Harbr', group: 'Sea', groupPick: 2 }, { id: 'dragon', name: 'Dragon', group: 'Sea', groupPick: 2 },
-    ] }));
+    await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
     fireEvent.click(screen.getByRole('checkbox', { name: '“Sea” can be left unused' }));
-    const rename = screen.getByRole('textbox', { name: 'Name of group “Sea”' });
-    await waitFor(() => expect(rename).not.toBeDisabled());
-    fireEvent.change(rename, { target: { value: 'Ocean' } });
-    fireEvent.blur(rename);
-    await waitFor(() => expect(onOptionsChange).toHaveBeenLastCalledWith({ type: 'save', options: [
-        { id: 'harbor', name: 'Harbr', group: 'Ocean', groupPick: 2, groupOptional: true },
-        { id: 'dragon', name: 'Dragon', group: 'Ocean', groupPick: 2, groupOptional: true },
-    ] }));
-});
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Settings of “Sea”' })).toHaveTextContent('Pick 2 · optional'));
 
+    fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
+    expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
+    expect(screen.getByText('1 ticked')).toBeInTheDocument();
+});
 it('adds a module with one tap and puts the cursor in its name, ready to be typed over', async () => {
     const onOptionsChange = vi.fn(async () => true);
     render(<Harness onOptionsChange={onOptionsChange} />);

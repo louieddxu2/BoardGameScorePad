@@ -3,9 +3,10 @@ import { GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
-import { normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
+import { getModeGroups, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
 import { useDragOrder } from './useDragOrder';
-import ColumnModeGroups, { withGroup } from './ColumnModeGroups';
+import ColumnModeGroupHeader, { withGroup } from './ColumnModeGroups';
+import { GROUP_SLOT, dropModes, groupAbove, visibleSlots } from './modeSlots';
 
 export interface ColumnModeAssignment {
     options: ScoreboardMode[];
@@ -41,7 +42,6 @@ const revealIn = (box: HTMLElement, block: HTMLElement) => {
     else if (bottom > box.scrollTop) box.scrollTop = Math.min(bottom, top);
 };
 
-const inputClass = 'w-full rounded border border-surface-border bg-modal-bg p-2';
 const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 
 export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, onOptionsChange, countRows }: Props) {
@@ -51,12 +51,12 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     /** The expansion whose delete asks first, because rows depend on it; and one whose new name was taken. */
     const [deleting, setDeleting] = useState<string>();
     const [taken, setTaken] = useState<string>();
-    /** The module whose group is being typed, and what is typed. */
-    const [grouping, setGrouping] = useState<{ id: string; value: string }>();
-    /** A module just added, whose name field takes the focus so it can be named straight away. */
+    /** A module or group just added, whose name field takes the focus so it can be named straight away. */
     const [naming, setNaming] = useState<string>();
     const [busy, setBusy] = useState(false);
     const { options, requiredModeIds } = assignment;
+    /** The one group unfolded in the list; at first the one this item is ticked in. */
+    const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
     const popupRef = useRef<HTMLDivElement>(null);
     const focusedBlock = useRef<HTMLElement | null>(null);
     const [visibleHeight, setVisibleHeight] = useState<number>();
@@ -81,11 +81,13 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         };
     }, [open]);
 
+    const groups = getModeGroups(options);
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
 
     useEffect(() => {
         if (!naming) return;
-        const field = popupRef.current?.querySelector<HTMLInputElement>(`[data-mode-name="${naming}"]`);
+        const [key, value] = naming.startsWith(GROUP_SLOT) ? ['groupName', naming.slice(GROUP_SLOT.length)] : ['modeName', naming];
+        const field = [...popupRef.current?.querySelectorAll<HTMLInputElement>('input') ?? []].find(input => input.dataset[key] === value);
         if (!field) return;
         setNaming(undefined);
         field.focus();
@@ -102,15 +104,37 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         return saved;
     };
 
-    /** Adds a module with a placeholder name and puts the cursor in its name, ready to be typed over. */
-    const addMode = async () => {
+    const newModule = (): ScoreboardMode => {
         let count = options.length + 1;
         while (takenName(t('newModeName', { n: String(count) }))) count += 1;
-        const option = { id: generateId(), name: t('newModeName', { n: String(count) }) };
-        const nextOptions = [...options, option];
-        if (await commit({ type: 'save', options: nextOptions },
-            { options: nextOptions, requiredModeIds: toggleMode(nextOptions, requiredModeIds, option.id) })) {
+        return { id: generateId(), name: t('newModeName', { n: String(count) }) };
+    };
+
+    /** Stores a new module, ticked for this item, at `index` of the list. */
+    const insertMode = (option: ScoreboardMode, index: number) => {
+        const nextOptions = [...options.slice(0, index), option, ...options.slice(index)];
+        return commit({ type: 'save', options: nextOptions },
+            { options: nextOptions, requiredModeIds: toggleMode(nextOptions, requiredModeIds, option.id) });
+    };
+
+    /** Adds a module with a placeholder name, last in `group` or out of all groups, and puts the cursor in its name. */
+    const addMode = async (group?: string) => {
+        const option = group ? withGroup(options, newModule(), group) : newModule();
+        const last = group ? options.map(item => item.group).lastIndexOf(group) : -1;
+        if (await insertMode(option, last >= 0 ? last + 1 : options.length)) {
+            if (group) setOpenGroup(group);
             setNaming(option.id);
+        }
+    };
+
+    /** Adds a group holding one new module, unfolds it and puts the cursor in the group's name. */
+    const addGroup = async () => {
+        let count = groups.length + 1;
+        while (options.some(option => option.group === t('newGroupName', { n: String(count) }))) count += 1;
+        const group = t('newGroupName', { n: String(count) });
+        if (await insertMode({ ...newModule(), group }, options.length)) {
+            setOpenGroup(group);
+            setNaming(GROUP_SLOT + group);
         }
     };
 
@@ -132,15 +156,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         clear();
     };
 
-    /** Stores the group typed for a module; an empty name takes it out of its group. */
-    const assignGroup = async (option: ScoreboardMode) => {
-        if (!grouping || grouping.id !== option.id) return;
-        const group = grouping.value.trim();
-        setGrouping(undefined);
-        if (group === (option.group ?? '')) return;
-        await saveOptions(options.map(item => item.id === option.id ? withGroup(options, item, group) : item));
-    };
-    const groupNames = [...new Set(options.flatMap(option => option.group ? [option.group] : []))];
 
     const toggleInBase = (option: ScoreboardMode) => saveOptions(options.map(item => {
         if (item.id !== option.id) return item;
@@ -156,10 +171,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         }
     };
 
-    /** Stores the order the expansions were dragged into; it is the order of the bar below the grid. */
-    const reorder = useDragOrder(options.map(option => option.id), ids => {
-        return saveOptions(ids.map(id => options.find(option => option.id === id)!));
-    });
+    /**
+     * Stores the order the modules were dragged into (it is the order of the bar below the grid); a module
+     * dropped under the open group's title or one of its members joins that group, anywhere else it leaves it.
+     */
+    const reorder = useDragOrder(visibleSlots(options, openGroup), (order, moved) => saveOptions(dropModes(options, order, moved, openGroup)));
 
     const renderDeleteAsk = (option: ScoreboardMode) => (
         <div className="mb-1 flex flex-col gap-2 rounded-lg bg-surface-alt p-2 text-sm">
@@ -193,7 +209,21 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         {t('alwaysShown')}
                     </label>
                     {options.length > 0 && <div data-drag-list className="mt-2">
-                        {reorder.order.map(id => options.find(option => option.id === id)).filter(option => !!option).map(option => <div key={option.id} data-drag-id={option.id}>
+                        {reorder.order.map((slot, index) => {
+                            if (slot.startsWith(GROUP_SLOT)) {
+                                const group = groups.find(item => GROUP_SLOT + item.name === slot);
+                                return group && <div key={slot} data-drag-id={slot}>
+                                    <ColumnModeGroupHeader group={group} options={options} busy={busy} open={openGroup === group.name}
+                                        checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
+                                        onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
+                                        onAdd={() => void addMode(group.name)} onSave={saveOptions}
+                                        onRenamed={name => setOpenGroup(open => open === group.name ? name : open)} />
+                                </div>;
+                            }
+                            const option = options.find(item => item.id === slot);
+                            if (!option) return null;
+                            const inGroup = slot === reorder.dragging ? !!groupAbove(reorder.order, index, options, openGroup) : !!option.group;
+                            return <div key={option.id} data-drag-id={option.id} className={inGroup ? 'ml-3 border-l-2 border-brand-primary pl-1' : ''}>
                             <div data-reveal className={`flex min-h-10 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
                                 {onOptionsChange && options.length > 1 && <span {...reorder.handleProps(option.id)}
                                     role="button" aria-label={t('dragOrder', { name: option.name })} title={t('dragOrder', { name: option.name })}
@@ -212,14 +242,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-txt-muted" />
                                 </span>
                                 {onOptionsChange && <>
-                                    <button type="button" aria-expanded={grouping?.id === option.id} disabled={busy}
-                                        aria-label={t('groupOf', { name: option.name })} title={t('groupOf', { name: option.name })}
-                                        onClick={() => setGrouping(grouping?.id === option.id ? undefined : { id: option.id, value: option.group ?? '' })}
-                                        className={`shrink-0 max-w-[5rem] truncate rounded border px-1.5 py-0.5 text-[11px] ${option.group
-                                            ? 'border-surface-border text-txt-primary'
-                                            : 'border-dashed border-surface-border text-txt-muted'}`}>
-                                        {option.group ?? t('groupTag')}
-                                    </button>
                                     <button type="button" aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}
                                         onClick={() => void toggleInBase(option)}
                                         className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] ${option.inBase
@@ -234,24 +256,19 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     </button>
                                 </>}
                             </div>
-                            {grouping?.id === option.id && <div data-reveal className="mb-1 pl-8">
-                                <input autoFocus list={`mode-groups-${option.id}`} aria-label={t('groupOf', { name: option.name })}
-                                    value={grouping.value} maxLength={60} placeholder={t('groupPlaceholder')}
-                                    onChange={event => setGrouping({ id: option.id, value: event.target.value })}
-                                    onBlur={() => void assignGroup(option)}
-                                    onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                    className={inputClass} />
-                                <datalist id={`mode-groups-${option.id}`}>{groupNames.map(group => <option key={group} value={group} />)}</datalist>
-                            </div>}
                             {taken === option.id && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateName')}</p>}
                             {deleting === option.id && renderDeleteAsk(option)}
-                        </div>)}
+                        </div>;
+                        })}
                     </div>}
-                    <button type="button" disabled={busy} onClick={addMode}
-                        className="mt-2 w-full flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-brand-primary font-bold disabled:opacity-50">
-                        <Plus size={16} />{t('create')}
-                    </button>
-                    {onOptionsChange && <ColumnModeGroups options={options} busy={busy} onSave={saveOptions} />}
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                        {[{ label: t('create'), add: () => void addMode() }, { label: t('createGroup'), add: () => void addGroup() }].map(({ label, add }) => (
+                            <button key={label} type="button" disabled={busy} onClick={add}
+                                className="flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold disabled:opacity-50">
+                                <Plus size={16} />{label}
+                            </button>
+                        ))}
+                    </div>
                     {summary && <p aria-live="polite" className={`mt-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
                 </div>
             )}

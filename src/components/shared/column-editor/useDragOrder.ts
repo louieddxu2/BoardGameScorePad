@@ -19,7 +19,7 @@ type Drag = { id: string; order: string[]; list: HTMLElement; startY: number; y:
  * the finger near the top or bottom of the `data-drag-scroll` box keeps scrolling it, once the finger
  * has moved toward that edge.
  */
-export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) => void | Promise<unknown>) {
+export function useDragOrder(ids: readonly string[], onDrop: (order: string[], moved: string) => void | Promise<unknown>) {
     const [order, setOrder] = useState<string[] | null>(null);
     const drag = useRef<Drag | null>(null);
 
@@ -71,7 +71,7 @@ export function useDragOrder(ids: readonly string[], onDrop: (order: string[]) =
         const current = drag.current;
         drag.current = null;
         if (current) stopScrolling(current);
-        if (commit && current && current.order.some((id, index) => id !== ids[index])) await onDrop(current.order);
+        if (commit && current && current.order.some((id, index) => id !== ids[index])) await onDrop(current.order, current.id);
         setOrder(null);
     };
 
