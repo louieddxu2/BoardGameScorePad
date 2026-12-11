@@ -32,17 +32,21 @@ export function groupAbove(slots: readonly string[], index: number, options: rea
     return options.find(option => option.id === above)?.group === open ? open : undefined;
 }
 
-/** The module list after `moved` was dropped among the shown rows; it joins or leaves the open group by where it landed. */
+/**
+ * The module list after `moved` was dropped among the shown rows. A module joins or leaves the open group
+ * by where it landed; a group's title row brings all its members along.
+ */
 export function dropModes(options: readonly ScoreboardMode[], slots: readonly string[], moved: string, open?: string): ScoreboardMode[] {
     const option = options.find(item => item.id === moved);
-    if (!option) return [...options];
-    const target = groupAbove(slots, slots.indexOf(moved), options, open) ?? '';
-    const placed = target === (option.group ?? '') ? option : withGroup(options, option, target);
+    const target = option ? groupAbove(slots, slots.indexOf(moved), options, open) ?? '' : '';
+    const placed = !option || target === (option.group ?? '') ? option : withGroup(options, option, target);
     return slots.flatMap(slot => {
         if (slot.startsWith(GROUP_SLOT)) {
             const name = slot.slice(GROUP_SLOT.length);
             return name === open ? [] : options.filter(item => item.group === name && item.id !== moved);
         }
-        return slot === moved ? [placed] : options.filter(item => item.id === slot);
+        if (slot === moved && placed) return [placed];
+        // Members of a folded group come with its title row.
+        return options.filter(item => item.id === slot && (!item.group || item.group === open));
     });
 }

@@ -28,4 +28,9 @@ describe('module menu rows', () => {
         const next = dropModes(options, [GROUP_SLOT + 'B', 'a', 'c'], 'a');
         expect(next).toEqual([options[1], options[3], options[0], options[2]]);
     });
+
+    it('moves a whole group with its title row, also when its members were still listed as it folded', () => {
+        expect(dropModes(options, ['a', 'c', GROUP_SLOT + 'B'], GROUP_SLOT + 'B')).toEqual([options[0], options[2], options[1], options[3]]);
+        expect(dropModes(options, ['a', 'b1', 'b2', 'c', GROUP_SLOT + 'B'], GROUP_SLOT + 'B')).toEqual([options[0], options[2], options[1], options[3]]);
+    });
 });

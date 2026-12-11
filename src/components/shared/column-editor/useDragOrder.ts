@@ -30,14 +30,16 @@ export function useDragOrder(ids: readonly string[], onDrop: (order: string[], m
 
     useEffect(() => () => { if (drag.current) stopScrolling(drag.current); }, []);
 
-    // The held row goes before the first other row whose middle is below the finger.
+    // The held row goes before the first other row whose middle is below the finger. Rows that left the
+    // list once the drag began (a group folded to move as one row) leave the order too.
     const place = (current: Drag) => {
         const others = [...current.list.querySelectorAll<HTMLElement>('[data-drag-id]')].filter(row => row.dataset.dragId !== current.id);
+        const shown = new Set(others.map(row => row.dataset.dragId));
         const index = others.filter(row => {
             const rect = row.getBoundingClientRect();
             return rect.top + rect.height / 2 < current.y;
         }).length;
-        const rest = current.order.filter(item => item !== current.id);
+        const rest = current.order.filter(item => item !== current.id && shown.has(item));
         const next = [...rest.slice(0, index), current.id, ...rest.slice(index)];
         if (next.some((item, position) => item !== current.order[position])) {
             current.order = next;

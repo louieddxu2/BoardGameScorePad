@@ -180,7 +180,8 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Pick 2 · optional/)).toHaveTextContent('Pick 2 · optional · 1 ticked');
+    expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('title', '1 ticked');
+    expect(screen.getByRole('textbox', { name: 'How many of “Sea” per game' })).toHaveValue('2');
 
     fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));
     await waitFor(() => expect(saved().map(option => option.group)).toEqual([undefined, undefined, undefined, undefined]));

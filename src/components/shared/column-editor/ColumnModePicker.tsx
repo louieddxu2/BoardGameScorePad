@@ -180,6 +180,16 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
      */
     const reorder = useDragOrder(visibleSlots(options, openGroup), (order, moved) => saveOptions(dropModes(options, order, moved, openGroup)));
 
+    /** A drag handle for a row; `beforeDrag` runs as it is pressed (a group folds, so it moves as one row). */
+    const renderHandle = (slot: string, label: string, beforeDrag?: () => void) => {
+        const props = reorder.handleProps(slot);
+        return <span {...props} onPointerDown={event => { beforeDrag?.(); props.onPointerDown(event); }}
+            role="button" aria-label={label} title={label}
+            className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted cursor-grab">
+            <GripVertical size={16} />
+        </span>;
+    };
+
     const renderDeleteAsk = (option: ScoreboardMode) => (
         <div className="mb-1 flex flex-col gap-2 rounded-lg bg-surface-alt p-2 text-sm">
             <p>{t('deleteAsk', { name: option.name, count: String(countRows?.(option.id) ?? 0) })}</p>
@@ -241,11 +251,13 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                         onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
                                         onAdd={() => void addMode(group.name)} onSave={saveOptions}
                                         onRenamed={name => setOpenGroup(open => open === group.name ? name : open)}
-                                        handleSpace={!!onOptionsChange && options.length > 1} />
+                                        handle={onOptionsChange && reorder.order.length > 1 ? renderHandle(slot, t('dragOrder', { name: group.name }),
+                                            () => { if (openGroup === group.name) setOpenGroup(undefined); }) : undefined} />
                                 </div>;
                             }
                             const option = options.find(item => item.id === slot);
-                            if (!option) return null;
+                            // A folded group's members leave the list, also while it is folded for a drag.
+                            if (!option || (option.group && option.group !== openGroup && slot !== reorder.dragging)) return null;
                             const inGroup = slot === reorder.dragging ? !!groupAbove(reorder.order, index, options, openGroup) : !!option.group;
                             return <div key={option.id} data-drag-id={option.id} className={inGroup ? 'ml-4 border-l-2 border-brand-primary pl-3' : ''}>
                             <div data-reveal className={`flex min-h-11 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
@@ -276,11 +288,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                         <Trash2 size={15} />
                                     </button>
                                 </>}
-                                {onOptionsChange && options.length > 1 && <span {...reorder.handleProps(option.id)}
-                                    role="button" aria-label={t('dragOrder', { name: option.name })} title={t('dragOrder', { name: option.name })}
-                                    className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted cursor-grab">
-                                    <GripVertical size={16} />
-                                </span>}
+                                {onOptionsChange && reorder.order.length > 1 && renderHandle(option.id, t('dragOrder', { name: option.name }))}
                             </div>
                             {taken === option.id && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateName')}</p>}
                             {deleting === option.id && renderDeleteAsk(option)}
