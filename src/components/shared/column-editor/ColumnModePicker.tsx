@@ -217,7 +217,13 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         focusedBlock.current = block;
                         if (block && popupRef.current) revealIn(popupRef.current, block);
                     }}>
-                    <p className="px-1 pb-1 text-xs text-txt-muted">{t('menuHint')}</p>
+                    <div className="flex items-center justify-between gap-2 pl-1">
+                        <p className="text-xs text-txt-muted">{t('menuHint')}</p>
+                        <button type="button" disabled={busy} onClick={() => void addGroup()}
+                            className="shrink-0 flex items-center gap-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-bold text-brand-primary disabled:opacity-50">
+                            <Plus size={14} />{t('createGroup')}
+                        </button>
+                    </div>
                     <label className="flex min-h-11 items-center gap-1 text-sm text-txt-primary">
                         <span className="shrink-0 w-8 flex justify-center">
                             <input type="checkbox" checked={!requiredModeIds.length}
@@ -234,7 +240,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                         checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
                                         onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
                                         onAdd={() => void addMode(group.name)} onSave={saveOptions}
-                                        onRenamed={name => setOpenGroup(open => open === group.name ? name : open)} />
+                                        onRenamed={name => setOpenGroup(open => open === group.name ? name : open)}
+                                        handleSpace={!!onOptionsChange && options.length > 1} />
                                 </div>;
                             }
                             const option = options.find(item => item.id === slot);
@@ -258,7 +265,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                 {onOptionsChange && <>
                                     <button type="button" aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}
                                         onClick={() => void toggleInBase(option)}
-                                        className={`shrink-0 rounded border px-1.5 py-0.5 text-[11px] ${option.inBase
+                                        className={`shrink-0 w-12 rounded border py-1 text-center text-[11px] ${option.inBase
                                             ? 'border-brand-primary bg-brand-primary text-txt-on-color font-bold'
                                             : 'border-dashed border-surface-border text-txt-muted'}`}>
                                         {t('baseTag')}
@@ -280,14 +287,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         </div>;
                         })}
                     </div>}
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                        {[{ label: t('create'), add: () => void addMode() }, { label: t('createGroup'), add: () => void addGroup() }].map(({ label, add }) => (
-                            <button key={label} type="button" disabled={busy} onClick={add}
-                                className="flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold disabled:opacity-50">
-                                <Plus size={16} />{label}
-                            </button>
-                        ))}
-                    </div>
+                    <button type="button" disabled={busy} onClick={() => void addMode()}
+                        className="mt-2 w-full flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold disabled:opacity-50">
+                        <Plus size={16} />{t('create')}
+                    </button>
                     </div>
                     {summary && <p aria-live="polite" className={`flex-none border-t border-surface-border px-4 py-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
                     </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Pencil, Plus, Ungroup } from 'lucide-react';
+import { ChevronRight, Pencil, Plus } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import type { ModeGroup } from '../../../utils/scoreboardModes';
@@ -32,6 +32,8 @@ interface Props {
     onAdd: () => void;
     onSave: (options: ScoreboardMode[]) => Promise<boolean>;
     onRenamed: (name: string) => void;
+    /** Keeps the room of the module rows' drag handles, so the buttons on the right line up with theirs. */
+    handleSpace: boolean;
 }
 
 const fieldClass = 'rounded border border-surface-border bg-modal-bg px-1 py-1 text-sm';
@@ -41,7 +43,7 @@ const fieldClass = 'rounded border border-surface-border bg-modal-bg px-1 py-1 t
  * to it and dissolves it. An open group shows its settings (how many a game uses, and whether it may be
  * left unchosen) under the title; a folded one shows them in short.
  */
-export default function ColumnModeGroupHeader({ group, options, busy, open, checked, onToggle, onAdd, onSave, onRenamed }: Props) {
+export default function ColumnModeGroupHeader({ group, options, busy, open, checked, onToggle, onAdd, onSave, onRenamed, handleSpace }: Props) {
     const t = useScoreboardModesTranslation();
     /** The name and count being typed; stored when the field is left. */
     const [name, setName] = useState<string>();
@@ -88,14 +90,15 @@ export default function ColumnModeGroupHeader({ group, options, busy, open, chec
             </span>
             <button type="button" aria-label={t('groupAddTo', { group: group.name })} title={t('groupAddTo', { group: group.name })}
                 disabled={busy} onClick={onAdd}
-                className="shrink-0 w-10 h-10 flex items-center justify-center rounded-lg text-brand-primary disabled:opacity-50">
-                <Plus size={18} />
+                className="shrink-0 w-12 flex items-center justify-center gap-0.5 rounded border border-brand-primary py-1 text-[11px] font-bold text-brand-primary disabled:opacity-50">
+                <Plus size={12} />{t('groupAddShort')}
             </button>
             <button type="button" aria-label={t('groupUngroup', { group: group.name })} title={t('groupUngroup', { group: group.name })}
                 disabled={busy} onClick={() => void ungroup()}
-                className="shrink-0 w-10 h-10 flex items-center justify-center rounded-lg text-txt-muted hover:text-status-danger disabled:opacity-50">
-                <Ungroup size={17} />
+                className="shrink-0 w-9 h-9 flex items-center justify-center disabled:opacity-50">
+                <span className="rounded border border-dashed border-surface-border px-1 py-1 text-[11px] text-txt-muted hover:text-status-danger">{t('groupUngroupShort')}</span>
             </button>
+            {handleSpace && <span aria-hidden className="shrink-0 w-7" />}
         </div>
         {open ? <div data-reveal className="ml-9 mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-txt-secondary">
             <label className="flex items-center gap-1">
