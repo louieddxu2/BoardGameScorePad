@@ -217,20 +217,20 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         focusedBlock.current = block;
                         if (block && popupRef.current) revealIn(popupRef.current, block);
                     }}>
-                    <div className="flex items-center justify-between gap-2 pl-1">
-                        <p className="text-xs text-txt-muted">{t('menuHint')}</p>
+                    <p className="pl-1 text-xs text-txt-muted">{t('menuHint')}</p>
+                    <div className="flex min-h-11 items-center justify-between gap-2">
+                        <label className="flex flex-1 min-w-0 min-h-11 items-center gap-1 text-sm text-txt-primary">
+                            <span className="shrink-0 w-8 flex justify-center">
+                                <input type="checkbox" checked={!requiredModeIds.length}
+                                    onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />
+                            </span>
+                            {t('alwaysShown')}
+                        </label>
                         <button type="button" disabled={busy} onClick={() => void addGroup()}
                             className="shrink-0 flex items-center gap-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-bold text-brand-primary disabled:opacity-50">
                             <Plus size={14} />{t('createGroup')}
                         </button>
                     </div>
-                    <label className="flex min-h-11 items-center gap-1 text-sm text-txt-primary">
-                        <span className="shrink-0 w-8 flex justify-center">
-                            <input type="checkbox" checked={!requiredModeIds.length}
-                                onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />
-                        </span>
-                        {t('alwaysShown')}
-                    </label>
                     {options.length > 0 && <div data-drag-list className="mt-2">
                         {reorder.order.map((slot, index) => {
                             if (slot.startsWith(GROUP_SLOT)) {
