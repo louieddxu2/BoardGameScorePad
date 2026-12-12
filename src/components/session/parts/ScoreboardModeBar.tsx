@@ -50,7 +50,7 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
     const t = useScoreboardModesTranslation();
     /** The open group menu: the place it changes is held by `fromId` (empty for a free place). */
     const [menu, setMenu] = useState<{ group: ModeGroup; fromId: string; anchor: UpwardSelectMenuAnchor }>();
-    // "Base game" is the base setup: the expansions marked as part of it, or none.
+    // "Default" is the base setup: the modules marked as part of it, or none.
     const isBase = sameModeSet(selected, getBaseModeIds(options));
     // Modules switched on and off share the first line. Groups that pick one module share a line of
     // their own below it (or join the first line when nothing else is there), and a group that uses
