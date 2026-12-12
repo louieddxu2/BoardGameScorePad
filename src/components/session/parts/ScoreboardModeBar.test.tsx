@@ -24,10 +24,10 @@ it('shows a group of alternatives as one chip that opens a menu of its modules',
     const { onSelectGroup } = renderBar(['bearA']);
     const chips = screen.getAllByRole('button').map(button => button.textContent);
     // Modules switched on and off come first; the pick-one groups share the next line.
-    expect(chips).toEqual(['Base', 'Harbor', 'Bear A', 'Fox']);
+    expect(chips).toEqual(['Default', 'Harbor', 'Bear A', 'Fox']);
     const lines = screen.getByRole('group', { name: 'Modules for this game' }).children;
     expect([...lines].map(line => [...line.querySelectorAll('button')].map(button => button.textContent)))
-        .toEqual([['Base', 'Harbor'], ['Bear A', 'Fox']]);
+        .toEqual([['Default', 'Harbor'], ['Bear A', 'Fox']]);
     fireEvent.click(screen.getByRole('button', { name: 'Bear A' }));
     expect(screen.queryByText('None')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bear B' }));
@@ -53,7 +53,7 @@ it('shows one button per place of a several-member group, in item order, offerin
     render(<LanguageProvider><ScoreboardModeBar options={venues} selected={['bistro', 'banca']} readOnly={false}
         itemRanks={new Map([['banca', 0], ['bistro', 5]])}
         onSelect={vi.fn()} onSelectGroup={onSelectGroup} /></LanguageProvider>);
-    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Base', 'Banca', 'Bistro', 'Venue']);
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Default', 'Banca', 'Bistro', 'Venue']);
     // The several-pick group sits on a line of its own, headed by its name.
     expect(screen.getByRole('group', { name: 'Venue' }).querySelectorAll('button')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Venue: Bistro' }));
