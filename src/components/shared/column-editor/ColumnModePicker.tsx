@@ -227,7 +227,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         focusedBlock.current = block;
                         if (block && popupRef.current) revealIn(popupRef.current, block);
                     }}>
-                    <p className="pl-1 text-xs text-txt-muted">{t('menuHint')}</p>
                     <div className="flex min-h-11 items-center justify-between gap-2">
                         <label className="flex flex-1 min-w-0 min-h-11 items-center gap-1 text-sm text-txt-primary">
                             <span className="shrink-0 w-8 flex justify-center">
