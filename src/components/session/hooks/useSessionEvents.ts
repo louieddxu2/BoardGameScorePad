@@ -19,21 +19,21 @@ import { useTitleRenameCascade } from './useTitleRenameCascade';
 import { useTitleEditTapGuard } from './useTitleEditTapGuard';
 import { makeBlankItemName, makeCopyName } from '../../../utils/copyName';
 import { getDefinedColumns } from '../../../utils/scoreboardModes';
-import type { ColumnModeAssignment, ModeOptionsChange } from '../../shared/column-editor/ColumnModePicker';
-import { deleteModeOption, saveModeColumn, saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
+import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
+import { saveModeColumn, saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
 
 interface SessionViewProps {
   session: GameSession;
   template: GameTemplate;
   inputTemplate?: GameTemplate;
   canConfigureModes?: boolean;
-  /** Called after an item is saved under expansions, so they can be turned on for this play. */
-  onModesAssigned?: (ids: string[]) => Promise<void>;
+  /** Called after an item is saved under expansions, so they can be turned on for this play; gets what the save returned. */
+  onModesAssigned?: (ids: string[], saved?: { template: GameTemplate; session: GameSession | null }) => Promise<void>;
   savedPlayers: SavedListItem[]; // Renamed
   allSavedPlayers?: SavedListItem[];
   onUpdateSession: (session: GameSession) => void;
   // SessionView resolves to the saved (possibly forked) template; read-only views return nothing.
-  onUpdateTemplate: (template: GameTemplate) => void | Promise<unknown>;
+  onUpdateTemplate: (template: GameTemplate) => void | Promise<{ template: GameTemplate; session: GameSession | null } | void>;
   onUpdateSavedPlayer: (name: string, uuid?: string) => void; // Renamed
   onExit: () => void;
   onResetScores: () => void;
@@ -339,11 +339,12 @@ export const useSessionEvents = (
   const handleSaveColumn = async (updates: Partial<ScoreColumn>, assignment?: ColumnModeAssignment) => {
     if (!uiState.editingColumn) return;
     const colId = uiState.editingColumn.id;
-    const modeEdit = assignment && (assignment.requiredModeIds.length > 0 || !template.columns.some(col => col.id === colId));
-    if (modeEdit) {
+    // A board with modules stores the item and the module list edited with it in one save.
+    if (assignment && (template.scoreboardModes || assignment.options.length)) {
       try {
-        await onUpdateTemplate(saveModeColumn(template, uiState.editingColumn, updates, assignment));
-        void props.onModesAssigned?.(assignment.requiredModeIds);
+        const board = saveModeOptions(template, assignment.options, colId);
+        const saved = await onUpdateTemplate(saveModeColumn(board, uiState.editingColumn, updates, assignment));
+        void props.onModesAssigned?.(assignment.requiredModeIds, saved || undefined);
         setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
       } catch {
         showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
@@ -391,20 +392,6 @@ export const useSessionEvents = (
 
     onUpdateTemplate(nextTemplate);
     setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
-  };
-
-  /** Expansion list edits from the editor's picker are stored at once, apart from the row being edited. */
-  const handleModeOptionsChange = async (change: ModeOptionsChange): Promise<GameTemplate | undefined> => {
-    const next = change.type === 'save'
-      ? saveModeOptions(template, change.options)
-      : deleteModeOption(template, change.id);
-    try {
-      await onUpdateTemplate(next);
-      return next;
-    } catch {
-      showToast({ message: modeEditor.error('saveFailed'), type: 'error' });
-      return undefined;
-    }
   };
 
   /** Removes the row wherever it is stored (base game or an expansion) and closes the editor. */
@@ -532,7 +519,6 @@ export const useSessionEvents = (
     handlePlayerNameSubmit,
     handleSaveColumn,
     handleDeleteColumn,
-    handleModeOptionsChange,
     describeModeAssignment: modeEditor.describe,
     handleAddBlankColumn,
     handleCopyColumns,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deleteModeOption, saveModeColumn, saveModeOptions } from '../components/session/hooks/useScoreboardModeEditing';
+import { saveModeColumn, saveModeOptions } from '../components/session/hooks/useScoreboardModeEditing';
 import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
@@ -185,7 +185,7 @@ describe('scoreboard expansions', () => {
         expect(renamed.scoreboardModes!.options[0].name).toBe('Harbor');
         expect(renamed.scoreboardModes!.columns).toEqual(board.scoreboardModes!.columns);
 
-        const removed = deleteModeOption(board, 'a');
+        const removed = saveModeOptions(board, options.filter(option => option.id !== 'a'));
         expect(removed.scoreboardModes!.options.map(option => option.id)).toEqual(['b', 'c', 'd']);
         expect(removed.columns).toEqual([shards]);
         expect(removed.scoreboardModes!.columns.some(entry => entry.requiredModeIds.includes('a'))).toBe(false);

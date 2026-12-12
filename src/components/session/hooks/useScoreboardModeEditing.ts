@@ -60,23 +60,22 @@ function renameReplacements(
     return conditional.map(entry => entry.column.name === previous.name ? { ...entry, column: { ...entry.column, name } } : entry);
 }
 
-/** Saves the expansion list itself (added or renamed), keeping every row. */
-export function saveModeOptions(template: GameTemplate, options: ScoreboardMode[]): GameTemplate {
-    return withModes(template, template.columns, options, template.scoreboardModes?.columns ?? []);
+const hasModes = (options: readonly ScoreboardMode[], ids: readonly string[]) =>
+    ids.every(id => options.some(option => option.id === id));
+
+/**
+ * Saves the expansion list itself. Rows that need an expansion no longer in it go with it, except
+ * `editedId`: the item being edited is saved under its own choice.
+ */
+export function saveModeOptions(template: GameTemplate, options: ScoreboardMode[], editedId?: string): GameTemplate {
+    const columns = template.scoreboardModes?.columns ?? [];
+    return withModes(template, template.columns, options,
+        columns.filter(entry => entry.column.id === editedId || hasModes(options, entry.requiredModeIds)));
 }
 
-/** Rows that apply only with this expansion among others; used to tell the user what a removal touches. */
-export function countModeRows(template: GameTemplate, modeId: string): number {
-    return template.scoreboardModes?.columns.filter(entry => entry.requiredModeIds.includes(modeId)).length ?? 0;
-}
-
-/** Removes an expansion together with every row that needs it. */
-export function deleteModeOption(template: GameTemplate, modeId: string): GameTemplate {
-    const config = template.scoreboardModes;
-    if (!config) return template;
-    const options = config.options.filter(option => option.id !== modeId);
-    const columns = config.columns.filter(entry => !entry.requiredModeIds.includes(modeId));
-    return withModes(template, template.columns, options, columns);
+/** Other rows than the edited one that need this expansion; used to tell the user what a removal touches. */
+export function countModeRows(template: GameTemplate, modeId: string, editedId?: string): number {
+    return template.scoreboardModes?.columns.filter(entry => entry.column.id !== editedId && entry.requiredModeIds.includes(modeId)).length ?? 0;
 }
 
 export interface ModeAssignmentNote {
@@ -98,7 +97,8 @@ export function useScoreboardModeEditing(template: GameTemplate) {
          * `base` marks the plain base-game case, which the editor shows only inside the expansion popup.
          */
         describe(name: string, assignment: ColumnModeAssignment, columnId?: string): ModeAssignmentNote {
-            const entries = template.scoreboardModes?.columns.filter(entry => entry.column.id !== columnId) ?? [];
+            const entries = template.scoreboardModes?.columns.filter(entry =>
+                entry.column.id !== columnId && hasModes(assignment.options, entry.requiredModeIds)) ?? [];
             const baseRows = template.columns.filter(column => column.name === name && column.id !== columnId);
             const asBase = !assignment.requiredModeIds.length;
             const replaced = !asBase || entries.some(entry => entry.column.name === name);

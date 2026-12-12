@@ -18,7 +18,7 @@ import { useColumnEditorTranslation } from '../../i18n/column_editor'; // Change
 import { useCommonTranslation } from '../../i18n/common';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { isSumPartsFormula } from '../../utils/scoreColumnFormula';
-import ColumnModePicker, { type ColumnModeAssignment, type ModeOptionsChange } from './column-editor/ColumnModePicker';
+import ColumnModePicker, { type ColumnModeAssignment } from './column-editor/ColumnModePicker';
 import { useScoreboardModesTranslation } from '../../i18n/scoreboard_modes';
 
 interface ColumnConfigEditorProps {
@@ -31,7 +31,6 @@ interface ColumnConfigEditorProps {
     baseImage?: string;
     modeAssignment?: ColumnModeAssignment;
     describeModeAssignment?: (name: string, assignment: ColumnModeAssignment, columnId?: string) => { message: string; warning?: boolean; base?: boolean } | undefined;
-    onModeOptionsChange?: (change: ModeOptionsChange) => Promise<boolean>;
     countModeRows?: (id: string) => number;
 }
 
@@ -73,7 +72,7 @@ const TabButton = ({ id, activeTab, setActiveTab, label, icon: Icon, isSpecial }
 };
 
 const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
-    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment, onModeOptionsChange, countModeRows,
+    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment, countModeRows,
 }) => {
     const { t } = useColumnEditorTranslation(); // Use New Hook
     const { t: tCommon } = useCommonTranslation();
@@ -502,7 +501,7 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
                     <div className={assignment ? 'grid grid-cols-4 gap-2' : undefined}>
                         {assignment && <ColumnModePicker assignment={assignment} open={showModePicker}
                             onToggle={() => setShowModePicker(value => !value)} onChange={setAssignment}
-                            onOptionsChange={onModeOptionsChange} countRows={countModeRows}
+                            countRows={countModeRows}
                             summary={assignmentNote} />}
                         <button onClick={handleSave} disabled={isSaving}
                             className="col-span-3 w-full py-3 bg-brand-primary-deep hover:bg-brand-primary text-txt-on-color font-bold rounded-xl shadow-lg shadow-brand-primary/50 flex items-center justify-center gap-2 disabled:opacity-50"><Save size={20} /> {t('col_btn_save')}</button>

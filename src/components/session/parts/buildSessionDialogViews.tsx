@@ -198,8 +198,7 @@ export function buildSessionDialogViews({
             requiredModeIds: template.scoreboardModes?.columns.find(entry => entry.column.id === editingColumn.id)?.requiredModeIds ?? [],
           } : undefined}
           describeModeAssignment={eventHandlers.describeModeAssignment}
-          onModeOptionsChange={async change => !!await eventHandlers.handleModeOptionsChange(change)}
-          countModeRows={id => countModeRows(template, id)}
+          countModeRows={id => countModeRows(template, id, editingColumn.id)}
           onSave={eventHandlers.handleSaveColumn}
           onDelete={async () => {
             if (await confirm({

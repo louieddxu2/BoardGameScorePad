@@ -86,9 +86,13 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
-  /** After an item is saved under expansions, turn them on for this play so the item shows. */
-  const enableModes = async (required: readonly string[]) => {
-    const { template: board, session: play } = latest.current;
+  /**
+   * After an item is saved under expansions, turn them on for this play so the item shows. Uses the saved
+   * board and play when given: this render may not have them yet, nor a module added in the same save.
+   */
+  const enableModes = async (required: readonly string[], saved?: { template: GameTemplate; session: GameSession | null }) => {
+    const board = saved?.template ?? latest.current.template;
+    const play = saved?.session ?? latest.current.session;
     if (!canManageSession || modeChangePending.current || !required.length) return;
     const allOptions = board.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, play.enabledModeIds);

@@ -29,9 +29,14 @@ const revealIn = (box: HTMLElement, block: HTMLElement) => {
  * button close it. It stays above an on-screen keyboard, with the focused `data-reveal` block in view.
  */
 export default function BottomPanel({ id, title, closeLabel, onClose, footer, scrollRef, children }: Props) {
-    const { zIndex } = useModalBackHandler(true, onClose, id);
     const ownRef = useRef<HTMLDivElement>(null);
     const boxRef = scrollRef ?? ownRef;
+    const { zIndex } = useModalBackHandler(true, () => {
+        // Back does not take the focus away as a tap does, so a field still being typed in is left first.
+        const focused = document.activeElement;
+        if (focused instanceof HTMLElement && boxRef.current?.contains(focused)) focused.blur();
+        onClose();
+    }, id);
     const focusedBlock = useRef<HTMLElement | null>(null);
     /** The part of the window above an on-screen keyboard: its height, and how much of the window's bottom it covers. */
     const [visible, setVisible] = useState<{ height: number; covered: number }>();
