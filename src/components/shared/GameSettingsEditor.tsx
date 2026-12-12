@@ -108,7 +108,7 @@ const GameSettingsEditor: React.FC<GameSettingsEditorProps> = ({ isOpen, templat
                                         value={bggId}
                                         onChange={(e) => setBggId(e.target.value)}
                                         placeholder="e.g. 13"
-                                        className="w-full bg-app-bg-deep border border-surface-border rounded-lg p-2 text-txt-primary font-mono text-sm focus:border-brand-primary outline-none"
+                                        className="field w-full font-mono text-sm"
                                     />
                                 </div>
                             </div>

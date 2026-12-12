@@ -499,13 +499,18 @@ body:has(> [data-allow-landscape="true"]) #landscape-overlay {
     background-color: rgb(var(--c-modal-bg));
   }
 
-  /* Text fields: `field`, or `field field-lg` for a form's main fields. Add only width, alignment and type. */
+  /* Text fields: `field`, or `field field-lg` for a form's main fields. Add only width, alignment and type.
+     A field must stand out from what it sits on: plain on a card, `field-raised` directly on a dialog's background. */
   .field {
     @apply rounded-lg border border-surface-border bg-modal-bg p-2 text-txt-primary outline-none transition-all focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10;
   }
 
   .field-lg {
     @apply rounded-xl p-3;
+  }
+
+  .field-raised {
+    @apply bg-modal-bg-elevated;
   }
 
   .btn-modal-secondary {

@@ -219,7 +219,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         type="text"
                         value={formData.gameName}
                         onChange={(e) => handleFieldChange('gameName', e.target.value)}
-                        className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-3 text-txt-primary focus:border-brand-primary outline-none font-bold"
+                        className="field field-lg field-raised w-full font-bold"
                     />
                 </div>
 
@@ -233,7 +233,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         value={formData.bggId || ''}
                         onChange={(e) => handleFieldChange('bggId', e.target.value)}
                         placeholder={t('history_bgg_id_ph')}
-                        className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-3 text-txt-primary focus:border-brand-primary outline-none font-mono"
+                        className="field field-lg field-raised w-full font-mono"
                     />
                     <p className="text-[10px] text-txt-muted px-1">{t('history_bgg_id_note')}</p>
                 </div>
@@ -248,7 +248,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                             type="datetime-local"
                             value={timeDrafts.startTime ?? toDatetimeInput(formData.startTime)}
                             onChange={(e) => handleTimeChange('startTime', e.target.value)}
-                            className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-2 text-sm text-txt-primary focus:border-brand-primary outline-none"
+                            className="field field-lg field-raised w-full p-2 text-sm"
                         />
                     </div>
                     <div className="space-y-1">
@@ -259,7 +259,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                             type="datetime-local"
                             value={timeDrafts.endTime ?? toDatetimeInput(formData.endTime)}
                             onChange={(e) => handleTimeChange('endTime', e.target.value)}
-                            className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-2 text-sm text-txt-primary focus:border-brand-primary outline-none"
+                            className="field field-lg field-raised w-full p-2 text-sm"
                         />
                     </div>
                 </div>
@@ -275,7 +275,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         onChange={(e) => handleFieldChange('location', e.target.value)}
                         placeholder={t('history_location_ph')}
                         list="location-list" // Link to datalist
-                        className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-3 text-txt-primary focus:border-brand-primary outline-none"
+                        className="field field-lg field-raised w-full"
                     />
                     <datalist id="location-list">
                         {locationHistory.map((loc, i) => (
@@ -292,7 +292,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                     <select
                         value={formData.scoringRule}
                         onChange={(e) => handleFieldChange('scoringRule', e.target.value)}
-                        className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-3 text-txt-primary focus:border-brand-primary outline-none appearance-none"
+                        className="field field-lg field-raised w-full appearance-none"
                     >
                         {SCORING_OPTIONS.map(opt => (
                             <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -311,7 +311,7 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                         onChange={(e) => handleFieldChange('note', e.target.value)}
                         placeholder={t('history_note_ph')}
                         rows={4}
-                        className="w-full bg-modal-bg-elevated border border-modal-border rounded-xl p-3 text-txt-primary focus:border-brand-primary outline-none resize-none"
+                        className="field field-lg field-raised w-full resize-none"
                     />
                 </div>
             </div>

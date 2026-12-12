@@ -49,8 +49,6 @@ function useKnownGameNames(ids: string[]) {
     return names;
 }
 
-const inputClass = 'w-full min-w-0 bg-app-bg-deep border border-surface-border rounded-lg p-2 text-txt-primary text-sm focus:border-brand-primary outline-none';
-
 /** The expansion each module stands for; set rarely, so it lives in the game settings. */
 const GameSettingsModuleExpansions: React.FC<Props> = ({ options, draft, onChange, t }) => {
     const allIds = [...new Set(options.flatMap(option => parseBggIds(draft.bggIds[option.id] ?? '')))];
@@ -71,7 +69,7 @@ const GameSettingsModuleExpansions: React.FC<Props> = ({ options, draft, onChang
                                 <input type="text" inputMode="numeric" aria-label={`${option.name} BGG ID`}
                                     value={draft.bggIds[option.id] ?? ''}
                                     onChange={event => onChange({ ...draft, bggIds: { ...draft.bggIds, [option.id]: event.target.value } })}
-                                    placeholder={t('modules_placeholder')} className={`${inputClass} font-mono`} />
+                                    placeholder={t('modules_placeholder')} className="field w-full min-w-0 font-mono text-sm" />
                                 {known.length > 0 && <span className="block text-xs text-txt-muted mt-1 truncate">{known.join(' / ')}</span>}
                             </label>
                         );
