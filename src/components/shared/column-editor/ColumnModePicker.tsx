@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { GripVertical, Plus, Trash2, X } from 'lucide-react';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
@@ -264,14 +264,13 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     <input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}
                                         onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
                                 </span>
-                                <span className="relative flex-1 min-w-0">
+                                <span className="flex-1 min-w-0">
                                     <input aria-label={t('rename', { name: option.name })} value={drafts[option.id] ?? option.name} maxLength={60}
                                         data-mode-name={option.id}
                                         onChange={event => { setDrafts({ ...drafts, [option.id]: event.target.value }); setTaken(undefined); }}
                                         onBlur={() => void renameMode(option)}
                                         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                        className="w-full rounded border border-surface-border bg-modal-bg py-2 pl-2 pr-7 text-sm focus:border-brand-primary outline-none" />
-                                    <Pencil size={12} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-txt-muted" />
+                                        className="w-full rounded-lg border border-surface-border bg-modal-bg p-2 text-sm text-txt-primary focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all" />
                                 </span>
                                 {onOptionsChange && <>
                                     <button type="button" aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}

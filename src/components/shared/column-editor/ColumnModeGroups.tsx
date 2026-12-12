@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, Pencil, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import type { ModeGroup } from '../../../utils/scoreboardModes';
@@ -36,7 +36,7 @@ interface Props {
     handle?: ReactNode;
 }
 
-const fieldClass = 'rounded border border-surface-border bg-modal-bg px-1 py-1 text-sm';
+const fieldClass = 'rounded-lg border border-surface-border bg-modal-bg px-1 py-1 text-sm';
 
 /**
  * The one-line title row of a group of modules in the module menu: it folds the group, renames it, sets how
@@ -80,13 +80,12 @@ export default function ColumnModeGroupHeader({ group, options, busy, open, chec
                 <ChevronRight size={18} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
                 {!open && checked > 0 && <span aria-hidden className="absolute top-1 right-0.5 min-w-[14px] h-[14px] rounded-full bg-brand-primary px-0.5 text-[10px] leading-[14px] font-bold text-txt-on-color">{checked}</span>}
             </button>
-            <span className="relative flex-1 min-w-[3.5rem] max-w-[7rem]">
+            <span className="flex-1 min-w-[3.5rem] max-w-[7rem]">
                 <input aria-label={t('groupRename', { group: group.name })} value={name ?? group.name} maxLength={60}
                     data-group-name={group.name} disabled={busy}
                     onChange={event => setName(event.target.value)}
                     onBlur={() => void rename()} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                    className="w-full rounded border border-surface-border bg-modal-bg py-2 pl-2 pr-6 text-sm font-bold text-txt-primary focus:border-brand-primary outline-none" />
-                <Pencil size={11} aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-txt-muted" />
+                    className="w-full rounded-lg border border-surface-border bg-modal-bg p-2 text-sm font-bold text-txt-primary focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all" />
             </span>
             <label className="shrink-0 flex items-center gap-0.5 pl-1">
                 {before.trim()}
