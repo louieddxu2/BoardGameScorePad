@@ -1,0 +1,60 @@
+{
+  "template": {
+    "name": "Harbor",
+    "id": "test",
+    "createdAt": 1,
+    "columns": [
+      {
+        "id": "gold",
+        "name": "Gold crates",
+        "formula": "a1×c1",
+        "inputType": "keypad",
+        "isScoring": true,
+        "constants": {
+          "c1": 2
+        }
+      },
+      {
+        "id": "cards",
+        "name": "Contract cards",
+        "formula": "a1+next",
+        "inputType": "keypad",
+        "isScoring": true
+      },
+      {
+        "id": "grade",
+        "name": "Port grade",
+        "formula": "a1",
+        "inputType": "clicker",
+        "isScoring": true,
+        "quickActions": [
+          {
+            "id": "A",
+            "label": "A",
+            "value": 6
+          },
+          {
+            "id": "B",
+            "label": "B",
+            "value": 3
+          },
+          {
+            "id": "C",
+            "label": "C",
+            "value": 0
+          }
+        ]
+      }
+    ]
+  },
+  "players": [
+    [
+      "Mia",
+      "blue"
+    ],
+    [
+      "Noah",
+      "red"
+    ]
+  ]
+}

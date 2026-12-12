@@ -1,7 +1,8 @@
 
 import React from 'react';
-import { Image, Upload, Images, Camera } from 'lucide-react';
+import { Image, Upload, Images, Camera, ScanLine } from 'lucide-react';
 import { useSessionTranslation } from '../../../i18n/session';
+import { usePhotoTranslation } from '../../../i18n/photoScoring';
 
 interface ShareMenuProps {
   isCopying: boolean;
@@ -9,6 +10,7 @@ interface ShareMenuProps {
   hasVisuals?: boolean;
   onUploadImage?: () => void;
   onOpenGallery?: () => void;
+  onScorePhoto?: () => void;
   onTakePhoto?: () => void; // New prop
   photoCount?: number;
   zIndex?: number;
@@ -22,6 +24,7 @@ const ShareMenu: React.FC<ShareMenuProps> = ({
   hasVisuals,
   onUploadImage,
   onOpenGallery,
+  onScorePhoto,
   onTakePhoto,
   photoCount = 0,
   zIndex: customZIndex,
@@ -29,6 +32,7 @@ const ShareMenu: React.FC<ShareMenuProps> = ({
   onClose = () => {}
 }) => {
   const { t } = useSessionTranslation();
+  const photo = usePhotoTranslation();
 
   if (!isOpen) return null;
 
@@ -50,6 +54,14 @@ const ShareMenu: React.FC<ShareMenuProps> = ({
 
       {/* Photo Gallery Section (Split Button) */}
       <div className="h-px bg-surface-border my-1 mx-2"></div>
+
+      {onScorePhoto && (
+        <button type="button" onClick={onScorePhoto}
+          className="flex items-center gap-3 px-3 py-3 hover:bg-surface-hover rounded-lg text-sm text-txt-title transition-colors text-left">
+          <ScanLine size={16} className="text-brand-primary" />
+          {photo('title')}
+        </button>
+      )}
 
       <div className="flex items-stretch gap-[1px]">
         <button

@@ -1,5 +1,6 @@
 // api/ai-generator.js (Vercel Edge Function)
 import { SYSTEM_PROMPT_ZH, SYSTEM_PROMPT_EN } from './aiSystemPrompt.js';
+import { parsePhotoTask, readScorePhoto } from './_photoScoring.js';
 
 export const config = {
   runtime: 'edge',
@@ -164,6 +165,10 @@ export default async function handler(req) {
       );
     }
 
+    const scoring = formData.has('scorePhoto');
+    const task = scoring && parsePhotoTask(formData.get('scorePhoto'), imageFiles);
+    if (scoring && !task) return Response.json({ error: 'invalid_photo_task' }, { status: 400 });
+
     const verification = await verifyTurnstileToken(formData.get('turnstileToken'));
     if (!verification.ok) {
       return new Response(
@@ -190,6 +195,8 @@ export default async function handler(req) {
         }
       });
     }
+
+    if (task) return await readScorePhoto(task, geminiParts, apiKey, SAFETY_SETTINGS, req.signal);
 
     // 3. 加入最終文字指引
     geminiParts.push({

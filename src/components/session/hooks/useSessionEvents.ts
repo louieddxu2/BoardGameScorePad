@@ -156,7 +156,7 @@ export const useSessionEvents = (
   );
 
   // 3. Share Menu Popover
-  const { zIndex: shareMenuZIndex } = useModalBackHandler(
+  const { zIndex: shareMenuZIndex, triggerClose: closeShareMenu } = useModalBackHandler(
     uiState.showShareMenu,
     () => setUiState(p => ({ ...p, showShareMenu: false })),
     'session-share-menu'
@@ -534,6 +534,7 @@ export const useSessionEvents = (
     // [New] Expose Joystick Actions
     moveToNextPlayer: navigation.moveToNextPlayer,
     moveToPrevPlayer: navigation.moveToPrevPlayer,
+    closeShareMenu,
     shareMenuZIndex // [NEW] Export for SessionView to use
   };
 };
