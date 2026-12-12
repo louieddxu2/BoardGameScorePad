@@ -1,5 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronRight, Plus } from 'lucide-react';
+import DraftField from '../../ui/DraftField';
+import { ListRow, RowIcon, RowTag } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import type { ModeGroup } from '../../../utils/scoreboardModes';
@@ -36,29 +38,18 @@ interface Props {
     handle?: ReactNode;
 }
 
-const fieldClass = 'rounded-lg border border-surface-border bg-modal-bg px-1 py-1 text-sm';
-
 /**
  * The one-line title row of a group of modules in the module menu: it folds the group, renames it, sets how
  * many a game uses and whether it may be left unchosen, adds a module to it, dissolves it and drags it.
  */
 export default function ColumnModeGroupHeader({ group, options, busy, open, checked, onToggle, onAdd, onSave, onRenamed, handle }: Props) {
     const t = useScoreboardModesTranslation();
-    /** The name and count being typed; stored when the field is left. */
-    const [name, setName] = useState<string>();
-    const [pick, setPick] = useState<string>();
-
-    const rename = async () => {
-        const typed = name?.trim();
-        setName(undefined);
-        if (!typed || typed === group.name || options.some(option => option.group === typed)) return;
-        if (await onSave(updateGroup(options, group.name, option => ({ ...option, group: typed })))) onRenamed(typed);
+    const rename = async (name: string) => {
+        if (options.some(option => option.group === name)) return;
+        if (await onSave(updateGroup(options, group.name, option => ({ ...option, group: name })))) onRenamed(name);
     };
 
-    const savePick = async () => {
-        const typed = pick;
-        setPick(undefined);
-        if (typed === undefined) return;
+    const savePick = async (typed: string) => {
         const value = Number(typed);
         const next = Number.isInteger(value) && value > 1 ? value : 1;
         if (next === group.pick) return;
@@ -73,46 +64,34 @@ export default function ColumnModeGroupHeader({ group, options, busy, open, chec
 
     const [before] = t('groupPickShort').split('{n}');
     return (
-        <div data-reveal className="flex min-h-11 items-center gap-1 text-xs text-txt-secondary">
-            <button type="button" aria-expanded={open} aria-label={t('groupToggle', { group: group.name })} onClick={onToggle}
+        <ListRow
+            lead={<button type="button" aria-expanded={open} aria-label={t('groupToggle', { group: group.name })} onClick={onToggle}
                 title={checked > 0 ? t('groupChecked', { n: String(checked) }) : undefined}
-                className="relative shrink-0 w-8 h-10 flex items-center justify-center text-txt-muted">
+                className="relative w-8 h-10 flex items-center justify-center text-txt-muted">
                 <ChevronRight size={18} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
                 {!open && checked > 0 && <span aria-hidden className="absolute top-1 right-0.5 min-w-[14px] h-[14px] rounded-full bg-brand-primary px-0.5 text-[10px] leading-[14px] font-bold text-txt-on-color">{checked}</span>}
-            </button>
-            <span className="flex-1 min-w-[3.5rem] max-w-[7rem]">
-                <input aria-label={t('groupRename', { group: group.name })} value={name ?? group.name} maxLength={60}
-                    data-group-name={group.name} disabled={busy}
-                    onChange={event => setName(event.target.value)}
-                    onBlur={() => void rename()} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                    className="w-full rounded-lg border border-surface-border bg-modal-bg p-2 text-sm font-bold text-txt-primary focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all" />
-            </span>
-            <label className="shrink-0 flex items-center gap-0.5 pl-1">
+            </button>}
+            actions={<>
+                <RowTag tone="accent" aria-label={t('groupAddTo', { group: group.name })} title={t('groupAddTo', { group: group.name })} disabled={busy} onClick={onAdd}>
+                    <Plus size={12} />{t('groupAddShort')}
+                </RowTag>
+                <RowIcon label={t('groupUngroup', { group: group.name })} disabled={busy} onClick={() => void ungroup()}>
+                    <span className="rounded border border-dashed border-surface-border p-1">{t('groupUngroupShort')}</span>
+                </RowIcon>
+                {handle}
+            </>}>
+            <DraftField label={t('groupRename', { group: group.name })} value={group.name} maxLength={60} data-group-name={group.name}
+                disabled={busy} onCommit={rename} className="flex-1 min-w-[3.5rem] max-w-[7rem] font-bold" />
+            <label className="shrink-0 flex items-center gap-0.5 pl-1 text-xs text-txt-secondary">
                 {before.trim()}
-                <input type="text" inputMode="numeric" aria-label={t('groupPickOf', { group: group.name })}
-                    value={pick ?? String(group.pick)} disabled={busy}
-                    onFocus={event => event.target.select()}
-                    onChange={event => setPick(event.target.value)}
-                    onBlur={() => void savePick()} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                    className={`${fieldClass} w-7 text-center text-txt-primary`} />
+                <DraftField label={t('groupPickOf', { group: group.name })} value={String(group.pick)} inputMode="numeric" disabled={busy}
+                    onFocus={event => event.target.select()} onCommit={savePick} className="w-7 px-1 text-center" />
             </label>
-            <label className="shrink-0 flex min-h-10 items-center gap-0.5">
+            <label className="shrink-0 flex min-h-10 items-center gap-0.5 text-xs text-txt-secondary">
                 <input type="checkbox" checked={group.optional} disabled={busy} onChange={() => void toggleOptional()}
                     aria-label={t('groupOptionalOf', { group: group.name })} />
                 {t('groupOptionalShort')}
             </label>
-            <span className="flex-1" />
-            <button type="button" aria-label={t('groupAddTo', { group: group.name })} title={t('groupAddTo', { group: group.name })}
-                disabled={busy} onClick={onAdd}
-                className="shrink-0 w-12 flex items-center justify-center gap-0.5 rounded border border-brand-primary py-1 text-[11px] font-bold text-brand-primary disabled:opacity-50">
-                <Plus size={12} />{t('groupAddShort')}
-            </button>
-            <button type="button" aria-label={t('groupUngroup', { group: group.name })} title={t('groupUngroup', { group: group.name })}
-                disabled={busy} onClick={() => void ungroup()}
-                className="shrink-0 w-9 h-9 flex items-center justify-center disabled:opacity-50">
-                <span className="rounded border border-dashed border-surface-border px-1 py-1 text-[11px] text-txt-muted hover:text-status-danger">{t('groupUngroupShort')}</span>
-            </button>
-            {handle}
-        </div>
+        </ListRow>
     );
 }

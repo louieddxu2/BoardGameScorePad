@@ -230,7 +230,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                             }}
                             onFocus={e => e.target.select()}
                             placeholder={t('col_unit')}
-                            className="w-full bg-modal-bg border border-surface-border rounded-xl p-3 text-txt-primary font-black focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all placeholder-txt-muted/50 shadow-sm"
+                            className="field field-lg w-full font-black placeholder-txt-muted/50 shadow-sm"
                         />
                     </div>
                     <div className="bg-modal-bg border border-surface-border/50 p-4 rounded-xl flex flex-wrap items-center justify-center gap-2 shadow-inner">
@@ -243,7 +243,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                             onBlur={commitPer}
                             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                             onFocus={e => e.target.select()}
-                            className="w-14 bg-modal-bg border border-surface-border text-txt-primary text-center font-black p-2 rounded-lg outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                            className="field w-14 text-center font-black"
                         />
                         <span className="text-txt-secondary text-sm font-bold">{column.unit || t('col_input_val')}</span>
                         <span className="text-txt-muted">→</span>
@@ -254,7 +254,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                             value={column.constants?.c1 ?? 1}
                             onChange={e => updateMultiplier(e.target.value)}
                             onFocus={e => e.target.select()}
-                            className="w-20 bg-modal-bg border-2 border-brand-primary text-brand-primary text-center font-black p-2 rounded-lg outline-none shadow-sm shadow-brand-primary/10 focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                            className="field w-20 border-2 border-brand-primary text-brand-primary text-center font-black shadow-sm shadow-brand-primary/10"
                         />
                         <span className="text-txt-primary font-bold">{t('col_points')}</span>
                         {isSumPartsEnabled ? (
@@ -286,7 +286,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                                         onChange({ subUnits: [e.target.value, column.subUnits?.[1] || ''] });
                                     }}
                                     onFocus={e => e.target.select()}
-                                    className="w-full bg-modal-bg border border-surface-border rounded-xl p-3 text-txt-primary font-black text-center focus:border-brand-secondary focus:ring-4 focus:ring-brand-secondary/10 outline-none transition-all placeholder:text-txt-muted/50 shadow-sm"
+                                    className="field field-lg w-full font-black text-center focus:border-brand-secondary focus:ring-brand-secondary/10 placeholder:text-txt-muted/50 shadow-sm"
                                 />
                             </div>
 
@@ -303,7 +303,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                                         onChange({ subUnits: [column.subUnits?.[0] || '', e.target.value] });
                                     }}
                                     onFocus={e => e.target.select()}
-                                    className="w-full bg-modal-bg-recessed border border-surface-border rounded-xl p-3 text-txt-primary font-black text-center focus:border-brand-secondary focus:ring-4 focus:ring-brand-secondary/10 outline-none transition-all placeholder:text-txt-muted/50"
+                                    className="field field-lg w-full bg-modal-bg-recessed font-black text-center focus:border-brand-secondary focus:ring-brand-secondary/10 placeholder:text-txt-muted/50"
                                 />
                             </div>
 
@@ -317,7 +317,7 @@ const EditorTabBasic: React.FC<EditorTabBasicProps> = ({ column, onChange, cache
                                             value={column.unit || ''}
                                             onChange={e => onChange({ unit: e.target.value })}
                                             onFocus={e => e.target.select()}
-                                            className="w-full bg-modal-bg-recessed border border-surface-border rounded-xl p-3 text-txt-primary font-black text-center focus:border-brand-secondary focus:ring-4 focus:ring-brand-secondary/10 outline-none transition-all placeholder:text-txt-muted/50"
+                                            className="field field-lg w-full bg-modal-bg-recessed font-black text-center focus:border-brand-secondary focus:ring-brand-secondary/10 placeholder:text-txt-muted/50"
                                         />
                                     </div>
                                 </>

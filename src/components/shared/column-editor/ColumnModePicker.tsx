@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { GripVertical, Plus, Trash2, X } from 'lucide-react';
-import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import BottomPanel from '../../ui/BottomPanel';
+import DraftField from '../../ui/DraftField';
+import { ListRow, RowHandle, RowIcon, RowTag } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -33,20 +34,10 @@ interface Props {
     countRows?: (id: string) => number;
 }
 
-/** Scrolls the popup so a block (the field being typed in, with its buttons) is fully visible. */
-const revealIn = (box: HTMLElement, block: HTMLElement) => {
-    const top = block.offsetTop - 8;
-    const bottom = block.offsetTop + block.offsetHeight + 8 - box.clientHeight;
-    if (top < box.scrollTop) box.scrollTop = top;
-    else if (bottom > box.scrollTop) box.scrollTop = Math.min(bottom, top);
-};
-
 const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 
 export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, onOptionsChange, countRows }: Props) {
     const t = useScoreboardModesTranslation();
-    /** Names being typed in the list, by expansion; stored when the field is left. */
-    const [drafts, setDrafts] = useState<Record<string, string>>({});
     /** The expansion whose delete asks first, because rows depend on it; and one whose new name was taken. */
     const [deleting, setDeleting] = useState<string>();
     const [taken, setTaken] = useState<string>();
@@ -56,33 +47,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const { options, requiredModeIds } = assignment;
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
+    const alwaysId = useId();
     const popupRef = useRef<HTMLDivElement>(null);
-    const focusedBlock = useRef<HTMLElement | null>(null);
-    /** The part of the window above an on-screen keyboard: its height, and how much of the window's bottom it covers. */
-    const [visible, setVisible] = useState<{ height: number; covered: number }>();
-
-    // Back, like tapping outside or the close button, closes the menu.
-    const { zIndex } = useModalBackHandler(open, () => { if (open) onToggle(); }, 'column-mode-picker');
-
-    // An on-screen keyboard shrinks the visible area; keep the panel above it and the active field in view.
-    useEffect(() => {
-        const viewport = window.visualViewport;
-        if (!open || !viewport) return;
-        let frame = 0;
-        const update = () => {
-            setVisible({ height: viewport.height, covered: Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) });
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-                if (popupRef.current && focusedBlock.current?.isConnected) revealIn(popupRef.current, focusedBlock.current);
-            });
-        };
-        update();
-        viewport.addEventListener('resize', update);
-        return () => {
-            cancelAnimationFrame(frame);
-            viewport.removeEventListener('resize', update);
-        };
-    }, [open]);
 
     const groups = getModeGroups(options);
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
@@ -144,21 +110,11 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const saveOptions = (nextOptions: ScoreboardMode[]) => commit({ type: 'save', options: nextOptions },
         { options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) });
 
-    /** Stores a name typed in the list; an empty or taken name goes back to the stored one. */
-    const renameMode = async (option: ScoreboardMode) => {
-        const draft = drafts[option.id];
-        if (draft === undefined) return;
-        const trimmed = draft.trim();
-        const clear = () => setDrafts(({ [option.id]: _done, ...rest }) => rest);
-        if (!trimmed || trimmed === option.name) return clear();
-        if (takenName(trimmed, option.id)) {
-            setTaken(option.id);
-            return clear();
-        }
-        await saveOptions(options.map(item => item.id === option.id ? { ...item, name: trimmed } : item));
-        clear();
+    /** Stores a name typed in the list, unless another module has it. */
+    const renameMode = (option: ScoreboardMode, name: string) => {
+        if (!takenName(name, option.id)) return saveOptions(options.map(item => item.id === option.id ? { ...item, name } : item));
+        setTaken(option.id);
     };
-
 
     const toggleInBase = (option: ScoreboardMode) => saveOptions(options.map(item => {
         if (item.id !== option.id) return item;
@@ -183,11 +139,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     /** A drag handle for a row; `beforeDrag` runs as it is pressed (a group folds, so it moves as one row). */
     const renderHandle = (slot: string, label: string, beforeDrag?: () => void) => {
         const props = reorder.handleProps(slot);
-        return <span {...props} onPointerDown={event => { beforeDrag?.(); props.onPointerDown(event); }}
-            role="button" aria-label={label} title={label}
-            className="shrink-0 w-7 h-9 flex items-center justify-center text-txt-muted cursor-grab">
-            <GripVertical size={16} />
-        </span>;
+        return <RowHandle {...props} label={label} onPointerDown={event => { beforeDrag?.(); props.onPointerDown(event); }} />;
     };
 
     const renderDeleteAsk = (option: ScoreboardMode) => (
@@ -207,102 +159,63 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                 title={requiredModeIds.length ? options.filter(option => requiredModeIds.includes(option.id)).map(option => option.name).join(' + ') : t('original')}>
                 {t('modes')}{requiredModeIds.length > 0 && ` (${requiredModeIds.length})`}
             </button>
-            {open && createPortal(
-                <div className="fixed inset-0 flex items-end justify-center bg-black/50"
-                    style={{ zIndex, paddingBottom: visible?.covered }}
-                    onClick={event => { if (event.target === event.currentTarget) onToggle(); }}>
-                    <div role="dialog" aria-label={t('modes')}
-                        className="w-full max-w-lg flex flex-col rounded-t-2xl border border-surface-border bg-modal-bg-elevated shadow-xl"
-                        style={{ maxHeight: visible ? Math.max(240, Math.min(visible.height * 0.85, visible.height - 24)) : '85vh' }}>
-                    <div className="flex-none flex items-center justify-between border-b border-surface-border py-2 pl-4 pr-2">
-                        <h2 className="font-bold text-txt-primary">{t('modes')}</h2>
-                        <button type="button" aria-label={t('closeMenu')} onClick={onToggle}
-                            className="w-10 h-10 flex items-center justify-center rounded-lg text-txt-muted hover:text-txt-primary">
-                            <X size={20} />
-                        </button>
-                    </div>
-                    <div ref={popupRef} data-drag-scroll className="flex-1 min-h-0 overflow-auto px-3 pt-2 pb-3"
-                    onFocus={event => {
-                        const block = (event.target as HTMLElement).closest<HTMLElement>('[data-reveal]');
-                        focusedBlock.current = block;
-                        if (block && popupRef.current) revealIn(popupRef.current, block);
-                    }}>
-                    <div className="flex min-h-11 items-center justify-between gap-2">
-                        <label className="flex flex-1 min-w-0 min-h-11 items-center gap-1 text-sm text-txt-primary">
-                            <span className="shrink-0 w-8 flex justify-center">
-                                <input type="checkbox" checked={!requiredModeIds.length}
-                                    onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />
-                            </span>
-                            {t('alwaysShown')}
-                        </label>
-                        <button type="button" disabled={busy} onClick={() => void addGroup()}
-                            className="shrink-0 flex items-center gap-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-bold text-brand-primary disabled:opacity-50">
-                            <Plus size={14} />{t('createGroup')}
-                        </button>
-                    </div>
-                    {options.length > 0 && <div data-drag-list className="mt-2">
-                        {reorder.order.map((slot, index) => {
-                            if (slot.startsWith(GROUP_SLOT)) {
-                                const group = groups.find(item => GROUP_SLOT + item.name === slot);
-                                return group && <div key={slot} data-drag-id={slot}>
-                                    <ColumnModeGroupHeader group={group} options={options} busy={busy} open={openGroup === group.name}
-                                        checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
-                                        onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
-                                        onAdd={() => void addMode(group.name)} onSave={saveOptions}
-                                        onRenamed={name => setOpenGroup(open => open === group.name ? name : open)}
-                                        handle={onOptionsChange && reorder.order.length > 1 ? renderHandle(slot, t('dragOrder', { name: group.name }),
-                                            () => { if (openGroup === group.name) setOpenGroup(undefined); }) : undefined} />
-                                </div>;
-                            }
-                            const option = options.find(item => item.id === slot);
-                            // A folded group's members leave the list, also while it is folded for a drag.
-                            if (!option || (option.group && option.group !== openGroup && slot !== reorder.dragging)) return null;
-                            const inGroup = slot === reorder.dragging ? !!groupAbove(reorder.order, index, options, openGroup) : !!option.group;
-                            return <div key={option.id} data-drag-id={option.id} className={inGroup ? 'ml-4 border-l-2 border-brand-primary pl-3' : ''}>
-                            <div data-reveal className={`flex min-h-11 items-center gap-1 rounded-lg ${reorder.dragging === option.id ? 'bg-surface-alt shadow' : ''}`}>
-                                <span className="shrink-0 w-8 flex justify-center">
-                                    <input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}
-                                        onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />
-                                </span>
-                                <span className="flex-1 min-w-0">
-                                    <input aria-label={t('rename', { name: option.name })} value={drafts[option.id] ?? option.name} maxLength={60}
-                                        data-mode-name={option.id}
-                                        onChange={event => { setDrafts({ ...drafts, [option.id]: event.target.value }); setTaken(undefined); }}
-                                        onBlur={() => void renameMode(option)}
-                                        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-                                        className="w-full rounded-lg border border-surface-border bg-modal-bg p-2 text-sm text-txt-primary focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all" />
-                                </span>
-                                {onOptionsChange && <>
-                                    <button type="button" aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}
-                                        onClick={() => void toggleInBase(option)}
-                                        className={`shrink-0 w-12 rounded border py-1 text-center text-[11px] ${option.inBase
-                                            ? 'border-brand-primary bg-brand-primary text-txt-on-color font-bold'
-                                            : 'border-dashed border-surface-border text-txt-muted'}`}>
+            {open && <BottomPanel id="column-mode-picker" title={t('modes')} closeLabel={t('closeMenu')} onClose={onToggle} scrollRef={popupRef}
+                footer={summary && <p aria-live="polite" className={`text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}>
+                <ListRow
+                    lead={<input id={alwaysId} type="checkbox" checked={!requiredModeIds.length}
+                        onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />}
+                    actions={<button type="button" disabled={busy} onClick={() => void addGroup()}
+                        className="shrink-0 flex items-center gap-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-bold text-brand-primary disabled:opacity-50">
+                        <Plus size={14} />{t('createGroup')}
+                    </button>}>
+                    <label htmlFor={alwaysId} className="flex-1 py-3 text-sm text-txt-primary">{t('alwaysShown')}</label>
+                </ListRow>
+                {options.length > 0 && <div data-drag-list className="mt-2">
+                    {reorder.order.map((slot, index) => {
+                        if (slot.startsWith(GROUP_SLOT)) {
+                            const group = groups.find(item => GROUP_SLOT + item.name === slot);
+                            return group && <div key={slot} data-drag-id={slot}>
+                                <ColumnModeGroupHeader group={group} options={options} busy={busy} open={openGroup === group.name}
+                                    checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
+                                    onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
+                                    onAdd={() => void addMode(group.name)} onSave={saveOptions}
+                                    onRenamed={name => setOpenGroup(open => open === group.name ? name : open)}
+                                    handle={onOptionsChange && reorder.order.length > 1 ? renderHandle(slot, t('dragOrder', { name: group.name }),
+                                        () => { if (openGroup === group.name) setOpenGroup(undefined); }) : undefined} />
+                            </div>;
+                        }
+                        const option = options.find(item => item.id === slot);
+                        // A folded group's members leave the list, also while it is folded for a drag.
+                        if (!option || (option.group && option.group !== openGroup && slot !== reorder.dragging)) return null;
+                        const inGroup = slot === reorder.dragging ? !!groupAbove(reorder.order, index, options, openGroup) : !!option.group;
+                        return <div key={option.id} data-drag-id={option.id} className={inGroup ? 'ml-4 border-l-2 border-brand-primary pl-3' : ''}>
+                            <ListRow lifted={reorder.dragging === option.id}
+                                lead={<input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}
+                                    onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />}
+                                actions={onOptionsChange && <>
+                                    <RowTag tone={option.inBase ? 'on' : 'quiet'} aria-pressed={!!option.inBase} disabled={busy} title={t('inBase')}
+                                        onClick={() => void toggleInBase(option)}>
                                         {t('baseTag')}
-                                    </button>
-                                    <button type="button" aria-label={t('deleteNamed', { name: option.name })} title={t('deleteNamed', { name: option.name })} disabled={busy}
-                                        onClick={() => countRows?.(option.id) ? setDeleting(option.id) : void deleteMode(option.id)}
-                                        className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-txt-muted hover:text-status-danger">
+                                    </RowTag>
+                                    <RowIcon label={t('deleteNamed', { name: option.name })} disabled={busy}
+                                        onClick={() => countRows?.(option.id) ? setDeleting(option.id) : void deleteMode(option.id)}>
                                         <Trash2 size={15} />
-                                    </button>
-                                </>}
-                                {onOptionsChange && reorder.order.length > 1 && renderHandle(option.id, t('dragOrder', { name: option.name }))}
-                            </div>
+                                    </RowIcon>
+                                    {reorder.order.length > 1 && renderHandle(option.id, t('dragOrder', { name: option.name }))}
+                                </>}>
+                                <DraftField label={t('rename', { name: option.name })} value={option.name} maxLength={60} data-mode-name={option.id}
+                                    onEdit={() => setTaken(undefined)} onCommit={name => renameMode(option, name)} className="w-full" />
+                            </ListRow>
                             {taken === option.id && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateName')}</p>}
                             {deleting === option.id && renderDeleteAsk(option)}
                         </div>;
-                        })}
-                    </div>}
-                    <button type="button" disabled={busy} onClick={() => void addMode()}
-                        className="mt-2 w-full flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold disabled:opacity-50">
-                        <Plus size={16} />{t('create')}
-                    </button>
-                    </div>
-                    {summary && <p aria-live="polite" className={`flex-none border-t border-surface-border px-4 py-2 text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}
-                    </div>
-                </div>,
-                document.body,
-            )}
+                    })}
+                </div>}
+                <button type="button" disabled={busy} onClick={() => void addMode()}
+                    className="mt-2 w-full flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold disabled:opacity-50">
+                    <Plus size={16} />{t('create')}
+                </button>
+            </BottomPanel>}
         </div>
     );
 }

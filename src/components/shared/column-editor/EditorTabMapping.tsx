@@ -149,7 +149,7 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
                 }}
                 onFocus={e => e.target.select()}
                 placeholder={t('col_unit')}
-                className="w-full bg-modal-bg border border-surface-border rounded-xl p-3 text-txt-primary font-bold focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all"
+                className="field field-lg w-full font-bold"
             />
             </div>
         )}
@@ -175,7 +175,7 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
                 onBlur={() => handleBlur(idx, 'min')}
                 onFocus={e => e.target.select()}
                 readOnly={idx === 0 && !!rule.isLinear}
-                className="w-14 read-only:opacity-60 bg-modal-bg border border-surface-border rounded-lg p-2 text-center text-txt-primary text-sm font-black outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                className="field w-14 read-only:opacity-60 text-center text-sm font-black"
               />
               <span className="text-txt-muted">~</span>
               <div className="relative w-14">
@@ -200,7 +200,7 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
                     }}
                     onBlur={() => handleBlur(idx, 'max')}
                     onFocus={e => e.target.select()}
-                    className="w-full bg-modal-bg border border-surface-border rounded-lg p-2 text-center text-txt-primary placeholder:text-txt-muted/50 text-sm font-black outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                    className="field w-full text-center placeholder:text-txt-muted/50 text-sm font-black"
                   />
                 )}
                 {rule.max === undefined && (
@@ -279,7 +279,7 @@ const EditorTabMapping: React.FC<EditorTabMappingProps> = ({ column, onChange, h
                       }}
                       onBlur={() => handleBlur(idx, 'score')}
                       onFocus={e => e.target.select()}
-                      className="w-full h-full bg-modal-bg border-2 border-brand-primary/40 text-brand-primary font-black rounded-lg p-2 text-center text-sm outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all shadow-sm"
+                      className="field w-full h-full border-2 border-brand-primary/40 text-brand-primary font-black text-center text-sm shadow-sm"
                     />
                   </div>
                 )}

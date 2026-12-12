@@ -184,7 +184,7 @@ const QuickActionsEditor: React.FC<QuickActionsEditorProps> = ({
                   value={action.label}
                   onChange={(e) => handleUpdate(idx, 'label', e.target.value)}
                   style={{ minHeight: '38px', resize: 'none', overflow: 'hidden' }}
-                  className="flex-1 min-w-[40px] bg-modal-bg border border-surface-border rounded-lg p-2 text-txt-primary placeholder:text-txt-muted/50 text-sm font-bold outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all leading-tight"
+                  className="field flex-1 min-w-[40px] placeholder:text-txt-muted/50 text-sm font-bold leading-tight"
                 />
                 <div className="relative w-14 shrink-0">
                   <input
@@ -209,7 +209,7 @@ const QuickActionsEditor: React.FC<QuickActionsEditorProps> = ({
                       }
                     }}
                     onFocus={(e) => e.target.select()}
-                    className="w-full h-[38px] bg-modal-bg border-2 border-brand-primary/30 text-brand-primary font-mono font-black rounded-lg p-2 text-right text-sm outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 transition-all"
+                    className="field w-full h-[38px] border-2 border-brand-primary/30 text-brand-primary font-mono font-black text-right text-sm"
                   />
                 </div>
               </div>

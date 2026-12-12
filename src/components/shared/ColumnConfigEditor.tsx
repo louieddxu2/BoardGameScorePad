@@ -392,7 +392,7 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
                                 value={editedCol.name}
                                 onChange={e => setEditedCol({ ...editedCol, name: e.target.value })}
                                 onFocus={e => e.target.select()}
-                                className="flex-[2] bg-modal-bg border border-surface-border rounded-xl p-3 text-txt-primary focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10 outline-none resize-none overflow-hidden text-base font-black min-h-[50px] transition-all shadow-sm"
+                                className="field field-lg flex-[2] resize-none overflow-hidden text-base font-black min-h-[50px] shadow-sm"
                             />
                             <button
                                 onClick={() => setShowAdvanced(!showAdvanced)}
