@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
@@ -96,14 +96,14 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
         </button>
         {settings && <GroupSettingsDialog name={group.name} onClose={() => setSettings(false)}>
-            <fieldset className="min-w-0 py-2">
+            <fieldset className="min-w-0 pt-1">
                 <legend className="text-sm font-bold text-txt-secondary">{t('groupLimit')}</legend>
-                <div className="grid grid-cols-4 gap-2">
+                <div className={`grid grid-cols-4 gap-1 ${picks.length > 4 ? 'min-[368px]:grid-cols-[repeat(auto-fit,minmax(32px,1fr))]' : ''}`}>
                     {picks.map(pick => (
                         <button key={pick} type="button" aria-pressed={pick === group.pick}
                             aria-label={t('groupPickShort', { n: String(pick) })}
                             onClick={() => savePick(pick)}
-                            className={`min-h-11 min-w-11 rounded-lg border px-2 text-sm font-bold ${pick === group.pick
+                            className={`min-h-9 rounded-lg border text-sm font-bold ${pick === group.pick
                                 ? 'border-brand-primary bg-brand-primary text-txt-on-color'
                                 : 'border-surface-border bg-modal-bg-elevated text-txt-primary'}`}>
                             {pick}
@@ -112,14 +112,18 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
                 </div>
             </fieldset>
             <fieldset className="mt-3 min-w-0">
-                <legend className="w-full pb-2 text-sm font-bold text-txt-secondary">
-                    {t('groupDefaults')} <span aria-live="polite" className="float-right">{defaults.length}/{group.pick}</span>
+                <legend className="w-full pb-1 text-sm font-bold text-txt-secondary">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                        <span>{t('groupDefaults')} <span aria-live="polite">{defaults.length}/{group.pick}</span></span>
+                        {group.pick > 1 && defaults.length === group.pick && defaults.length < group.members.length &&
+                            <span className="text-xs font-normal">{t('swapDefault')}</span>}
+                    </span>
                 </legend>
                 {group.members.map(member => {
                     const selected = defaults.includes(member.id);
                     const disabled = !selected && group.pick > 1 && defaults.length >= group.pick;
                     return <label key={member.id}
-                        className={`flex min-h-11 items-center gap-3 border-t border-surface-border px-2 text-sm text-txt-primary ${disabled ? 'opacity-50' : ''}`}>
+                        className={`flex min-h-9 items-center gap-3 border-t border-surface-border px-2 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
                         <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggleDefault(member.id)} />
                         <span className="min-w-0 break-words">{member.name}</span>
                     </label>;
@@ -134,20 +138,39 @@ function GroupSettingsDialog({ name, onClose, children }: { name: string; onClos
     const t = useScoreboardModesTranslation();
     const title = t('groupSettings', { group: name });
     const { zIndex } = useModalBackHandler(true, onClose, 'module-group-settings');
+    const dialog = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const trigger = document.activeElement;
+        dialog.current?.focus({ preventScroll: true });
+        return () => {
+            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+        };
+    }, []);
     return createPortal(
-        <div className="modal-backdrop safe-area-screen-padding-6" style={{ zIndex }}
+        <div className="fixed inset-0 flex items-center justify-center safe-area-screen-padding-6" style={{ zIndex }}
             onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-            <section role="dialog" aria-modal="true" aria-label={title}
-                className="modal-container max-w-xs max-h-[min(100%,85dvh)]">
+            <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
+                onKeyDown={event => {
+                    if (event.key === 'Escape') {
+                        event.stopPropagation();
+                        onClose();
+                    }
+                    if (event.key !== 'Tab') return;
+                    const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])');
+                    const first = controls[0];
+                    const last = controls[controls.length - 1];
+                    const active = document.activeElement;
+                    if (event.shiftKey ? active === first || active === dialog.current : active === last) {
+                        event.preventDefault();
+                        (event.shiftKey ? last : first).focus();
+                    }
+                }}
+                className="modal-container max-w-xs max-h-[min(100%,85dvh)] outline-none">
                 <div className="modal-header">
-                    <h2 className="modal-title">{title}</h2>
-                    <button type="button" aria-label={t('closeMenu')} onClick={onClose}
-                        className="-my-2 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-txt-muted">
-                        <X size={20} />
-                    </button>
+                    <h2 className="modal-title line-clamp-2 whitespace-normal break-words">{title}</h2>
                 </div>
-                <div className="modal-body min-h-0 overscroll-contain py-3">{children}</div>
-                <div className="shrink-0 border-t border-surface-border px-4 py-3">
+                <div className="modal-body min-h-0 overscroll-contain py-2">{children}</div>
+                <div className="shrink-0 border-t border-surface-border px-4 py-2">
                     <button type="button" onClick={onClose}
                         className="btn-action-primary min-h-11 w-full justify-center text-sm">{t('done')}</button>
                 </div>

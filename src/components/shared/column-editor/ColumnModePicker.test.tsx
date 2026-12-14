@@ -209,14 +209,24 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
             onToggle={() => undefined} /></LanguageProvider>;
     }
     render(<Group />);
-    fireEvent.click(screen.getByText('Defaults: None'));
+    const trigger = screen.getByText('Defaults: None');
+    trigger.focus();
+    fireEvent.click(trigger);
     const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
     fireEvent.click(panel.getByLabelText('A'));
     fireEvent.click(panel.getByLabelText('B'));
     expect(panel.getByLabelText('C')).toBeDisabled();
+    expect(panel.getByText('Uncheck one to switch')).toBeInTheDocument();
     fireEvent.click(panel.getByLabelText('A'));
     expect(panel.getByLabelText('C')).toBeEnabled();
-    fireEvent.click(panel.getByText('Done'));
+    expect(panel.queryByText('Uncheck one to switch')).toBeNull();
+    const done = panel.getByRole('button', { name: 'Done' });
+    done.focus();
+    fireEvent.keyDown(done, { key: 'Tab' });
+    expect(panel.getByRole('button', { name: 'Up to 1' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Settings for “Sea”' })).toBeNull();
     expect(screen.getByText('Defaults: B')).toBeInTheDocument();
 });
 
