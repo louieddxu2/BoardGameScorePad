@@ -1,4 +1,5 @@
 import type { ScoreboardMode } from '../../../types';
+import { fitGroupButtons } from '../../../utils/scoreboardModes';
 import { withGroup } from './ColumnModeGroups';
 
 /** Marks a group's title row among the module rows of the module menu. */
@@ -40,7 +41,7 @@ export function dropModes(options: readonly ScoreboardMode[], slots: readonly st
     const option = options.find(item => item.id === moved);
     const target = option ? groupAbove(slots, slots.indexOf(moved), options, open) ?? '' : '';
     const placed = !option || target === (option.group ?? '') ? option : withGroup(options, option, target);
-    return slots.flatMap(slot => {
+    const ordered = slots.flatMap(slot => {
         if (slot.startsWith(GROUP_SLOT)) {
             const name = slot.slice(GROUP_SLOT.length);
             return name === open ? [] : options.filter(item => item.group === name && item.id !== moved);
@@ -49,4 +50,5 @@ export function dropModes(options: readonly ScoreboardMode[], slots: readonly st
         // Members of a folded group come with its title row.
         return options.filter(item => item.id === slot && (!item.group || item.group === open));
     });
+    return fitGroupButtons(ordered);
 }

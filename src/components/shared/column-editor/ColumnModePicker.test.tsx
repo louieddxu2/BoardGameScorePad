@@ -206,7 +206,7 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     expect(saved().some(option => 'inBase' in option)).toBe(false);
 });
 
-it.each([[3, 1, 3], [8, 4, 8], [2, 5, 5]])('offers counts for %i members with %i configured buttons', (size, groupPick, expected) => {
+it.each([[3, 1], [8, 4], [2, 5], [13, 6]])('offers counts for %i members with %i configured buttons', (size, groupPick) => {
     const options = Array.from({ length: size }, (_, i) => ({
         id: String(i), name: String(i), group: 'Sea', groupPick,
     }));
@@ -214,8 +214,30 @@ it.each([[3, 1, 3], [8, 4, 8], [2, 5, 5]])('offers counts for %i members with %i
         onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
     const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
-    expect(panel.getAllByRole('button', { name: /^\d+ buttons?$/ })).toHaveLength(expected);
-    expect(panel.getByRole('button', { pressed: true })).toHaveTextContent(String(groupPick));
+    const counts = panel.getAllByRole('button', { name: /^\d+ buttons?$/ });
+    expect(counts.map(button => Number(button.textContent))).toEqual(options.map((_, index) => index + 1));
+    expect(panel.getByRole('button', { pressed: true })).toHaveTextContent(String(Math.min(size, groupPick)));
+    if (size === 13) {
+        expect(counts[0].style.gridColumn).toBe('1 / span 2');
+        expect(counts[5].style.gridColumn).toBe('2 / span 2');
+        expect(counts[9].style.gridColumn).toBe('2 / span 2');
+    }
+});
+
+it('keeps the smaller count after deleting a member and adding another', () => {
+    function Group() {
+        const [assignment, setAssignment] = useState<ColumnModeAssignment>({
+            options: ['A', 'B', 'C'].map(name => ({ id: name, name, group: 'Sea', groupPick: 3 })),
+            requiredModeIds: ['A'],
+        });
+        return <LanguageProvider><ColumnModePicker open assignment={assignment} onChange={setAssignment}
+            onToggle={() => undefined} /></LanguageProvider>;
+    }
+    render(<Group />);
+    fireEvent.click(screen.getByLabelText('Delete “C”'));
+    expect(screen.getByText('2 buttons')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Add a module to “Sea”'));
+    expect(screen.getByText('2 buttons')).toBeInTheDocument();
 });
 
 it('allows fewer defaults than the limit and locks only unchecked choices at capacity', () => {
