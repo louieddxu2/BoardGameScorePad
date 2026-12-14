@@ -56,17 +56,14 @@ it('deletes a module without items at once', async () => {
     expect(onEdit).toHaveBeenLastCalledWith({ options: [{ id: 'dragon', name: 'Dragon' }], requiredModeIds: [] });
 });
 
-it('marks a module as on by default with one tap', async () => {
-    const onEdit = vi.fn();
-    const { container } = render(<Harness onEdit={onEdit} />);
-    const dragonRow = document.body.querySelector<HTMLElement>('[data-drag-id="dragon"]')!;
-    const toggle = within(dragonRow).getByRole('button', { name: 'Default' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(toggle);
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'));
-    expect(onEdit).toHaveBeenLastCalledWith({
-        options: [{ id: 'harbor', name: 'Harbr' }, { id: 'dragon', name: 'Dragon', inBase: true }], requiredModeIds: ['harbor'],
-    });
+it('keeps legacy independent defaults without offering a default switch', () => {
+    const options = [{ id: 'dragon', name: 'Dragon', inBase: true }];
+    const onChange = vi.fn();
+    render(<LanguageProvider><ColumnModePicker open onToggle={() => undefined} onChange={onChange}
+        assignment={{ options, requiredModeIds: [] }} /></LanguageProvider>);
+    expect(screen.queryByRole('button', { name: 'Default' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Dragon'));
+    expect(onChange).toHaveBeenCalledWith({ options, requiredModeIds: ['dragon'] });
 });
 
 it('reorders modules by dragging a handle and stores the new order once on release', async () => {
@@ -136,15 +133,12 @@ it('does not scroll when a row pressed inside an edge zone only jitters, but doe
     }
 });
 
-it('shows an item as always shown until a module is ticked, and clears the modules when that is ticked again', () => {
-    render(<Harness />);
-    const always = screen.getByRole('checkbox', { name: 'Always shown' });
-    expect(always).not.toBeChecked();
-    fireEvent.click(always);
-    expect(always).toBeChecked();
-    expect(screen.getByLabelText('Harbr')).not.toBeChecked();
-    fireEvent.click(screen.getByLabelText('Dragon'));
-    expect(always).not.toBeChecked();
+it('makes an item independent when its last module is unchecked', () => {
+    const onEdit = vi.fn();
+    render(<Harness onEdit={onEdit} />);
+    expect(screen.queryByLabelText('Always shown')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Harbr'));
+    expect(onEdit).toHaveBeenLastCalledWith(expect.objectContaining({ requiredModeIds: [] }));
 });
 
 it('adds a group with one tap, folds the other groups, and sets the group from its title row', async () => {
@@ -167,33 +161,61 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
         ['Harbr', undefined], ['Dragon', undefined], ['Module 3', 'Sea'], ['Module 4', 'Sea'],
     ]);
 
-    const pick = screen.getByRole('combobox', { name: 'Maximum selections from “Sea” per game' });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
+    const pick = panel.getByRole('combobox', { name: 'Maximum selections from “Sea” per game' });
     expect(within(pick).getAllByRole('option').map(option => option.textContent)).toEqual(['Up to 1', 'Up to 2']);
     fireEvent.change(pick, { target: { value: '2' } });
     await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
     expect(screen.queryByLabelText('“Sea” can be left unused')).toBeNull();
-    const defaults = screen.getAllByRole('button', { name: 'Default' });
-    fireEvent.click(defaults[2]);
-    fireEvent.click(defaults[3]);
-    expect(defaults[2]).toHaveAttribute('aria-pressed', 'true');
-    expect(defaults[3]).toHaveAttribute('aria-pressed', 'true');
+    const first = panel.getByLabelText('Module 3');
+    const second = panel.getByLabelText('Module 4');
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(first).toBeChecked();
+    expect(second).toBeChecked();
     fireEvent.change(pick, { target: { value: '1' } });
-    expect(defaults[2]).toHaveAttribute('aria-pressed', 'true');
-    expect(defaults[3]).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(defaults[3]);
-    expect(defaults[2]).toHaveAttribute('aria-pressed', 'false');
-    expect(defaults[3]).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toBeChecked();
+    expect(second).not.toBeChecked();
+    fireEvent.click(second);
+    expect(first).not.toBeChecked();
+    expect(second).toBeChecked();
     fireEvent.change(pick, { target: { value: '2' } });
+    fireEvent.click(panel.getByText('Done'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a module to “Sea”' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('title', '1 ticked');
-    expect(screen.getByRole('combobox', { name: 'Maximum selections from “Sea” per game' })).toHaveValue('2');
+    fireEvent.click(screen.getByText('Defaults: Module 4'));
+    expect(screen.getByRole('combobox')).toHaveValue('2');
+    fireEvent.click(screen.getByText('Done'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));
     await waitFor(() => expect(saved().map(option => option.group)).toEqual([undefined, undefined, undefined, undefined]));
-    expect(screen.getByRole('checkbox', { name: 'Module 4' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Module 4' })).toBeChecked();
+    expect(saved().some(option => 'inBase' in option)).toBe(false);
+});
+
+it('allows fewer defaults than the limit and locks only unchecked choices at capacity', () => {
+    function Group() {
+        const [assignment, setAssignment] = useState<ColumnModeAssignment>({
+            options: ['A', 'B', 'C'].map(name => ({ id: name, name, group: 'Sea', groupPick: 2 })),
+            requiredModeIds: [],
+        });
+        return <LanguageProvider><ColumnModePicker open assignment={assignment} onChange={setAssignment}
+            onToggle={() => undefined} /></LanguageProvider>;
+    }
+    render(<Group />);
+    fireEvent.click(screen.getByText('Defaults: None'));
+    const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
+    fireEvent.click(panel.getByLabelText('A'));
+    fireEvent.click(panel.getByLabelText('B'));
+    expect(panel.getByLabelText('C')).toBeDisabled();
+    fireEvent.click(panel.getByLabelText('A'));
+    expect(panel.getByLabelText('C')).toBeEnabled();
+    fireEvent.click(panel.getByText('Done'));
+    expect(screen.getByText('Defaults: B')).toBeInTheDocument();
 });
 
 it('closes when tapping outside the panel or its close button', () => {
@@ -201,7 +223,7 @@ it('closes when tapping outside the panel or its close button', () => {
     render(<Harness onToggle={onToggle} />);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('dialog', { name: 'Modules' }).parentElement!);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Always shown' }));
+    fireEvent.click(screen.getByLabelText('Harbr'));
     expect(onToggle).toHaveBeenCalledTimes(2);
 });
 it('adds a module with one tap and puts the cursor in its name, ready to be typed over', async () => {

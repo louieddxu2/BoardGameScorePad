@@ -1,15 +1,20 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import BottomPanel from '../../ui/BottomPanel';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
-import type { ModeGroup } from '../../../utils/scoreboardModes';
+import { getBaseModeIds, toggleMode, type ModeGroup } from '../../../utils/scoreboardModes';
 
 /** A module moved into a group (or out of all groups, with an empty name), taking on the group's settings. */
 export function withGroup(options: readonly ScoreboardMode[], option: ScoreboardMode, group: string): ScoreboardMode {
     const { group: _group, groupOptional: _optional, groupPick: _pick, ...rest } = option;
-    if (!group) return rest;
+    if (!group) {
+        // Leaving a group must not create an independent default with no editor control.
+        const { inBase: _default, ...independent } = rest;
+        return independent;
+    }
     const member = options.find(item => item.id !== option.id && item.group === group);
     return {
         ...rest,
@@ -35,15 +40,14 @@ interface Props {
     handle?: ReactNode;
 }
 
-/**
- * The one-line title row of a group of modules in the module menu: it drags the group, folds it, renames it,
- * sets its selection limit, and dissolves it. The number is picked from
- * a list, so the name is the only thing typed here.
- */
+/** The title and default summary stay visible even when the group is folded. */
 export default function ColumnModeGroupHeader({ group, options, open, checked, onToggle, onSave, onRenamed, handle }: Props) {
     const t = useScoreboardModesTranslation();
     /** The name just typed belongs to another group, so the field went back to the old one. */
     const [taken, setTaken] = useState(false);
+    const [settings, setSettings] = useState(false);
+    const defaults = getBaseModeIds(group.members);
+    const names = group.members.filter(member => defaults.includes(member.id)).map(member => member.name);
     const rename = (name: string) => {
         if (options.some(option => option.group === name)) {
             setTaken(true);
@@ -53,6 +57,11 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
         onRenamed(name);
     };
 
+    const toggleDefault = (id: string) => {
+        const next = toggleMode(group.members, defaults, id);
+        onSave(updateGroup(options, group.name, ({ inBase: _default, ...member }) =>
+            next.includes(member.id) ? { ...member, inBase: true } : member));
+    };
     const savePick = (next: number) => onSave(updateGroup(options, group.name, ({ groupPick: _pick, ...rest }) => next > 1 ? { ...rest, groupPick: next } : rest));
     /** Up to every module of the group; a larger number set before modules were deleted stays selectable. */
     const picks = Array.from({ length: Math.max(group.members.length, group.pick) }, (_, index) => index + 1);
@@ -75,12 +84,43 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             }>
             <DraftField label={t('groupRename', { group: group.name })} value={group.name} maxLength={60} data-group-name={group.name}
                 onEdit={() => setTaken(false)} onCommit={rename} className="flex-1 min-w-[3.5rem] font-bold" />
-            <select aria-label={t('groupPickOf', { group: group.name })} value={group.pick}
-                onChange={event => savePick(Number(event.target.value))}
-                className="field shrink-0 w-[6rem] h-10 px-1 text-xs">
-                {picks.map(pick => <option key={pick} value={pick}>{t('groupPickShort', { n: String(pick) })}</option>)}
-            </select>
+            <button type="button" aria-haspopup="dialog" aria-expanded={settings}
+                aria-label={t('groupSettings', { group: group.name })} onClick={() => setSettings(true)}
+                className="field flex shrink-0 items-center justify-between gap-1 h-10 px-2 text-xs">
+                {t('groupPickShort', { n: String(group.pick) })}<ChevronDown size={15} />
+            </button>
         </ListRow>
+        <button type="button" aria-haspopup="dialog" aria-expanded={settings} onClick={() => setSettings(true)}
+            className={`block min-h-10 max-w-full text-left text-xs text-txt-secondary break-words ${handle === undefined ? 'pl-9' : 'pl-[4.25rem]'}`}>
+            {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
+        </button>
+        {settings && <BottomPanel id="module-group-settings" title={t('groupSettings', { group: group.name })}
+            closeLabel={t('closeMenu')} onClose={() => setSettings(false)}
+            footer={<button type="button" onClick={() => setSettings(false)}
+                className="w-full min-h-11 rounded-xl bg-brand-primary text-sm font-bold text-txt-on-color">{t('done')}</button>}>
+            <label className="flex items-center justify-between gap-2 py-2 text-sm text-txt-primary">
+                <span className="min-w-0 break-words">{t('groupPickOf', { group: group.name })}</span>
+                <select value={group.pick} aria-label={t('groupPickOf', { group: group.name })}
+                    onChange={event => savePick(Number(event.target.value))}
+                    className="field shrink-0 w-[6rem] h-10 px-1 text-xs">
+                    {picks.map(pick => <option key={pick} value={pick}>{t('groupPickShort', { n: String(pick) })}</option>)}
+                </select>
+            </label>
+            <fieldset className="mt-3 min-w-0">
+                <legend className="w-full pb-2 text-sm font-bold text-txt-secondary">
+                    {t('groupDefaults')} <span aria-live="polite" className="float-right">{defaults.length}/{group.pick}</span>
+                </legend>
+                {group.members.map(member => {
+                    const selected = defaults.includes(member.id);
+                    const disabled = !selected && group.pick > 1 && defaults.length >= group.pick;
+                    return <label key={member.id}
+                        className={`flex min-h-11 items-center gap-3 border-t border-surface-border px-2 text-sm text-txt-primary ${disabled ? 'opacity-50' : ''}`}>
+                        <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggleDefault(member.id)} />
+                        <span className="min-w-0 break-words">{member.name}</span>
+                    </label>;
+                })}
+            </fieldset>
+        </BottomPanel>}
         {taken && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateGroup')}</p>}
     </>);
 }
