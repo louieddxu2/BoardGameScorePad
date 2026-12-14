@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../../i18n';
 import ScoreboardModeBar from './ScoreboardModeBar';
@@ -33,6 +33,46 @@ it('shows a group of alternatives as one chip that opens a menu of its modules',
     fireEvent.click(screen.getByRole('button', { name: 'Bear B' }));
     expect(onSelectGroup).toHaveBeenCalledWith('Bear', 'bearA', 'bearB');
     expect(screen.queryByRole('button', { name: 'Bear B' })).toBeNull();
+});
+
+it('keeps the menu clear of its button when the grid moves', () => {
+    renderBar(['bearA']);
+    const button = screen.getByRole('button', { name: 'Bear A' });
+    const rect = vi.spyOn(button, 'getBoundingClientRect');
+    rect.mockReturnValue(new DOMRect(20, 100, 80, 32));
+    fireEvent.click(button);
+    const menu = screen.getByRole('button', { name: 'Bear B' }).parentElement!;
+    expect(menu.style.top).toBe('140px');
+    rect.mockReturnValue(new DOMRect(20, window.innerHeight - 70, 80, 32));
+    fireEvent.scroll(button.parentElement!);
+    expect(menu.style.top).toBe('');
+    expect(menu.style.bottom).toBe('78px');
+});
+
+it('repositions above the button after the score grid shrinks and stops observing on close', () => {
+    let reflow!: () => void;
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+        constructor(callback: () => void) { reflow = callback; }
+        observe() {}
+        disconnect = disconnect;
+    });
+    try {
+        renderBar(['bearA']);
+        const button = screen.getByRole('button', { name: 'Bear A' });
+        button.closest('[role="group"]')!.parentElement!.id = 'live-grid-container';
+        const rect = vi.spyOn(button, 'getBoundingClientRect');
+        rect.mockReturnValue(new DOMRect(20, window.innerHeight - 60, 80, 32));
+        fireEvent.click(button);
+        const choice = screen.getByRole('button', { name: 'Bear B' });
+        rect.mockReturnValue(new DOMRect(20, window.innerHeight - 130, 80, 32));
+        act(() => reflow());
+        expect(choice.parentElement!.style.bottom).toBe('138px');
+        fireEvent.click(choice);
+        expect(disconnect).toHaveBeenCalled();
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });
 
 it('names the group beside a short module name and offers None for a group', () => {
