@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import BottomPanel from '../../ui/BottomPanel';
 import DraftField from '../../ui/DraftField';
@@ -29,7 +29,7 @@ interface Props {
 }
 
 /** Sets the open group's modules, and the button that adds one, under its title row. */
-const groupIndent = 'ml-4 border-l-2 border-brand-primary pl-1';
+const groupIndent = 'ml-4 pl-1.5';
 const addButton = 'flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold';
 const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 
@@ -46,6 +46,9 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, showGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
     const [editingDefaults, setEditingDefaults] = useState(false);
+    const returnTo = useRef<{ group?: string; top: number }>();
+    const restoreTop = useRef<number>();
+    const activeHeader = useRef<HTMLDivElement>(null);
     const setOpenGroup = (name?: string) => {
         showGroup(name);
         setEditingDefaults(false);
@@ -54,6 +57,35 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const defaults = editingGroup ? getBaseModeIds(editingGroup.members) : [];
     useEffect(() => { if (!open) setEditingDefaults(false); }, [open]);
     const popupRef = useRef<HTMLDivElement>(null);
+
+    const toggleDefaults = (name: string, show: boolean) => {
+        if (show) {
+            if (!editingDefaults) returnTo.current = { group: openGroup, top: popupRef.current?.scrollTop ?? 0 };
+            showGroup(name);
+            setEditingDefaults(true);
+            setDeleting(undefined);
+        } else {
+            restoreTop.current = returnTo.current?.top;
+            setOpenGroup(returnTo.current?.group);
+        }
+    };
+
+    // Wait for the new rows to be laid out. Scroll only this panel, never the editor behind it.
+    useLayoutEffect(() => {
+        const box = popupRef.current;
+        const header = activeHeader.current;
+        const saved = restoreTop.current;
+        restoreTop.current = undefined;
+        if (!box || !open) return;
+        if (saved !== undefined) {
+            box.scrollTop = saved;
+        } else if (header) {
+            const top = Math.max(0, Math.min(header.offsetTop - 8, box.scrollHeight - box.clientHeight));
+            if (box.scrollTo && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                box.scrollTo({ top, behavior: 'smooth' });
+            } else box.scrollTop = top;
+        }
+    }, [open, editingDefaults, openGroup]);
 
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
 
@@ -173,21 +205,20 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                     {reorder.order.map((slot, index) => {
                         if (slot.startsWith(GROUP_SLOT)) {
                             const group = groups.find(item => GROUP_SLOT + item.name === slot);
-                            return group && <div key={slot} data-drag-id={slot}>
+                            return group && <div key={slot} data-drag-id={slot} ref={editingGroup === group ? activeHeader : undefined}>
                                 <ColumnModeGroupHeader group={group} options={options} open={openGroup === group.name}
                                     settings={editingGroup === group}
-                                    setSettings={show => {
-                                        showGroup(group.name);
-                                        setEditingDefaults(show);
-                                        setDeleting(undefined);
-                                    }}
+                                    setSettings={show => toggleDefaults(group.name, show)}
                                     checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
                                     onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
                                     onSave={next => {
                                         if (openGroup === group.name && !next.some(item => item.group === group.name)) setOpenGroup();
                                         changeOptions(next);
                                     }}
-                                    onRenamed={name => { if (openGroup === group.name) showGroup(name); }}
+                                    onRenamed={name => {
+                                        if (returnTo.current?.group === group.name) returnTo.current.group = name;
+                                        if (openGroup === group.name) showGroup(name);
+                                    }}
                                     handle={sortable ? renderHandle(slot, t('dragOrder', { name: group.name }),
                                         () => { if (openGroup === group.name) setOpenGroup(undefined); }) : noHandle} />
                             </div>;
@@ -204,16 +235,16 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         if (editingGroup && option.group === editingGroup.name) {
                             const selected = defaults.includes(option.id);
                             const disabled = !selected && editingGroup.pick > 1 && defaults.length >= editingGroup.pick;
-                            return <Fragment key={option.id}>
-                                <div data-drag-id={option.id} className={groupIndent}>
-                                    <label className={`flex min-h-11 items-center gap-2 border-b border-surface-border/60 pl-[4.8125rem] pr-3 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
-                                        <span className="min-w-0 flex-1 truncate">{option.name}</span>
-                                        <input type="checkbox" disabled={disabled} checked={selected}
-                                            onChange={() => changeOptions(options, toggleMode(options, getBaseModeIds(options), option.id))} />
-                                    </label>
-                                </div>
-                                {addToGroup}
-                            </Fragment>;
+                            return <div key={option.id} data-drag-id={option.id} className="ml-4 border-l-2 border-brand-primary pl-2 py-0.5">
+                                <label className={`flex min-h-10 items-center gap-3 rounded-lg border px-3 text-sm
+                                    ${selected ? 'border-brand-primary/50 bg-brand-primary/10 text-txt-primary'
+                                        : 'border-surface-border bg-modal-bg'}
+                                    ${disabled ? 'text-txt-muted' : 'cursor-pointer'}`}>
+                                    <input type="checkbox" disabled={disabled} checked={selected} className="h-4 w-4 shrink-0 accent-brand-primary"
+                                        onChange={() => changeOptions(options, toggleMode(options, getBaseModeIds(options), option.id))} />
+                                    <span className="min-w-0 break-words">{option.name}</span>
+                                </label>
+                            </div>;
                         }
                         return <Fragment key={option.id}>
                             <div data-drag-id={option.id} className={inOpenGroup(index) ? groupIndent : ''}>

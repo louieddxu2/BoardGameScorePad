@@ -266,12 +266,36 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
     fireEvent.click(panel.getByLabelText('A'));
     fireEvent.click(panel.getByLabelText('B'));
     expect(panel.getByLabelText('C')).toBeDisabled();
-    expect(panel.getByText('Uncheck one to switch')).toBeInTheDocument();
+    expect(panel.getByText('Starting defaults 2/2')).toBeInTheDocument();
+    expect(panel.queryByLabelText('Add a module to “Sea”')).toBeNull();
     fireEvent.click(panel.getByLabelText('A'));
     expect(panel.getByLabelText('C')).toBeEnabled();
-    expect(panel.queryByText('Uncheck one to switch')).toBeNull();
+    expect(panel.getByLabelText('B')).toBeChecked();
     fireEvent.click(panel.getByText('Starting defaults 1/2'));
     expect(screen.getByText('Defaults: B')).toBeInTheDocument();
+    expect(panel.getByLabelText('Show or hide “Sea”')).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('scrolls to the defaults group, then restores the prior group and scroll position', () => {
+    const options = [{ id: 'a', group: 'Land', name: 'Forest', inBase: true },
+        { id: 'b', group: 'Sea', name: 'Harbor' }];
+    render(<LanguageProvider><ColumnModePicker open assignment={{ options, requiredModeIds: ['a'] }}
+        onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>);
+    const trigger = screen.getByText('Defaults: None');
+    const header = trigger.closest('[data-drag-id]')!;
+    const box = trigger.closest<HTMLElement>('[data-drag-scroll]')!;
+    Object.defineProperty(header, 'offsetTop', { value: 240 });
+    Object.defineProperties(box, { scrollHeight: { value: 500 }, clientHeight: { value: 300 } });
+    box.scrollTop = 55;
+    box.scrollTo = vi.fn(({ top }) => { box.scrollTop = top; });
+    fireEvent.click(trigger);
+    expect(box.scrollTop).toBe(200);
+    expect(screen.getByLabelText('Harbor')).toHaveClass('accent-brand-primary');
+    expect(screen.queryByLabelText('Forest')).toBeNull();
+    fireEvent.click(screen.getByText('Starting defaults 0/1'));
+    expect(box.scrollTop).toBe(55);
+    expect(screen.getByLabelText('Forest')).toBeChecked();
+    expect(screen.queryByLabelText('Harbor')).toBeNull();
 });
 
 it('closes when tapping outside the panel or its close button', () => {
