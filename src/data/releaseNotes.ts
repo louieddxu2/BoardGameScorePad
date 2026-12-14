@@ -23,16 +23,16 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'improved', zh: '模組分組可以一起設定每局上限和開局預設。每組都能少選或留空，不會自動補滿。',
-        en: 'Set each module group’s limit and starting defaults together. You can leave any group empty or partly filled without the app filling the remaining places.' },
+      { kind: 'improved', zh: '每組可以設定遊玩時要顯示幾個選擇按鈕，以及開局預設的模組。每組都能少選或留空，不會自動補滿。',
+        en: 'Choose how many buttons each group shows during play and which modules start selected. You can leave any group empty or partly filled without the app filling the remaining places.' },
       { kind: 'fixed', zh: '本局模組的分組選單不會再超出畫面，空間不夠時可以在選單裡滑動。',
         en: 'Module group menus no longer run off the screen; when space is short, they scroll.' },
       { kind: 'improved', zh: '模組分組若和一般項目同名，選單第一項會是該項目，選了模組才會取代它。',
         en: 'When a module group shares its name with a regular item, its menu lists that item first; choosing a module replaces it.' },
       { kind: 'improved', zh: '模組列分行顯示：一般模組在第一行，每局選一個的分組集中在下一行。',
         en: 'The module bar now uses separate lines: modules you switch on and off come first, and groups that pick one module share the next line.' },
-      { kind: 'improved', zh: '模組分組改在項目編輯的模組選單裡設定：每組可以展開或收合、改名、新增模組、設定每局上限或解散（保留模組），拖曳模組可以移進或移出分組，整組也能拖曳換位置；遊戲設置只保留擴充的 BGG ID。',
-        en: 'Module groups are now set up in the item editor’s module menu: each group folds open and can be renamed, given new modules, given a selection limit, or dissolved (keeping its modules); dragging a module moves it into or out of a group, and whole groups can be dragged too. Game settings keep only the expansions’ BGG IDs.' },
+      { kind: 'improved', zh: '模組分組改在項目編輯的模組選單裡設定：每組可以展開或收合、改名、新增模組或解散（保留模組），拖曳模組可以移進或移出分組，整組也能拖曳換位置；遊戲設置只保留擴充的 BGG ID。',
+        en: 'Module groups are now set up in the item editor’s module menu: each group folds open and can be renamed, given new modules, or dissolved (keeping its modules); dragging a module moves it into or out of a group, and whole groups can be dragged too. Game settings keep only the expansions’ BGG IDs.' },
       { kind: 'improved', zh: '編輯項目時，勾選所屬模組即可。不勾選任何模組就是一般項目。',
         en: 'Select the modules an item belongs to, or leave them all unchecked for a regular item.' },
       { kind: 'improved', zh: '新增模組改成一個按鈕，按下後直接在列表裡輸入名稱；模組名稱的欄位也更容易看出可以編輯。',
