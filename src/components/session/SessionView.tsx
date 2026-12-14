@@ -38,7 +38,9 @@ import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
 import { canOfferPhoto } from '../../features/photo-scoring/photoEligibility';
 
-const PhotoScorePanel = React.lazy(() => import('../../features/photo-scoring/PhotoScorePanel'));
+const PhotoScorePanel = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  ? React.lazy(() => import('../../features/photo-scoring/PhotoScorePanel'))
+  : null;
 
 const SessionView: React.FC<SessionViewProps> = (props) => {
   const { template, zoomLevel, baseImage } = props;
@@ -338,7 +340,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
       {dialogViews.photoGallery}
 
-      {scoringPhoto && capabilities.canUseMediaTools && (
+      {PhotoScorePanel && scoringPhoto && capabilities.canUseMediaTools && (
         <React.Suspense fallback={null}>
           <PhotoScorePanel key={session.id} session={session} template={template} capabilities={capabilities}
             onApply={handleSessionUpdate} onClose={() => setScoringPhoto(false)} />
@@ -393,7 +395,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         onUploadImage={headerActions.onUploadImage}
         onCloudDownload={media.handleCloudDownload}
         onOpenGallery={headerActions.onOpenGallery}
-        onScorePhoto={!isAiWorking && canOfferPhoto(session, displayTemplate, capabilities) ? async () => {
+        onScorePhoto={PhotoScorePanel && !isAiWorking && canOfferPhoto(session, displayTemplate, capabilities) ? async () => {
           const closed = eventHandlers.closeShareMenu(1, { waitForPopstate: true });
           setUiState(p => ({ ...p, showShareMenu: false, editingCell: null, editingPlayerId: null, previewValue: 0 }));
           await closed;

@@ -166,6 +166,14 @@ export default async function handler(req) {
     }
 
     const scoring = formData.has('scorePhoto');
+    if (scoring) {
+      const localRuntime = ['development', 'test'].includes(process.env.NODE_ENV)
+        && (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'development');
+      const localRequest = req.url
+        ? ['localhost', '127.0.0.1', '[::1]'].includes(new URL(req.url).hostname)
+        : process.env.NODE_ENV === 'test';
+      if (!localRuntime || !localRequest) return new Response(null, { status: 404 });
+    }
     const task = scoring && parsePhotoTask(formData.get('scorePhoto'), imageFiles);
     if (scoring && !task) return Response.json({ error: 'invalid_photo_task' }, { status: 400 });
 
