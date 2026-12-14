@@ -26,6 +26,7 @@ interface SessionHeaderProps {
   onUploadImage?: () => void; // New callback
   onCloudDownload?: () => void; // New callback
   onOpenGallery?: () => void; // New callback for gallery
+  onScorePhoto?: () => void;
   onTakePhoto?: () => void; // New callback for camera shortcut
   photoCount?: number;
   isCloudConnected?: boolean;
@@ -60,6 +61,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
   onUploadImage,
   onCloudDownload,
   onOpenGallery,
+  onScorePhoto,
   onTakePhoto,
   photoCount,
   isCloudConnected,
@@ -199,6 +201,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
         {canUseMediaTools && <button
           onMouseDown={preventBlur}
           onClick={afterTitleCommit(() => onShareMenuToggle(!showShareMenu))}
+          aria-label={t('share_title')}
           className="p-2 hover:bg-surface-hover hover:text-brand-secondary rounded-lg text-txt-muted transition-colors"
         >
           <Share2 size={20} />
@@ -213,6 +216,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
             hasVisuals={hasVisuals}
             onUploadImage={onUploadImage}
             onOpenGallery={onOpenGallery}
+            onScorePhoto={onScorePhoto}
             onTakePhoto={onTakePhoto}
             photoCount={photoCount}
             zIndex={shareMenuZIndex} // [NEW]

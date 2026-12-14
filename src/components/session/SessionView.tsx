@@ -36,6 +36,11 @@ import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules
 import { getEnabledModeNames, moveShownRows, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
+import { canOfferPhoto } from '../../features/photo-scoring/photoEligibility';
+
+const PhotoScorePanel = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  ? React.lazy(() => import('../../features/photo-scoring/PhotoScorePanel'))
+  : null;
 
 const SessionView: React.FC<SessionViewProps> = (props) => {
   const { template, zoomLevel, baseImage } = props;
@@ -49,6 +54,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     elapsedTime, isAiWorking,
   } = aiTools;
   const [multiplayerPreviewIndex, setMultiplayerPreviewIndex] = React.useState(-1);
+  const [scoringPhoto, setScoringPhoto] = useState(false);
   const manager = props.multiplayerManager ?? multiplayerSessionManager;
   const [managedRoomState, setManagedRoomState] = React.useState(() => props.multiplayerRoomId ? manager.get(props.multiplayerRoomId) : null);
   const session = managedRoomState?.session ?? props.session;
@@ -204,6 +210,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const showModeBar = modeOptions.length > 0 && !isAiWorking;
 
   const isInputInterfaceOpen =
+    scoringPhoto ||
     editingCell !== null ||
     editingPlayerId !== null ||
     editingColumn !== null ||
@@ -333,6 +340,13 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
       {dialogViews.photoGallery}
 
+      {PhotoScorePanel && scoringPhoto && capabilities.canUseMediaTools && (
+        <React.Suspense fallback={null}>
+          <PhotoScorePanel key={session.id} session={session} template={template} capabilities={capabilities}
+            onApply={handleSessionUpdate} onClose={() => setScoringPhoto(false)} />
+        </React.Suspense>
+      )}
+
       {dialogViews.camera}
 
       {dialogViews.imageFlow}
@@ -381,6 +395,12 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         onUploadImage={headerActions.onUploadImage}
         onCloudDownload={media.handleCloudDownload}
         onOpenGallery={headerActions.onOpenGallery}
+        onScorePhoto={PhotoScorePanel && !isAiWorking && canOfferPhoto(session, displayTemplate, capabilities) ? async () => {
+          const closed = eventHandlers.closeShareMenu(1, { waitForPopstate: true });
+          setUiState(p => ({ ...p, showShareMenu: false, editingCell: null, editingPlayerId: null, previewValue: 0 }));
+          await closed;
+          setScoringPhoto(true);
+        } : undefined}
         onTakePhoto={media.openCamera} // Direct call via media hook (sets default)
         photoCount={session.photos?.length || 0}
       />

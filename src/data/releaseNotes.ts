@@ -35,8 +35,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Standalone modules and groups now appear on separate rows. Base is now called Default, and All has been removed. New standalone modules start off by default. Existing defaults are preserved.' },
       { kind: 'fixed', zh: '遊玩時的分組選單會依畫面空間調整位置，空間不足時可在選單內滑動。',
         en: 'During play, group menus adjust their position to fit the screen and scroll when space is limited.' },
-      { kind: 'improved', zh: '分享照片時，玩家分成多排會平均分配並置中排列，無論是否顯示計分明細都適用。',
-        en: 'Shared photos now center players and balance them across rows, with or without score details.' },
+      { kind: 'improved', zh: '分享照片時，如果玩家需要分成多排，各排人數會盡量平均，並且每排都會置中。顯示或隱藏計分明細都適用。',
+        en: 'When players span multiple rows in a shared photo, each row is centered and player counts are balanced across rows, with or without score details.' },
     ],
   },
   {

@@ -38,7 +38,7 @@ const UNNAMED: Record<string, number> = {
     'components/session/modals/ScreenshotModal.tsx': 1,
     'components/session/modals/SessionBackgroundModal.tsx': 1,
     'components/session/modals/SessionExitModal.tsx': 2,
-    'components/session/parts/SessionHeader.tsx': 2,
+    'components/session/parts/SessionHeader.tsx': 1,
     'components/shared/ColumnConfigEditor.tsx': 2,
     'components/shared/GameSettingsEditor.tsx': 1,
     'components/shared/LayoutEditor.tsx': 1,

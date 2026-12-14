@@ -489,6 +489,20 @@ describe('SessionView toolbox browser history', () => {
 describe('SessionView toolbox scroll behavior', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
+  it('opens photo scoring from the session share menu and closes without changing the game', async () => {
+    localStorage.setItem('app_language', 'en');
+    const onUpdateSession = vi.fn();
+    renderSession({ onUpdateSession });
+    fireEvent.click(screen.getByRole('button', { name: 'Game Photo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Score from photo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Score from photo' }, { timeout: 3000 });
+    expect(within(dialog).getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Fill scores automatically' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(dialog).not.toBeInTheDocument();
+    expect(onUpdateSession).not.toHaveBeenCalled();
+  });
+
   it('shows session photos in the toolbox and opens a thumbnail directly in the lightbox', () => {
     const session = { ...makeSession(), photos: ['photo-1'] };
     renderSession({ session });
