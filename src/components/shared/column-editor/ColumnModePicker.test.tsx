@@ -276,6 +276,33 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
     expect(panel.getByLabelText('Show or hide “Sea”')).toHaveAttribute('aria-expanded', 'false');
 });
 
+it('slides the open group left and back once, without replaying on selection', () => {
+    const animate = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+    try {
+        function Group() {
+            const [assignment, setAssignment] = useState<ColumnModeAssignment>({
+                options: [{ id: 'a', name: 'Forest', group: 'Land' }, { id: 'b', name: 'Sea' }],
+                requiredModeIds: ['a'],
+            });
+            return <LanguageProvider><ColumnModePicker open assignment={assignment} onChange={setAssignment}
+                onToggle={vi.fn()} /></LanguageProvider>;
+        }
+        render(<Group />);
+        fireEvent.click(screen.getByText('Defaults: None'));
+        expect(animate.mock.calls[0][0][0].transform).toBe('translateX(2rem)');
+        fireEvent.click(screen.getByLabelText('Forest'));
+        expect(animate).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByText('Starting defaults 1/1'));
+        expect(animate.mock.calls[1][0][0].transform).toBe('translateX(-2rem)');
+        expect(animate).toHaveBeenCalledTimes(2);
+    } finally {
+        if (original) Object.defineProperty(Element.prototype, 'animate', original);
+        else Reflect.deleteProperty(Element.prototype, 'animate');
+    }
+});
+
 it('scrolls to the defaults group, then restores the prior group and scroll position', () => {
     const options = [{ id: 'a', group: 'Land', name: 'Forest', inBase: true },
         { id: 'b', group: 'Sea', name: 'Harbor' }];

@@ -57,8 +57,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const defaults = editingGroup ? getBaseModeIds(editingGroup.members) : [];
     useEffect(() => { if (!open) setEditingDefaults(false); }, [open]);
     const popupRef = useRef<HTMLDivElement>(null);
+    const slide = useRef<{ name: string; entering: boolean }>();
 
     const toggleDefaults = (name: string, show: boolean) => {
+        slide.current = { name, entering: show };
         if (show) {
             if (!editingDefaults) returnTo.current = { group: openGroup, top: popupRef.current?.scrollTop ?? 0 };
             showGroup(name);
@@ -69,6 +71,26 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
             setOpenGroup(returnTo.current?.group);
         }
     };
+
+    // The editor and default picker render different controls. Bridge the missing
+    // drag handle column (w-7 + gap-1) once, even when the group was folded.
+    useLayoutEffect(() => {
+        const pending = slide.current;
+        slide.current = undefined;
+        if (!pending || !open || pending.name !== openGroup || !popupRef.current
+            || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+        for (const row of popupRef.current.querySelectorAll<HTMLElement>('[data-mode-group]')) {
+            if (row.dataset.modeGroup !== pending.name) continue;
+            const control = row.firstElementChild;
+            control?.animate?.([
+                pending.entering
+                    ? { transform: 'translateX(2rem)', clipPath: 'inset(0)' }
+                    : { transform: 'translateX(-2rem)', clipPath: 'inset(0 0 0 2rem)' },
+                { transform: 'translateX(0)', clipPath: 'inset(0)' },
+            ], { duration: 300, easing: 'cubic-bezier(0.22, 0.65, 0.3, 1)' });
+        }
+    }, [open, editingDefaults, openGroup]);
 
     // Wait for the new rows to be laid out. Scroll only this panel, never the editor behind it.
     useLayoutEffect(() => {
@@ -235,7 +257,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         if (editingGroup && option.group === editingGroup.name) {
                             const selected = defaults.includes(option.id);
                             const disabled = !selected && editingGroup.pick > 1 && defaults.length >= editingGroup.pick;
-                            return <div key={option.id} data-drag-id={option.id} className="ml-4 border-l-2 border-brand-primary pl-2 py-0.5">
+                            return <div key={option.id} data-drag-id={option.id} data-mode-group={option.group}
+                                className="ml-4 overflow-clip border-l-2 border-brand-primary pl-2 py-0.5">
                                 <label className={`flex min-h-10 items-center gap-3 rounded-lg border px-3 text-sm
                                     ${selected ? 'border-brand-primary/50 bg-brand-primary/10 text-txt-primary'
                                         : 'border-surface-border bg-modal-bg'}
@@ -247,7 +270,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             </div>;
                         }
                         return <Fragment key={option.id}>
-                            <div data-drag-id={option.id} className={inOpenGroup(index) ? groupIndent : ''}>
+                            <div data-drag-id={option.id} data-mode-group={option.group} className={inOpenGroup(index) ? groupIndent : ''}>
                                 <ListRow lifted={reorder.dragging === option.id}
                                     handle={sortable ? renderHandle(option.id, t('dragOrder', { name: option.name })) : noHandle}
                                     lead={<input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}
