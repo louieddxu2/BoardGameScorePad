@@ -181,7 +181,9 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     expect(first).not.toBeChecked();
     expect(second).toBeChecked();
     fireEvent.click(pick(2));
-    fireEvent.click(panel.getByText('Done'));
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+    fireEvent.click(panel.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
@@ -202,6 +204,18 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     await waitFor(() => expect(saved().map(option => option.group)).toEqual([undefined, undefined, undefined, undefined]));
     expect(screen.getByRole('checkbox', { name: 'Module 4' })).toBeChecked();
     expect(saved().some(option => 'inBase' in option)).toBe(false);
+});
+
+it.each([[3, 1, 3], [8, 4, 8], [2, 5, 5]])('offers counts for %i members with %i configured buttons', (size, groupPick, expected) => {
+    const options = Array.from({ length: size }, (_, i) => ({
+        id: String(i), name: String(i), group: 'Sea', groupPick,
+    }));
+    render(<LanguageProvider><ColumnModePicker open assignment={{ options, requiredModeIds: [] }}
+        onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
+    expect(panel.getAllByRole('button', { name: /^\d+ buttons?$/ })).toHaveLength(expected);
+    expect(panel.getByRole('button', { pressed: true })).toHaveTextContent(String(groupPick));
 });
 
 it('allows fewer defaults than the limit and locks only unchecked choices at capacity', () => {
@@ -225,10 +239,10 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
     fireEvent.click(panel.getByLabelText('A'));
     expect(panel.getByLabelText('C')).toBeEnabled();
     expect(panel.queryByText('Uncheck one to switch')).toBeNull();
-    const done = panel.getByRole('button', { name: 'Done' });
-    done.focus();
-    fireEvent.keyDown(done, { key: 'Tab' });
-    expect(panel.getByRole('button', { name: '1 button' })).toHaveFocus();
+    const last = panel.getByLabelText('C');
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(panel.getByRole('button', { name: 'Close' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(trigger).toHaveFocus();
     expect(screen.queryByRole('dialog', { name: 'Settings for “Sea”' })).toBeNull();
