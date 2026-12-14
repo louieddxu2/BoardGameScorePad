@@ -206,7 +206,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             const disabled = !selected && editingGroup.pick > 1 && defaults.length >= editingGroup.pick;
                             return <Fragment key={option.id}>
                                 <div data-drag-id={option.id} className={groupIndent}>
-                                    <label className={`flex min-h-11 items-center gap-2 pl-[4.8125rem] pr-3 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
+                                    <label className={`flex min-h-11 items-center gap-2 border-b border-surface-border/60 pl-[4.8125rem] pr-3 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
                                         <span className="min-w-0 flex-1 truncate">{option.name}</span>
                                         <input type="checkbox" disabled={disabled} checked={selected}
                                             onChange={() => changeOptions(options, toggleMode(options, getBaseModeIds(options), option.id))} />

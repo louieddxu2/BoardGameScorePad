@@ -118,10 +118,17 @@ interface CountMenuProps {
 }
 
 function CountMenu({ trigger, group, format, onClose, onPick }: CountMenuProps) {
-    const { zIndex } = useModalBackHandler(true, onClose, 'module-button-count');
+    const { zIndex, order } = useModalBackHandler(true, onClose, 'module-button-count');
     const list = useRef<HTMLDivElement>(null);
     const count = group.members.length;
-    const measure = () => placeMenu(trigger.getBoundingClientRect(), count, { width: window.innerWidth, height: window.innerHeight });
+    const measure = () => {
+        const rect = trigger.getBoundingClientRect();
+        const anchor = placeMenu(rect, count, { width: window.innerWidth, height: window.innerHeight });
+        // Count labels are short. Keep module names visible beside the list.
+        const width = Math.min(anchor.width, rect.width + 40);
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        return { ...anchor, width, left };
+    };
     const [anchor, setAnchor] = useState(measure);
     useLayoutEffect(() => {
         const reposition = () => setAnchor(measure());
@@ -131,15 +138,24 @@ function CountMenu({ trigger, group, format, onClose, onPick }: CountMenuProps) 
         const escape = (event: KeyboardEvent) => {
             if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
         };
+        const panel = trigger.closest('[role="dialog"]');
+        const observer = panel && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reposition) : null;
+        if (panel) observer?.observe(panel);
+        panel?.addEventListener('scroll', reposition, true);
         window.addEventListener('resize', reposition);
         document.addEventListener('keydown', escape, true);
         return () => {
+            observer?.disconnect();
+            panel?.removeEventListener('scroll', reposition, true);
             window.removeEventListener('resize', reposition);
             document.removeEventListener('keydown', escape, true);
             trigger.focus({ preventScroll: true });
         };
     }, [trigger, count]);
-    return createPortal(<UpwardSelectMenu anchor={anchor} listRef={list} zIndex={zIndex}
+    // The modal stack assigns its order after mount. Keep the first frame above the panel too.
+    const panel = trigger.closest('[role="dialog"]')?.parentElement;
+    const layer = order ? zIndex : Math.max(zIndex, Number(panel?.style.zIndex || 0) + 1);
+    return createPortal(<UpwardSelectMenu anchor={anchor} listRef={list} zIndex={layer}
         options={group.members.map((_, i) => ({ value: String(i + 1), label: format(i + 1) }))}
         selectedValue={String(group.pick)} onClose={onClose}
         onSelect={value => { onClose(); onPick(Number(value)); }} />, document.body);
