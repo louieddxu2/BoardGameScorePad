@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
@@ -32,6 +32,8 @@ interface Props {
     group: ModeGroup;
     options: readonly ScoreboardMode[];
     open: boolean;
+    settings: boolean;
+    setSettings: (show: boolean) => void;
     /** How many members this item is ticked for, shown while the group is folded. */
     checked: number;
     onToggle: () => void;
@@ -42,11 +44,10 @@ interface Props {
 }
 
 /** The title and default summary stay visible even when the group is folded. */
-export default function ColumnModeGroupHeader({ group, options, open, checked, onToggle, onSave, onRenamed, handle }: Props) {
+export default function ColumnModeGroupHeader({ group, options, open, settings, setSettings, checked, onToggle, onSave, onRenamed, handle }: Props) {
     const t = useScoreboardModesTranslation();
     /** The name just typed belongs to another group, so the field went back to the old one. */
     const [taken, setTaken] = useState(false);
-    const [settings, setSettings] = useState(false);
     const defaults = getBaseModeIds(group.members);
     const names = group.members.filter(member => defaults.includes(member.id)).map(member => member.name);
     const rename = (name: string) => {
@@ -67,6 +68,9 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
     const savePick = (next: number) => onSave(updateGroup(options, group.name, ({ groupPick: _pick, ...rest }) => next > 1 ? { ...rest, groupPick: next } : rest));
     /** Up to every module of the group; a larger number set before modules were deleted stays selectable. */
     const picks = Array.from({ length: Math.max(group.members.length, group.pick) }, (_, index) => index + 1);
+
+    // Balance rows so a seventh or thirteenth choice never sits alone.
+    const columns = Math.ceil(picks.length / Math.ceil(picks.length / 6));
 
     /** Takes every member out of the group; the modules themselves stay. */
     const ungroup = () => onSave(options.map(option => option.group === group.name ? withGroup(options, option, '') : option));
@@ -97,21 +101,19 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
         </button>
         {settings && <GroupSettingsDialog name={group.name} onClose={() => setSettings(false)}>
-            <fieldset className="min-w-0 shrink-0">
-                <legend className="modal-title line-clamp-2 whitespace-normal break-words">{t('groupButtonCount', { group: group.name })}</legend>
-                <div className={`mt-2 grid max-h-[24dvh] grid-cols-4 gap-1 overflow-y-auto overscroll-contain ${picks.length > 4 ? 'min-[368px]:grid-cols-[repeat(auto-fit,minmax(32px,1fr))]' : ''}`}>
-                    {picks.map(pick => (
-                        <button key={pick} type="button" aria-pressed={pick === group.pick}
-                            aria-label={buttonCount(pick)}
-                            onClick={() => savePick(pick)}
-                            className={`min-h-9 rounded-lg border text-sm font-bold ${pick === group.pick
-                                ? 'border-brand-primary bg-brand-primary text-txt-on-color'
-                                : 'border-surface-border bg-modal-bg-elevated text-txt-primary'}`}>
-                            {pick}
-                        </button>
-                    ))}
-                </div>
-            </fieldset>
+            <div className="grid shrink-0 max-h-[24dvh] gap-1 overflow-y-auto overscroll-contain"
+                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 4rem))` }}>
+                {picks.map(pick => (
+                    <button key={pick} type="button" aria-pressed={pick === group.pick}
+                        aria-label={buttonCount(pick)}
+                        onClick={() => savePick(pick)}
+                        className={`min-h-9 rounded-lg border text-sm font-bold ${pick === group.pick
+                            ? 'border-brand-primary bg-brand-primary text-txt-on-color'
+                            : 'border-surface-border bg-modal-bg-elevated text-txt-primary'}`}>
+                        {pick}
+                    </button>
+                ))}
+            </div>
             <div className="mt-3 flex min-h-0 flex-col" role="group" aria-label={t('groupDefaults')}>
                 <div className="shrink-0 pb-1 text-sm font-bold text-txt-secondary">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -150,7 +152,7 @@ function GroupSettingsDialog({ name, onClose, children }: { name: string; onClos
         };
     }, []);
     return createPortal(
-        <div className="fixed inset-0 flex items-center justify-center safe-area-screen-padding-6" style={{ zIndex }}
+        <div className="fixed inset-0 flex items-end justify-center safe-area-screen-padding-6" style={{ zIndex }}
             onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
             <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
                 onKeyDown={event => {
@@ -168,12 +170,15 @@ function GroupSettingsDialog({ name, onClose, children }: { name: string; onClos
                         (event.shiftKey ? last : first).focus();
                     }
                 }}
-                className="modal-container max-w-xs max-h-[min(100%,85dvh)] outline-none">
-                <div className="flex min-h-0 flex-col px-4 pt-3 pb-2">{children}</div>
-                <div className="shrink-0 border-t border-surface-border px-4 py-2">
-                    <button type="button" onClick={onClose}
-                        className="btn-action-primary min-h-11 w-full justify-center text-sm">{t('done')}</button>
+                className="modal-container max-w-[18rem] max-h-[min(100%,85dvh)] mb-[4dvh] outline-none">
+                <div className="flex shrink-0 items-center justify-between gap-2 pl-3 pr-1 pt-1">
+                    <h2 className="modal-title line-clamp-2 whitespace-normal break-words">{t('groupButtonCount', { group: name })}</h2>
+                    <button type="button" aria-label={t('closeMenu')} onClick={onClose}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center text-txt-muted hover:text-txt-primary">
+                        <X size={20} />
+                    </button>
                 </div>
+                <div className="flex min-h-0 flex-col px-3 pb-2">{children}</div>
             </section>
         </div>,
         document.body,

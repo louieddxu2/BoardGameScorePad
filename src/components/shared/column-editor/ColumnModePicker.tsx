@@ -43,6 +43,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const { options, requiredModeIds } = assignment;
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
+    const [settingsGroup, setSettingsGroup] = useState<string>();
     const popupRef = useRef<HTMLDivElement>(null);
 
     const groups = getModeGroups(options);
@@ -152,7 +153,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                 title={requiredModeIds.length ? options.filter(option => requiredModeIds.includes(option.id)).map(option => option.name).join(' + ') : t('base')}>
                 {t('modes')}{requiredModeIds.length > 0 && ` (${requiredModeIds.length})`}
             </button>
-            {open && <BottomPanel id="column-mode-picker" title={t('modes')} closeLabel={t('closeMenu')} onClose={onToggle} scrollRef={popupRef}
+            {open && <BottomPanel id="column-mode-picker" title={t('modes')} closeLabel={settingsGroup ? undefined : t('closeMenu')} onClose={onToggle} scrollRef={popupRef}
                 footer={summary && <p aria-live="polite" className={`text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}>
                 <div className="flex min-h-11 items-center justify-between gap-2">
                     <span className="text-sm font-bold text-txt-secondary">{t('membership')}</span>
@@ -167,6 +168,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             const group = groups.find(item => GROUP_SLOT + item.name === slot);
                             return group && <div key={slot} data-drag-id={slot}>
                                 <ColumnModeGroupHeader group={group} options={options} open={openGroup === group.name}
+                                    settings={settingsGroup === group.name}
+                                    setSettings={show => setSettingsGroup(show ? group.name : undefined)}
                                     checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
                                     onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
                                     onSave={changeOptions}

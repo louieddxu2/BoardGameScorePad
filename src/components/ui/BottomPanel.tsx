@@ -7,7 +7,7 @@ interface Props {
     /** Unique name for the Back button's modal stack. */
     id: string;
     title: string;
-    closeLabel: string;
+    closeLabel: string | undefined;
     onClose: () => void;
     /** Stays in view below the scrolling content. */
     footer?: ReactNode;
@@ -72,10 +72,10 @@ export default function BottomPanel({ id, title, closeLabel, onClose, footer, sc
                 }}>
                 <div className="modal-header">
                     <h2 className="modal-title">{title}</h2>
-                    <button type="button" aria-label={closeLabel} onClick={onClose}
+                    {closeLabel && <button type="button" aria-label={closeLabel} onClick={onClose}
                         className="-my-2 -mr-2 w-10 h-10 flex items-center justify-center text-txt-muted hover:text-txt-primary transition-colors">
                         <X size={20} />
-                    </button>
+                    </button>}
                 </div>
                 <div ref={boxRef} data-drag-scroll className="relative flex-1 min-h-0 overflow-auto px-3 pt-2 pb-3"
                     onFocus={event => {
