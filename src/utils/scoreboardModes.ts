@@ -87,7 +87,7 @@ export function getEnabledModeNames(template: GameTemplate | undefined, ids: rea
 export function getStartModeIds(config: ScoreboardModes | undefined, last?: readonly string[]): string[] {
     const options = config?.options ?? [];
     const carried = normalizeModeIds(options, last);
-    if (last && (carried.length || !last.length)) return fillModeGroups(options, carried);
+    if (last && (carried.length || !last.length)) return carried;
     return getBaseModeIds(options);
 }
 
@@ -194,8 +194,7 @@ export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readon
 export interface ModeGroup {
     name: string;
     members: ScoreboardMode[];
-    optional: boolean;
-    /** How many members a play uses. */
+    /** Maximum members per play. */
     pick: number;
 }
 
@@ -206,36 +205,17 @@ export function getModeGroups(options: readonly ScoreboardMode[]): ModeGroup[] {
     const groups = new Map<string, ModeGroup>();
     for (const option of options) {
         if (!option.group) continue;
-        const group = groups.get(option.group) ?? { name: option.group, members: [], optional: false, pick: 1 };
+        const group = groups.get(option.group) ?? { name: option.group, members: [], pick: 1 };
         group.members.push(option);
-        group.optional ||= !!option.groupOptional;
         group.pick = Math.max(group.pick, toPick(option.groupPick));
         groups.set(option.group, group);
     }
     return [...groups.values()];
 }
 
-/**
- * Fills every group that needs choices up to the number it allows: its base-game members first,
- * then the others in order.
- */
-export function fillModeGroups(options: readonly ScoreboardMode[], ids: readonly string[]): string[] {
-    const selected = normalizeModeIds(options, ids);
-    const added = getModeGroups(options).filter(group => !group.optional).flatMap(group => {
-        const missing = group.pick - group.members.filter(member => selected.includes(member.id)).length;
-        if (missing <= 0) return [];
-        const free = group.members.filter(member => !selected.includes(member.id));
-        return [...free.filter(member => member.inBase), ...free.filter(member => !member.inBase)].slice(0, missing).map(member => member.id);
-    });
-    return added.length ? normalizeModeIds(options, [...selected, ...added]) : selected;
-}
-
-/**
- * The base setup: the expansions marked as part of the base game (none for most boards), plus a
- * choice for every group that needs one.
- */
+/** Only explicitly marked defaults, subject to each group limit. */
 export function getBaseModeIds(options: readonly ScoreboardMode[]): string[] {
-    return fillModeGroups(options, options.filter(option => option.inBase).map(option => option.id));
+    return normalizeModeIds(options, options.filter(option => option.inBase).map(option => option.id));
 }
 
 /**
@@ -255,13 +235,13 @@ export function toggleMode(options: readonly ScoreboardMode[], ids: readonly str
 
 /**
  * Changes one choice of a group for a play: replaces `fromId` (or fills an empty place when it is
- * empty) with `toId`; an empty `toId` clears the place when the group may be left short.
+ * empty) with `toId`; an empty `toId` clears the place without filling it again.
  */
 export function chooseGroupMode(options: readonly ScoreboardMode[], ids: readonly string[], groupName: string, fromId: string, toId: string): string[] {
     const current = normalizeModeIds(options, ids);
     const group = getModeGroups(options).find(entry => entry.name === groupName);
     if (!group || (toId && !group.members.some(member => member.id === toId))) return current;
-    if (!toId) return group.optional && fromId ? current.filter(id => id !== fromId) : current;
+    if (!toId) return group.members.some(member => member.id === fromId) ? current.filter(id => id !== fromId) : current;
     if (current.includes(toId)) return current;
     const chosen = current.filter(id => group.members.some(member => member.id === id));
     const replaced = fromId && chosen.includes(fromId) ? fromId : chosen.length >= group.pick ? chosen[0] : undefined;

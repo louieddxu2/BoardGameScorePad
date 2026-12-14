@@ -14,7 +14,6 @@ export function withGroup(options: readonly ScoreboardMode[], option: Scoreboard
     return {
         ...rest,
         group,
-        ...(member?.groupOptional ? { groupOptional: true } : {}),
         ...(member?.groupPick && member.groupPick > 1 ? { groupPick: member.groupPick } : {}),
     };
 }
@@ -38,7 +37,7 @@ interface Props {
 
 /**
  * The one-line title row of a group of modules in the module menu: it drags the group, folds it, renames it,
- * sets how many a game uses and whether it may be left unchosen, and dissolves it. The number is picked from
+ * sets its selection limit, and dissolves it. The number is picked from
  * a list, so the name is the only thing typed here.
  */
 export default function ColumnModeGroupHeader({ group, options, open, checked, onToggle, onSave, onRenamed, handle }: Props) {
@@ -61,9 +60,6 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
     /** Takes every member out of the group; the modules themselves stay. */
     const ungroup = () => onSave(options.map(option => option.group === group.name ? withGroup(options, option, '') : option));
 
-    const toggleOptional = () => onSave(updateGroup(options, group.name,
-        ({ groupOptional: _optional, ...rest }) => group.optional ? rest : { ...rest, groupOptional: true }));
-
     return (<>
         <ListRow handle={handle}
             lead={<button type="button" aria-expanded={open} aria-label={t('groupToggle', { group: group.name })} onClick={onToggle}
@@ -81,14 +77,9 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
                 onEdit={() => setTaken(false)} onCommit={rename} className="flex-1 min-w-[3.5rem] font-bold" />
             <select aria-label={t('groupPickOf', { group: group.name })} value={group.pick}
                 onChange={event => savePick(Number(event.target.value))}
-                className="field shrink-0 w-[4.25rem] h-10 px-1 text-xs">
+                className="field shrink-0 w-[6rem] h-10 px-1 text-xs">
                 {picks.map(pick => <option key={pick} value={pick}>{t('groupPickShort', { n: String(pick) })}</option>)}
             </select>
-            <label className="shrink-0 flex min-h-10 items-center gap-1 px-1 text-xs text-txt-secondary">
-                <input type="checkbox" checked={group.optional} onChange={toggleOptional}
-                    aria-label={t('groupOptionalOf', { group: group.name })} />
-                {t('groupOptionalShort')}
-            </label>
         </ListRow>
         {taken && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateGroup')}</p>}
     </>);

@@ -167,18 +167,29 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
         ['Harbr', undefined], ['Dragon', undefined], ['Module 3', 'Sea'], ['Module 4', 'Sea'],
     ]);
 
-    const pick = screen.getByRole('combobox', { name: 'How many of “Sea” per game' });
-    expect(within(pick).getAllByRole('option').map(option => option.textContent)).toEqual(['Pick 1', 'Pick 2']);
+    const pick = screen.getByRole('combobox', { name: 'Maximum selections from “Sea” per game' });
+    expect(within(pick).getAllByRole('option').map(option => option.textContent)).toEqual(['Up to 1', 'Up to 2']);
     fireEvent.change(pick, { target: { value: '2' } });
     await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
-    fireEvent.click(screen.getByRole('checkbox', { name: '“Sea” can be left unused' }));
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: '“Sea” can be left unused' })).toBeChecked());
+    expect(screen.queryByLabelText('“Sea” can be left unused')).toBeNull();
+    const defaults = screen.getAllByRole('button', { name: 'Default' });
+    fireEvent.click(defaults[2]);
+    fireEvent.click(defaults[3]);
+    expect(defaults[2]).toHaveAttribute('aria-pressed', 'true');
+    expect(defaults[3]).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(pick, { target: { value: '1' } });
+    expect(defaults[2]).toHaveAttribute('aria-pressed', 'true');
+    expect(defaults[3]).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(defaults[3]);
+    expect(defaults[2]).toHaveAttribute('aria-pressed', 'false');
+    expect(defaults[3]).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(pick, { target: { value: '2' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a module to “Sea”' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('title', '1 ticked');
-    expect(screen.getByRole('combobox', { name: 'How many of “Sea” per game' })).toHaveValue('2');
+    expect(screen.getByRole('combobox', { name: 'Maximum selections from “Sea” per game' })).toHaveValue('2');
 
     fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));
     await waitFor(() => expect(saved().map(option => option.group)).toEqual([undefined, undefined, undefined, undefined]));

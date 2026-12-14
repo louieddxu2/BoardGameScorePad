@@ -186,14 +186,11 @@ export interface ScoreboardMode {
   inBase?: boolean;
   /** BoardGameGeek IDs of the published expansions this module stands for; none for variants and house rules. */
   bggIds?: string[];
-  /**
-   * Modules with the same group name are alternatives: a play uses at most one of them, such as
-   * one scoring card per animal. A group needs one chosen unless a member sets `groupOptional`.
-   */
+  /** Modules sharing a group can be selected together up to groupPick. */
   group?: string;
-  /** The group may be left with none chosen (set on its members). */
+  /** Legacy field ignored on read. All groups can be empty. */
   groupOptional?: boolean;
-  /** How many members of the group a play uses (set on its members); 1 when unset. */
+  /** Maximum number of members per play (set on its members); 1 when unset. */
   groupPick?: number;
 }
 

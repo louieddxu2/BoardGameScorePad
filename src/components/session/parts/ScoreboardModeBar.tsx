@@ -18,7 +18,7 @@ interface Props {
     onSelectGroup: (group: string, fromId: string, toId: string) => void;
     /** Where each module's items sit in the table; a group's buttons follow it. */
     itemRanks?: ReadonlyMap<string, number>;
-    /** Names of the base game's own items; an optional group named like one offers that plain item first. */
+    /** Names of the base game's own items; a group named like one offers that plain item first. */
     baseRowNames?: ReadonlySet<string>;
 }
 
@@ -36,9 +36,6 @@ const revealChoice = (event: MouseEvent<HTMLButtonElement>) => {
 const chipClass = (active: boolean) => `shrink-0 rounded-lg border px-3 min-h-8 text-sm ${active
     ? 'border-brand-primary bg-brand-primary text-txt-on-color font-bold'
     : 'border-[rgb(var(--c-grid-cell-border))] text-txt-secondary'}`;
-
-/** A value no menu option has, so nothing shows as chosen. */
-const NO_CHOICE = '\u0000';
 
 type Entry = { kind: 'mode'; option: ScoreboardMode } | { kind: 'group'; group: ModeGroup };
 
@@ -83,7 +80,7 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
         revealChoice(event);
         const rect = event.currentTarget.getBoundingClientRect();
         // Count the rows the menu will show: the free modules, this place's own, and "None".
-        const rows = group.members.filter(member => member.id === fromId || !selected.includes(member.id)).length + (group.optional ? 1 : 0);
+        const rows = group.members.filter(member => member.id === fromId || !selected.includes(member.id)).length + 1;
         setMenu({ group, fromId, anchor: placeMenu(rect, rows, { width: window.innerWidth, height: window.innerHeight }) });
     };
 
@@ -131,13 +128,13 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
             {menu && createPortal(
                 <UpwardSelectMenu anchor={menu.anchor} onClose={() => setMenu(undefined)}
                     options={[
-                        // Leaving an optional group unchosen keeps the base item of the same name, so that
+                        // Leaving a group unchosen keeps the base item of the same name, so that
                         // plain item comes first and the modules that replace it follow.
-                        ...(menu.group.optional && baseRowNames?.has(menu.group.name) ? [{ value: '', label: menu.group.name }] : []),
+                        ...(baseRowNames?.has(menu.group.name) ? [{ value: '', label: menu.group.name }] : []),
                         ...menuMembers.map(member => ({ value: member.id, label: member.name })),
-                        ...(menu.group.optional && !baseRowNames?.has(menu.group.name) ? [{ value: '', label: t('groupNone') }] : []),
+                        ...(!baseRowNames?.has(menu.group.name) ? [{ value: '', label: t('groupNone') }] : []),
                     ]}
-                    selectedValue={menu.fromId || (menu.group.optional ? '' : NO_CHOICE)}
+                    selectedValue={menu.fromId}
                     onSelect={id => { const { group, fromId } = menu; setMenu(undefined); onSelectGroup(group.name, fromId, id); }} />,
                 document.body,
             )}
