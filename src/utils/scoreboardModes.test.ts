@@ -267,11 +267,11 @@ describe('groups of alternative modules', () => {
         { id: 'harbor', name: 'Harbor' },
     ];
 
-    it('keeps one choice per group and fills the groups that need one', () => {
+    it('limits each group without filling empty places', () => {
         expect(normalizeModeIds(options, ['bearB', 'bearA', 'harbor'])).toEqual(['bearA', 'harbor']);
-        expect(getBaseModeIds(options)).toEqual(['bearB', 'elkA']);
-        expect(getStartModeIds({ options, columns: [] }, ['harbor'])).toEqual(['bearB', 'elkA', 'harbor']);
-        expect(getStartModeIds({ options, columns: [] })).toEqual(['bearB', 'elkA']);
+        expect(getBaseModeIds(options)).toEqual(['bearB']);
+        expect(getStartModeIds({ options, columns: [] }, ['harbor'])).toEqual(['harbor']);
+        expect(getStartModeIds({ options, columns: [] })).toEqual(['bearB']);
     });
 
     it('replaces the other choice of a group when one is turned on', () => {
@@ -279,9 +279,9 @@ describe('groups of alternative modules', () => {
         expect(toggleMode(options, ['bearA', 'harbor'], 'harbor')).toEqual(['bearA']);
     });
 
-    it('chooses within a group, leaving it empty only when it is optional', () => {
+    it('chooses within a group, allowing every group to be cleared', () => {
         expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkA', 'elkB')).toEqual(['bearA', 'elkB']);
-        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkA', '')).toEqual(['bearA', 'elkA']);
+        expect(chooseGroupMode(options, ['bearA', 'elkA'], 'Elk', 'elkA', '')).toEqual(['bearA']);
         expect(chooseGroupMode(options, ['bearA', 'fox'], 'Fox', 'fox', '')).toEqual(['bearA']);
     });
 
@@ -293,10 +293,12 @@ describe('groups of alternative modules', () => {
         { id: 'orders', name: 'New orders' },
     ];
 
-    it('lets a group use several members, filling base members first', () => {
-        expect(getBaseModeIds(venues)).toEqual(['bistro', 'festival', 'banca']);
+    it('lets a group use several members, keeping partial defaults and previous choices', () => {
+        expect(getBaseModeIds(venues)).toEqual(['bistro', 'festival']);
+        expect(getStartModeIds({ options: venues, columns: [] }, [])).toEqual([]);
+        expect(chooseGroupMode(venues, ['festival', 'banca'], 'Venue', 'festival', '')).toEqual(['banca']);
         expect(normalizeModeIds(venues, ['regioni', 'banca', 'festival', 'bistro'])).toEqual(['bistro', 'festival', 'banca']);
-        expect(getStartModeIds({ options: venues, columns: [] }, ['orders', 'regioni'])).toEqual(['bistro', 'festival', 'regioni', 'orders']);
+        expect(getStartModeIds({ options: venues, columns: [] }, ['orders', 'regioni'])).toEqual(['regioni', 'orders']);
     });
 
     it('swaps one place of a several-member group and fills a free place', () => {

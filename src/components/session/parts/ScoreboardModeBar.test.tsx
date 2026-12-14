@@ -9,7 +9,7 @@ const options = [
     { id: 'bearA', name: 'Bear A', group: 'Bear' },
     { id: 'harbor', name: 'Harbor' },
     { id: 'bearB', name: 'Bear B', group: 'Bear' },
-    { id: 'foxA', name: 'A', group: 'Fox', groupOptional: true },
+    { id: 'foxA', name: 'A', group: 'Fox' },
 ];
 
 const renderBar = (selected: string[]) => {
@@ -29,13 +29,13 @@ it('shows a group of alternatives as one chip that opens a menu of its modules',
     expect([...lines].map(line => [...line.querySelectorAll('button')].map(button => button.textContent)))
         .toEqual([['Default', 'Harbor'], ['Bear A', 'Fox']]);
     fireEvent.click(screen.getByRole('button', { name: 'Bear A' }));
-    expect(screen.queryByText('None')).toBeNull();
+    expect(screen.getByRole('button', { name: 'None' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Bear B' }));
     expect(onSelectGroup).toHaveBeenCalledWith('Bear', 'bearA', 'bearB');
     expect(screen.queryByRole('button', { name: 'Bear B' })).toBeNull();
 });
 
-it('names the group beside a short module name and offers None for an optional group', () => {
+it('names the group beside a short module name and offers None for a group', () => {
     const { onSelectGroup } = renderBar(['bearA', 'foxA']);
     fireEvent.click(screen.getByRole('button', { name: 'Fox: A' }));
     fireEvent.click(screen.getByRole('button', { name: 'None' }));
@@ -65,10 +65,10 @@ it('shows one button per place of a several-member group, in item order, offerin
     expect(onSelectGroup).toHaveBeenLastCalledWith('Venue', '', 'festival');
 });
 
-it('offers the base item of the same name first when an optional group replaces it', () => {
+it('offers the base item of the same name first when a group replaces it', () => {
     const cards = [
-        { id: 'bearA', name: 'Bear A', group: 'Bear', groupOptional: true },
-        { id: 'bearB', name: 'Bear B', group: 'Bear', groupOptional: true },
+        { id: 'bearA', name: 'Bear A', group: 'Bear' },
+        { id: 'bearB', name: 'Bear B', group: 'Bear' },
     ];
     const onSelectGroup = vi.fn();
     render(<LanguageProvider><ScoreboardModeBar options={cards} selected={['bearA']} readOnly={false} baseRowNames={new Set(['Bear'])}

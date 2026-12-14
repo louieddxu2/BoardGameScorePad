@@ -6,7 +6,7 @@ import { ListRow, RowHandle, RowIcon, RowTag } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
-import { getModeGroups, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
+import { getBaseModeIds, getModeGroups, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
 import { useDragOrder } from './useDragOrder';
 import ColumnModeGroupHeader, { withGroup } from './ColumnModeGroups';
 import { GROUP_SLOT, dropModes, groupAbove, visibleSlots } from './modeSlots';
@@ -90,8 +90,15 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         setNaming(GROUP_SLOT + group);
     };
 
-    const changeOptions = (nextOptions: ScoreboardMode[]) =>
-        onChange({ options: nextOptions, requiredModeIds: normalizeModeIds(nextOptions, requiredModeIds) });
+    const changeOptions = (nextOptions: ScoreboardMode[], defaults = getBaseModeIds(nextOptions)) => {
+        // Lowering a limit or moving a module can leave more defaults than the group allows.
+        const updated = nextOptions.map(option => {
+            if (!!option.inBase === defaults.includes(option.id)) return option;
+            const { inBase, ...rest } = option;
+            return inBase ? rest : { ...rest, inBase: true };
+        });
+        onChange({ options: updated, requiredModeIds: normalizeModeIds(updated, requiredModeIds) });
+    };
 
     /** Takes a name typed in the list, unless another module has it. */
     const renameMode = (option: ScoreboardMode, name: string) => {
@@ -99,11 +106,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         else changeOptions(options.map(item => item.id === option.id ? { ...item, name } : item));
     };
 
-    const toggleInBase = (option: ScoreboardMode) => changeOptions(options.map(item => {
-        if (item.id !== option.id) return item;
-        const { inBase, ...rest } = item;
-        return inBase ? rest : { ...rest, inBase: true };
-    }));
+    const toggleInBase = (option: ScoreboardMode) =>
+        changeOptions(options, toggleMode(options, getBaseModeIds(options), option.id));
 
     /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
     const deleteMode = (id: string) => {
