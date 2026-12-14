@@ -92,13 +92,11 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
         {trigger && <CountMenu trigger={trigger} group={group} format={buttonCount}
             onClose={() => setTrigger(null)} onPick={savePick} />}
         <button type="button" aria-pressed={settings} onClick={() => setSettings(!settings)}
-            className={`my-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs
+            className={`ml-4 mt-1 mb-1 flex min-h-9 w-[calc(100%-1rem)] items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs
                 ${settings ? 'border-brand-primary bg-brand-primary/10 text-brand-primary font-bold'
                     : 'border-surface-border text-txt-secondary'}`}>
             {settings ? <>
                 <span aria-live="polite">{t('groupDefaults')} {defaults.length}/{group.pick}</span>
-                {group.pick > 1 && defaults.length === group.pick && defaults.length < group.members.length &&
-                    <span className="font-normal">{t('swapDefault')}</span>}
                 <Check size={16} className="shrink-0" />
             </> : <>
                 <span className="truncate">{t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}</span>
