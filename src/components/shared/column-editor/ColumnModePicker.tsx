@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import BottomPanel from '../../ui/BottomPanel';
 import DraftField from '../../ui/DraftField';
-import { ListRow, RowHandle, RowIcon, RowTag } from '../../ui/ListRow';
+import { ListRow, RowHandle, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -43,7 +43,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const { options, requiredModeIds } = assignment;
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
-    const alwaysId = useId();
     const popupRef = useRef<HTMLDivElement>(null);
 
     const groups = getModeGroups(options);
@@ -90,7 +89,8 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         setNaming(GROUP_SLOT + group);
     };
 
-    const changeOptions = (nextOptions: ScoreboardMode[], defaults = getBaseModeIds(nextOptions)) => {
+    const changeOptions = (nextOptions: ScoreboardMode[]) => {
+        const defaults = getBaseModeIds(nextOptions);
         // Lowering a limit or moving a module can leave more defaults than the group allows.
         const updated = nextOptions.map(option => {
             if (!!option.inBase === defaults.includes(option.id)) return option;
@@ -105,9 +105,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         if (takenName(name, option.id)) setTaken(option.id);
         else changeOptions(options.map(item => item.id === option.id ? { ...item, name } : item));
     };
-
-    const toggleInBase = (option: ScoreboardMode) =>
-        changeOptions(options, toggleMode(options, getBaseModeIds(options), option.id));
 
     /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
     const deleteMode = (id: string) => {
@@ -152,20 +149,18 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         <div className="relative min-w-0">
             <button type="button" aria-expanded={open} onClick={onToggle}
                 className="w-full h-full px-2 py-3 rounded-xl border border-surface-border text-txt-primary bg-modal-bg-elevated text-xs font-bold truncate"
-                title={requiredModeIds.length ? options.filter(option => requiredModeIds.includes(option.id)).map(option => option.name).join(' + ') : t('original')}>
+                title={requiredModeIds.length ? options.filter(option => requiredModeIds.includes(option.id)).map(option => option.name).join(' + ') : t('base')}>
                 {t('modes')}{requiredModeIds.length > 0 && ` (${requiredModeIds.length})`}
             </button>
             {open && <BottomPanel id="column-mode-picker" title={t('modes')} closeLabel={t('closeMenu')} onClose={onToggle} scrollRef={popupRef}
                 footer={summary && <p aria-live="polite" className={`text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}>
-                <ListRow handle={noHandle}
-                    lead={<input id={alwaysId} type="checkbox" checked={!requiredModeIds.length}
-                        onChange={() => { if (requiredModeIds.length) onChange({ options, requiredModeIds: [] }); }} />}
-                    actions={<button type="button" onClick={addGroup}
+                <div className="flex min-h-11 items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-txt-secondary">{t('membership')}</span>
+                    <button type="button" onClick={addGroup}
                         className="shrink-0 flex items-center gap-1 rounded-lg border border-surface-border px-2 py-1.5 text-xs font-bold text-brand-primary">
                         <Plus size={14} />{t('createGroup')}
-                    </button>}>
-                    <label htmlFor={alwaysId} className="flex-1 py-3 text-sm text-txt-primary">{t('alwaysShown')}</label>
-                </ListRow>
+                    </button>
+                </div>
                 {options.length > 0 && <div data-drag-list className="mt-2">
                     {reorder.order.map((slot, index) => {
                         if (slot.startsWith(GROUP_SLOT)) {
@@ -189,16 +184,12 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     handle={sortable ? renderHandle(option.id, t('dragOrder', { name: option.name })) : noHandle}
                                     lead={<input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}
                                         onChange={() => onChange({ options, requiredModeIds: toggleMode(options, requiredModeIds, option.id) })} />}
-                                    actions={<>
-                                        <RowTag tone={option.inBase ? 'on' : 'quiet'} aria-pressed={!!option.inBase} title={t('inBase')}
-                                            onClick={() => toggleInBase(option)}>
-                                            {t('original')}
-                                        </RowTag>
+                                    actions={
                                         <RowIcon label={t('deleteNamed', { name: option.name })}
                                             onClick={() => countRows?.(option.id) ? setDeleting(option.id) : deleteMode(option.id)}>
                                             <Trash2 size={15} />
                                         </RowIcon>
-                                    </>}>
+                                    }>
                                     <DraftField label={t('rename', { name: option.name })} value={option.name} maxLength={60} data-mode-name={option.id}
                                         onEdit={() => setTaken(undefined)} onCommit={name => renameMode(option, name)} className="w-full" />
                                 </ListRow>
