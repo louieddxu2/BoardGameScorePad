@@ -98,14 +98,21 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             closeLabel={t('closeMenu')} onClose={() => setSettings(false)}
             footer={<button type="button" onClick={() => setSettings(false)}
                 className="w-full min-h-11 rounded-xl bg-brand-primary text-sm font-bold text-txt-on-color">{t('done')}</button>}>
-            <label className="flex items-center justify-between gap-2 py-2 text-sm text-txt-primary">
-                <span className="min-w-0 break-words">{t('groupPickOf', { group: group.name })}</span>
-                <select value={group.pick} aria-label={t('groupPickOf', { group: group.name })}
-                    onChange={event => savePick(Number(event.target.value))}
-                    className="field shrink-0 w-[6rem] h-10 px-1 text-xs">
-                    {picks.map(pick => <option key={pick} value={pick}>{t('groupPickShort', { n: String(pick) })}</option>)}
-                </select>
-            </label>
+            <fieldset className="min-w-0 py-2">
+                <legend className="text-sm font-bold text-txt-secondary">{t('groupLimit')}</legend>
+                <div className="flex flex-wrap gap-2">
+                    {picks.map(pick => (
+                        <button key={pick} type="button" aria-pressed={pick === group.pick}
+                            aria-label={t('groupPickShort', { n: String(pick) })}
+                            onClick={() => savePick(pick)}
+                            className={`min-h-11 min-w-11 rounded-lg border px-2 text-sm font-bold ${pick === group.pick
+                                ? 'border-brand-primary bg-brand-primary text-txt-on-color'
+                                : 'border-surface-border bg-modal-bg text-txt-primary'}`}>
+                            {pick}
+                        </button>
+                    ))}
+                </div>
+            </fieldset>
             <fieldset className="mt-3 min-w-0">
                 <legend className="w-full pb-2 text-sm font-bold text-txt-secondary">
                     {t('groupDefaults')} <span aria-live="polite" className="float-right">{defaults.length}/{group.pick}</span>

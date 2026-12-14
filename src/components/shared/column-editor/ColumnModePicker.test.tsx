@@ -163,9 +163,9 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
     const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
-    const pick = panel.getByRole('combobox', { name: 'Maximum selections from “Sea” per game' });
-    expect(within(pick).getAllByRole('option').map(option => option.textContent)).toEqual(['Up to 1', 'Up to 2']);
-    fireEvent.change(pick, { target: { value: '2' } });
+    const pick = (n: number) => panel.getByRole('button', { name: 'Up to ' + n });
+    expect(pick(1)).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(pick(2));
     await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
     expect(screen.queryByLabelText('“Sea” can be left unused')).toBeNull();
     const first = panel.getByLabelText('Module 3');
@@ -174,13 +174,13 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     fireEvent.click(second);
     expect(first).toBeChecked();
     expect(second).toBeChecked();
-    fireEvent.change(pick, { target: { value: '1' } });
+    fireEvent.click(pick(1));
     expect(first).toBeChecked();
     expect(second).not.toBeChecked();
     fireEvent.click(second);
     expect(first).not.toBeChecked();
     expect(second).toBeChecked();
-    fireEvent.change(pick, { target: { value: '2' } });
+    fireEvent.click(pick(2));
     fireEvent.click(panel.getByText('Done'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
@@ -188,7 +188,9 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     expect(screen.queryByRole('button', { name: 'Add a module to “Sea”' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('title', '1 ticked');
     fireEvent.click(screen.getByText('Defaults: Module 4'));
-    expect(screen.getByRole('combobox')).toHaveValue('2');
+    expect(screen.getByRole('button', { name: 'Up to 2' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Up to 1' }));
+    expect(screen.getByText('1/1')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Done'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));

@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import type { ScoreboardMode } from '../../../types';
@@ -46,7 +46,31 @@ const rowClass = 'relative flex min-h-10 items-center gap-2 overflow-x-auto no-s
 export default function ScoreboardModeBar({ options, selected, readOnly, width, onSelect, onSelectGroup, itemRanks, baseRowNames }: Props) {
     const t = useScoreboardModesTranslation();
     /** The open group menu: the place it changes is held by `fromId` (empty for a free place). */
-    const [menu, setMenu] = useState<{ group: ModeGroup; fromId: string; anchor: UpwardSelectMenuAnchor }>();
+    const [menu, setMenu] = useState<{ group: ModeGroup; fromId: string; button: HTMLButtonElement; rows: number; anchor: UpwardSelectMenuAnchor }>();
+    // The grid can reflow after the menu opens, for example when player widths settle.
+    const button = menu?.button;
+    const rows = menu?.rows;
+    useLayoutEffect(() => {
+        if (!button || !rows) return;
+        const reposition = (event?: Event) => {
+            // Scrolling inside the popup itself does not move the trigger.
+            if (event?.type === 'scroll' && event.target instanceof Element && !event.target.contains(button)) return;
+            if (!button.isConnected) return setMenu(undefined);
+            const anchor = placeMenu(button.getBoundingClientRect(), rows, { width: window.innerWidth, height: window.innerHeight });
+            setMenu(current => current?.button === button ? { ...current, anchor } : current);
+        };
+        const grid = button.closest('#live-grid-container');
+        const observer = grid && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => reposition()) : null;
+        if (grid) observer?.observe(grid);
+        window.addEventListener('resize', reposition);
+        window.addEventListener('scroll', reposition, true);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', reposition);
+            window.removeEventListener('scroll', reposition, true);
+        };
+    }, [button, rows]);
+
     // "Default" is the base setup: the modules marked as part of it, or none.
     const isBase = sameModeSet(selected, getBaseModeIds(options));
     // Modules switched on and off share the first line. Groups that pick one module share a line of
@@ -81,7 +105,7 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
         const rect = event.currentTarget.getBoundingClientRect();
         // Count the rows the menu will show: the free modules, this place's own, and "None".
         const rows = group.members.filter(member => member.id === fromId || !selected.includes(member.id)).length + 1;
-        setMenu({ group, fromId, anchor: placeMenu(rect, rows, { width: window.innerWidth, height: window.innerHeight }) });
+        setMenu({ group, fromId, button: event.currentTarget, rows, anchor: placeMenu(rect, rows, { width: window.innerWidth, height: window.innerHeight }) });
     };
 
     /** One button per place in the group: the chosen modules in item order, then any free places. */
