@@ -80,6 +80,29 @@ describe('shared photo player items', () => {
     for (const card of container.querySelectorAll('[data-score-photo-player]')) expect(card).toHaveStyle({ width });
   });
 
+  it.each([
+    { count: 10, sizes: [4, 3, 3] },
+    { count: 13, sizes: [4, 3, 3, 3] },
+  ])('balances and centers $count players with and without items', ({ count, sizes }) => {
+    const players = Array.from({ length: count }, (_, index) => ({
+      ...createPlayer(`p${index}`, `Player ${index}`, index), scores,
+    }));
+    for (const detailed of [false, true]) {
+      const { container, unmount } = renderOverlay({
+        ...baseData(players, ['p0'], 'HIGHEST_WINS'), columns: detailed ? columns : [],
+      });
+      const rows = Array.from(container.querySelectorAll('[data-score-photo-player-group]'));
+      expect(rows.map(row => row.querySelectorAll('[data-score-photo-player]').length)).toEqual(sizes);
+      expect(Array.from(container.querySelectorAll('[data-score-photo-player]'), card =>
+        card.getAttribute('data-score-photo-player'))).toEqual(players.map(player => player.id));
+      for (const row of rows) {
+        if (detailed) expect(row).toHaveStyle({ justifyContent: 'center' });
+        else expect(row).toHaveClass('justify-center');
+      }
+      unmount();
+    }
+  });
+
   it('shares the result background with the left column and preserves selected heading colors', () => {
     const colored: ScoreColumn[] = [
       { ...columns[0], color: 'rgba(12, 34, 56, 0.5)' },
