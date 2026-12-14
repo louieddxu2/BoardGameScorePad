@@ -163,7 +163,7 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
     const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
-    const pick = (n: number) => panel.getByRole('button', { name: 'Up to ' + n });
+    const pick = (n: number) => panel.getByRole('button', { name: n === 1 ? '1 button' : '2 buttons' });
     expect(pick(1)).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(pick(2));
     await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
@@ -188,10 +188,15 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     expect(screen.queryByRole('button', { name: 'Add a module to “Sea”' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('title', '1 ticked');
     fireEvent.click(screen.getByText('Defaults: Module 4'));
-    expect(screen.getByRole('button', { name: 'Up to 2' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Up to 1' }));
+    expect(screen.getByRole('button', { name: '2 buttons' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '1 button' }));
     expect(screen.getByText('1/1')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Done'));
+    const settings = screen.getByRole('dialog', { name: 'Settings for “Sea”' });
+    expect(within(settings).getByText('Number of buttons for “Sea”')).toBeInTheDocument();
+    fireEvent.click(settings.parentElement!);
+    expect(settings).not.toBeInTheDocument();
+    expect(screen.getByText('1 button')).toBeInTheDocument();
+    expect(screen.getByText('Defaults: Module 4')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));
     await waitFor(() => expect(saved().map(option => option.group)).toEqual([undefined, undefined, undefined, undefined]));
@@ -223,7 +228,7 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
     const done = panel.getByRole('button', { name: 'Done' });
     done.focus();
     fireEvent.keyDown(done, { key: 'Tab' });
-    expect(panel.getByRole('button', { name: 'Up to 1' })).toHaveFocus();
+    expect(panel.getByRole('button', { name: '1 button' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(trigger).toHaveFocus();
     expect(screen.queryByRole('dialog', { name: 'Settings for “Sea”' })).toBeNull();

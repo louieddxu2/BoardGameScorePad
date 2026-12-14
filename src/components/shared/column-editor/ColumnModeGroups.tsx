@@ -63,6 +63,7 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
         onSave(updateGroup(options, group.name, ({ inBase: _default, ...member }) =>
             next.includes(member.id) ? { ...member, inBase: true } : member));
     };
+    const buttonCount = (n: number) => n === 1 ? t('groupOneButton') : t('groupButtons', { n: String(n) });
     const savePick = (next: number) => onSave(updateGroup(options, group.name, ({ groupPick: _pick, ...rest }) => next > 1 ? { ...rest, groupPick: next } : rest));
     /** Up to every module of the group; a larger number set before modules were deleted stays selectable. */
     const picks = Array.from({ length: Math.max(group.members.length, group.pick) }, (_, index) => index + 1);
@@ -88,7 +89,7 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             <button type="button" aria-haspopup="dialog" aria-expanded={settings}
                 aria-label={t('groupSettings', { group: group.name })} onClick={() => setSettings(true)}
                 className="field flex shrink-0 items-center justify-between gap-1 h-10 px-2 text-xs">
-                {t('groupPickShort', { n: String(group.pick) })}<ChevronDown size={15} />
+                {buttonCount(group.pick)}<ChevronDown size={15} />
             </button>
         </ListRow>
         <button type="button" aria-haspopup="dialog" aria-expanded={settings} onClick={() => setSettings(true)}
@@ -96,12 +97,12 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
         </button>
         {settings && <GroupSettingsDialog name={group.name} onClose={() => setSettings(false)}>
-            <fieldset className="min-w-0 pt-1">
-                <legend className="text-sm font-bold text-txt-secondary">{t('groupLimit')}</legend>
-                <div className={`grid grid-cols-4 gap-1 ${picks.length > 4 ? 'min-[368px]:grid-cols-[repeat(auto-fit,minmax(32px,1fr))]' : ''}`}>
+            <fieldset className="min-w-0 shrink-0">
+                <legend className="modal-title line-clamp-2 whitespace-normal break-words">{t('groupButtonCount', { group: group.name })}</legend>
+                <div className={`mt-2 grid max-h-[24dvh] grid-cols-4 gap-1 overflow-y-auto overscroll-contain ${picks.length > 4 ? 'min-[368px]:grid-cols-[repeat(auto-fit,minmax(32px,1fr))]' : ''}`}>
                     {picks.map(pick => (
                         <button key={pick} type="button" aria-pressed={pick === group.pick}
-                            aria-label={t('groupPickShort', { n: String(pick) })}
+                            aria-label={buttonCount(pick)}
                             onClick={() => savePick(pick)}
                             className={`min-h-9 rounded-lg border text-sm font-bold ${pick === group.pick
                                 ? 'border-brand-primary bg-brand-primary text-txt-on-color'
@@ -111,24 +112,26 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
                     ))}
                 </div>
             </fieldset>
-            <fieldset className="mt-3 min-w-0">
-                <legend className="w-full pb-1 text-sm font-bold text-txt-secondary">
+            <div className="mt-3 flex min-h-0 flex-col" role="group" aria-label={t('groupDefaults')}>
+                <div className="shrink-0 pb-1 text-sm font-bold text-txt-secondary">
                     <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                         <span>{t('groupDefaults')} <span aria-live="polite">{defaults.length}/{group.pick}</span></span>
                         {group.pick > 1 && defaults.length === group.pick && defaults.length < group.members.length &&
                             <span className="text-xs font-normal">{t('swapDefault')}</span>}
                     </span>
-                </legend>
-                {group.members.map(member => {
-                    const selected = defaults.includes(member.id);
-                    const disabled = !selected && group.pick > 1 && defaults.length >= group.pick;
-                    return <label key={member.id}
-                        className={`flex min-h-9 items-center gap-3 border-t border-surface-border px-2 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
-                        <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggleDefault(member.id)} />
-                        <span className="min-w-0 break-words">{member.name}</span>
-                    </label>;
-                })}
-            </fieldset>
+                </div>
+                <div className="min-h-0 overflow-y-auto overscroll-contain">
+                    {group.members.map(member => {
+                        const selected = defaults.includes(member.id);
+                        const disabled = !selected && group.pick > 1 && defaults.length >= group.pick;
+                        return <label key={member.id}
+                            className={`flex min-h-9 items-center gap-3 border-t border-surface-border px-2 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
+                            <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggleDefault(member.id)} />
+                            <span className="min-w-0 break-words">{member.name}</span>
+                        </label>;
+                    })}
+                </div>
+            </div>
         </GroupSettingsDialog>}
         {taken && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateGroup')}</p>}
     </>);
@@ -166,10 +169,7 @@ function GroupSettingsDialog({ name, onClose, children }: { name: string; onClos
                     }
                 }}
                 className="modal-container max-w-xs max-h-[min(100%,85dvh)] outline-none">
-                <div className="modal-header">
-                    <h2 className="modal-title line-clamp-2 whitespace-normal break-words">{title}</h2>
-                </div>
-                <div className="modal-body min-h-0 overscroll-contain py-2">{children}</div>
+                <div className="flex min-h-0 flex-col px-4 pt-3 pb-2">{children}</div>
                 <div className="shrink-0 border-t border-surface-border px-4 py-2">
                     <button type="button" onClick={onClose}
                         className="btn-action-primary min-h-11 w-full justify-center text-sm">{t('done')}</button>
