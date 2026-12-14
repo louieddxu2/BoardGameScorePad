@@ -1,6 +1,7 @@
 import React, { forwardRef, useMemo } from 'react';
 import { Player, ScoreColumn, ScoringRule } from '../../../types';
 import { Crown } from 'lucide-react';
+import { balancedRows } from '../../../utils/balancedRows';
 import StickerElement, { getPlayerStickerIndices } from './StickerElement';
 import { useSessionTranslation } from '../../../i18n/session';
 import { useCommonTranslation } from '../../../i18n/common';
@@ -125,9 +126,8 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
     const dateStr = new Date(displayTime).toLocaleDateString(language, { year: 'numeric', month: '2-digit', day: '2-digit' });
     const timeStr = new Date(displayTime).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false });
 
-    // Keep the existing balanced rows (e.g. five players use three columns).
-    const numRows = Math.max(1, Math.ceil(data.players.length / 4));
-    const targetCols = Math.max(1, Math.ceil(data.players.length / numRows));
+    const playerRows = balancedRows(data.players.length, 4);
+    const targetCols = playerRows[0]?.size ?? 1;
     const innerWidth = GENERATOR_WIDTH - PADDING_PX * 2;
     const itemGutter = hasPhotoItems ? ITEM_NAME_WIDTH : 0;
     const columnGap = hasPhotoItems ? 0 : GAP_PX;
@@ -313,12 +313,18 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                             style={{ alignSelf: 'flex-start', color: `var(--photo-result-winner, ${PHOTO_RESULT_FALLBACK.winner})` }} />}
                     </div>
                 )}
-                {hasPhotoItems ? Array.from({ length: numRows }, (_, rowIndex) => {
-                    const start = rowIndex * targetCols;
-                    const players = data.players.slice(start, start + targetCols);
+                {playerRows.map(({ offset, size }) => {
+                    const cards = playerCards.slice(offset, offset + size);
+                    if (!hasPhotoItems) return (
+                        <div key={data.players[offset].id} data-score-photo-player-group="true"
+                            className="flex w-full justify-center" style={{ gap: GAP_PX }}>
+                            {cards}
+                        </div>
+                    );
+                    const players = data.players.slice(offset, offset + size);
                     return (
                         <div key={players[0].id} data-score-photo-player-group="true" style={{
-                            ...ITEM_GRID_STYLE, marginRight: 'auto',
+                            ...ITEM_GRID_STYLE, width: '100%', justifyContent: 'center',
                             gridTemplateColumns: `${ITEM_NAME_WIDTH}px repeat(${players.length}, ${playerWidth}px)`,
                         }}>
                             <div style={{ ...ITEM_HEADING_STYLE, alignItems: 'flex-end', paddingBottom: 19 }}>
@@ -328,7 +334,7 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                                 gridColumn: '2 / -1', display: 'flex', borderRadius: 12, backgroundColor: RESULT_CARD,
                                 padding: shareTeamResult ? '10px 0' : '10px 0 0',
                             }}>
-                                {playerCards.slice(start, start + targetCols)}
+                                {cards}
                             </div>
                             {individual.filter(item => players.some(player => item.values.has(player.id))).map(item => (
                                 <React.Fragment key={item.id}>
@@ -339,7 +345,7 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                             ))}
                         </div>
                     );
-                }) : playerCards}
+                })}
                 {shared.length > 0 && (
                     <div data-score-photo-shared-items="true" style={{
                         ...ITEM_GRID_STYLE, width: '100%', gridTemplateColumns: `${ITEM_NAME_WIDTH}px minmax(0, 1fr)`,
