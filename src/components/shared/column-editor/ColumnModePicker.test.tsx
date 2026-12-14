@@ -220,6 +220,12 @@ it.each([[3, 1], [8, 4], [2, 5], [13, 6]])('offers counts for %i members with %i
     fireEvent.click(trigger);
     const counts = screen.getAllByRole('button', { name: /^\d+ buttons?$/ });
     expect(counts[0].parentElement!.style[nearBottom ? 'bottom' : 'top']).toBe(nearBottom ? '68px' : '98px');
+    expect(counts[0].parentElement!.style.width).toBe('136px');
+    const panel = trigger.closest('[role="dialog"]')!;
+    expect(Number(counts[0].parentElement!.style.zIndex)).toBeGreaterThan(Number(panel.parentElement!.style.zIndex));
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(120, 70, 96, 40));
+    fireEvent.scroll(panel);
+    expect(counts[0].parentElement!.style.top).toBe('118px');
     expect(counts.map(button => parseInt(button.textContent!, 10))).toEqual(options.map((_, index) => index + 1));
     expect(document.activeElement).toBe(counts[Math.min(size, groupPick) - 1]);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
