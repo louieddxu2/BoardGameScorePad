@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import BottomPanel from '../../ui/BottomPanel';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
+import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
@@ -94,20 +95,17 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
             className={`block min-h-10 max-w-full text-left text-xs text-txt-secondary break-words ${handle === undefined ? 'pl-9' : 'pl-[4.25rem]'}`}>
             {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
         </button>
-        {settings && <BottomPanel id="module-group-settings" title={t('groupSettings', { group: group.name })}
-            closeLabel={t('closeMenu')} onClose={() => setSettings(false)}
-            footer={<button type="button" onClick={() => setSettings(false)}
-                className="w-full min-h-11 rounded-xl bg-brand-primary text-sm font-bold text-txt-on-color">{t('done')}</button>}>
+        {settings && <GroupSettingsDialog name={group.name} onClose={() => setSettings(false)}>
             <fieldset className="min-w-0 py-2">
                 <legend className="text-sm font-bold text-txt-secondary">{t('groupLimit')}</legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-4 gap-2">
                     {picks.map(pick => (
                         <button key={pick} type="button" aria-pressed={pick === group.pick}
                             aria-label={t('groupPickShort', { n: String(pick) })}
                             onClick={() => savePick(pick)}
                             className={`min-h-11 min-w-11 rounded-lg border px-2 text-sm font-bold ${pick === group.pick
                                 ? 'border-brand-primary bg-brand-primary text-txt-on-color'
-                                : 'border-surface-border bg-modal-bg text-txt-primary'}`}>
+                                : 'border-surface-border bg-modal-bg-elevated text-txt-primary'}`}>
                             {pick}
                         </button>
                     ))}
@@ -127,7 +125,34 @@ export default function ColumnModeGroupHeader({ group, options, open, checked, o
                     </label>;
                 })}
             </fieldset>
-        </BottomPanel>}
+        </GroupSettingsDialog>}
         {taken && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateGroup')}</p>}
     </>);
+}
+
+function GroupSettingsDialog({ name, onClose, children }: { name: string; onClose: () => void; children: ReactNode }) {
+    const t = useScoreboardModesTranslation();
+    const title = t('groupSettings', { group: name });
+    const { zIndex } = useModalBackHandler(true, onClose, 'module-group-settings');
+    return createPortal(
+        <div className="modal-backdrop safe-area-screen-padding-6" style={{ zIndex }}
+            onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+            <section role="dialog" aria-modal="true" aria-label={title}
+                className="modal-container max-w-xs max-h-[min(100%,85dvh)]">
+                <div className="modal-header">
+                    <h2 className="modal-title">{title}</h2>
+                    <button type="button" aria-label={t('closeMenu')} onClick={onClose}
+                        className="-my-2 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-txt-muted">
+                        <X size={20} />
+                    </button>
+                </div>
+                <div className="modal-body min-h-0 overscroll-contain py-3">{children}</div>
+                <div className="shrink-0 border-t border-surface-border px-4 py-3">
+                    <button type="button" onClick={onClose}
+                        className="btn-action-primary min-h-11 w-full justify-center text-sm">{t('done')}</button>
+                </div>
+            </section>
+        </div>,
+        document.body,
+    );
 }
