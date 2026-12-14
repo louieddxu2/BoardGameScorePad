@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { BottomPanelLayer } from '../../ui/BottomPanel';
-import { ChevronDown, ChevronRight, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import UpwardSelectMenu from '../UpwardSelectMenu';
+import { Check, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
-import { balancedRows } from '../../../utils/balancedRows';
+import { placeMenu } from '../../../utils/menuPlacement';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
-import { getBaseModeIds, toggleMode, type ModeGroup } from '../../../utils/scoreboardModes';
+import { getBaseModeIds, type ModeGroup } from '../../../utils/scoreboardModes';
 
 /** A module moved into a group (or out of all groups, with an empty name), taking on the group's settings. */
 export function withGroup(options: readonly ScoreboardMode[], option: ScoreboardMode, group: string): ScoreboardMode {
@@ -60,14 +61,9 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
         onRenamed(name);
     };
 
-    const toggleDefault = (id: string) => {
-        const next = toggleMode(group.members, defaults, id);
-        onSave(updateGroup(options, group.name, ({ inBase: _default, ...member }) =>
-            next.includes(member.id) ? { ...member, inBase: true } : member));
-    };
+    const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
     const buttonCount = (n: number) => n === 1 ? t('groupOneButton') : t('groupButtons', { n: String(n) });
     const savePick = (next: number) => onSave(updateGroup(options, group.name, ({ groupPick: _pick, ...rest }) => next > 1 ? { ...rest, groupPick: next } : rest));
-    const rows = settings ? balancedRows(group.members.length, 6) : [];
 
     /** Takes every member out of the group; the modules themselves stay. */
     const ungroup = () => onSave(options.map(option => option.group === group.name ? withGroup(options, option, '') : option));
@@ -87,99 +83,64 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
             }>
             <DraftField label={t('groupRename', { group: group.name })} value={group.name} maxLength={60} data-group-name={group.name}
                 onEdit={() => setTaken(false)} onCommit={rename} className="flex-1 min-w-[3.5rem] font-bold" />
-            <button type="button" aria-haspopup="dialog" aria-expanded={settings}
-                aria-label={t('groupSettings', { group: group.name })} onClick={() => setSettings(true)}
+            <button type="button" aria-expanded={!!trigger}
+                aria-label={t('groupButtonCount', { group: group.name })} onClick={event => setTrigger(event.currentTarget)}
                 className="field flex shrink-0 items-center justify-between gap-1 h-10 px-2 text-xs">
                 {buttonCount(group.pick)}<ChevronDown size={15} />
             </button>
         </ListRow>
-        <button type="button" aria-haspopup="dialog" aria-expanded={settings} onClick={() => setSettings(true)}
-            className={`block min-h-10 max-w-full text-left text-xs text-txt-secondary break-words ${handle === undefined ? 'pl-9' : 'pl-[4.25rem]'}`}>
-            {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
+        {trigger && <CountMenu trigger={trigger} group={group} format={buttonCount}
+            onClose={() => setTrigger(null)} onPick={savePick} />}
+        <button type="button" aria-pressed={settings} onClick={() => setSettings(!settings)}
+            className={`my-1 flex min-h-9 w-full items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs
+                ${settings ? 'border-brand-primary bg-brand-primary/10 text-brand-primary font-bold'
+                    : 'border-surface-border text-txt-secondary'}`}>
+            {settings ? <>
+                <span aria-live="polite">{t('groupDefaults')} {defaults.length}/{group.pick}</span>
+                {group.pick > 1 && defaults.length === group.pick && defaults.length < group.members.length &&
+                    <span className="font-normal">{t('swapDefault')}</span>}
+                <Check size={16} className="shrink-0" />
+            </> : <>
+                <span className="truncate">{t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}</span>
+                <Pencil size={14} className="shrink-0" />
+            </>}
         </button>
-        {settings && <GroupSettingsDialog name={group.name} onClose={() => setSettings(false)}>
-            <div className="grid shrink-0 max-h-[24dvh] justify-center gap-1 overflow-y-auto overscroll-contain"
-                style={{ gridTemplateColumns: `repeat(${rows[0].size * 2}, minmax(0, 1.875rem))` }}>
-                {rows.map(({ size, offset }) => Array.from({ length: size }, (_, index) => {
-                    const pick = offset + index + 1;
-                    // Two tracks per button allow a half-button inset on shorter rows.
-                    const start = rows[0].size - size + index * 2 + 1;
-                    return <button key={pick} type="button" aria-pressed={pick === group.pick}
-                        style={{ gridColumn: `${start} / span 2` }}
-                        aria-label={buttonCount(pick)}
-                        onClick={() => savePick(pick)}
-                        className={`min-h-9 rounded-lg border text-sm font-bold ${pick === group.pick
-                            ? 'border-brand-primary bg-brand-primary text-txt-on-color'
-                            : 'border-surface-border bg-modal-bg-elevated text-txt-primary'}`}>
-                        {pick}
-                    </button>;
-                }))}
-            </div>
-            <div className="mt-3 flex min-h-0 flex-col" role="group" aria-label={t('groupDefaults')}>
-                <div className="shrink-0 pb-1 text-sm font-bold text-txt-secondary">
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                        <span>{t('groupDefaults')} <span aria-live="polite">{defaults.length}/{group.pick}</span></span>
-                        {group.pick > 1 && defaults.length === group.pick && defaults.length < group.members.length &&
-                            <span className="text-xs font-normal">{t('swapDefault')}</span>}
-                    </span>
-                </div>
-                <div className="min-h-0 overflow-y-auto overscroll-contain">
-                    {group.members.map(member => {
-                        const selected = defaults.includes(member.id);
-                        const disabled = !selected && group.pick > 1 && defaults.length >= group.pick;
-                        return <label key={member.id}
-                            className={`flex min-h-9 items-center gap-3 border-t border-surface-border px-2 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
-                            <input type="checkbox" checked={selected} disabled={disabled} onChange={() => toggleDefault(member.id)} />
-                            <span className="min-w-0 break-words">{member.name}</span>
-                        </label>;
-                    })}
-                </div>
-            </div>
-        </GroupSettingsDialog>}
         {taken && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateGroup')}</p>}
     </>);
 }
 
-function GroupSettingsDialog({ name, onClose, children }: { name: string; onClose: () => void; children: ReactNode }) {
-    const t = useScoreboardModesTranslation();
-    const title = t('groupSettings', { group: name });
-    const { zIndex } = useModalBackHandler(true, onClose, 'module-group-settings');
-    const dialog = useRef<HTMLElement>(null);
+interface CountMenuProps {
+    trigger: HTMLButtonElement;
+    group: ModeGroup;
+    format: (count: number) => string;
+    onClose: () => void;
+    onPick: (count: number) => void;
+}
+
+function CountMenu({ trigger, group, format, onClose, onPick }: CountMenuProps) {
+    const { zIndex } = useModalBackHandler(true, onClose, 'module-button-count');
+    const list = useRef<HTMLDivElement>(null);
+    const count = group.members.length;
+    const measure = () => placeMenu(trigger.getBoundingClientRect(), count, { width: window.innerWidth, height: window.innerHeight });
+    const [anchor, setAnchor] = useState(measure);
     useLayoutEffect(() => {
-        const trigger = document.activeElement;
-        dialog.current?.focus({ preventScroll: true });
-        return () => {
-            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+        const reposition = () => setAnchor(measure());
+        const selected = list.current?.querySelectorAll('button')[group.pick - 1];
+        selected?.focus({ preventScroll: true });
+        selected?.scrollIntoView?.({ block: 'nearest' });
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
         };
-    }, []);
-    return (
-        <BottomPanelLayer zIndex={zIndex} onClose={onClose} floating>
-            <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-                onKeyDown={event => {
-                    if (event.key === 'Escape') {
-                        event.stopPropagation();
-                        onClose();
-                    }
-                    if (event.key !== 'Tab') return;
-                    const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])');
-                    const first = controls[0];
-                    const last = controls[controls.length - 1];
-                    const active = document.activeElement;
-                    if (event.shiftKey ? active === first || active === dialog.current : active === last) {
-                        event.preventDefault();
-                        (event.shiftKey ? last : first).focus();
-                    }
-                }}
-                className="modal-container max-w-[18rem] max-h-[min(100%,85dvh)] mb-[4dvh] outline-none">
-                <div className="flex shrink-0 items-center justify-between gap-2 pl-3 pr-1 pt-1">
-                    <h2 className="modal-title line-clamp-2 whitespace-normal break-words">{t('groupButtonCount', { group: name })}</h2>
-                    <button type="button" aria-label={t('closeMenu')} onClick={onClose}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center text-txt-muted hover:text-txt-primary">
-                        <X size={20} />
-                    </button>
-                </div>
-                <div className="flex min-h-0 flex-col px-3 pb-2">{children}</div>
-            </section>
-        </BottomPanelLayer>
-    );
+        window.addEventListener('resize', reposition);
+        document.addEventListener('keydown', escape, true);
+        return () => {
+            window.removeEventListener('resize', reposition);
+            document.removeEventListener('keydown', escape, true);
+            trigger.focus({ preventScroll: true });
+        };
+    }, [trigger, count]);
+    return createPortal(<UpwardSelectMenu anchor={anchor} listRef={list} zIndex={zIndex}
+        options={group.members.map((_, i) => ({ value: String(i + 1), label: format(i + 1) }))}
+        selectedValue={String(group.pick)} onClose={onClose}
+        onSelect={value => { onClose(); onPick(Number(value)); }} />, document.body);
 }

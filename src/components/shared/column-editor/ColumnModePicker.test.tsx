@@ -161,43 +161,44 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
         ['Harbr', undefined], ['Dragon', undefined], ['Module 3', 'Sea'], ['Module 4', 'Sea'],
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
-    const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
-    const pick = (n: number) => panel.getByRole('button', { name: n === 1 ? '1 button' : '2 buttons' });
-    expect(pick(1)).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(pick(2));
-    await waitFor(() => expect(saved().filter(option => option.group).every(option => (option as { groupPick?: number }).groupPick === 2)).toBe(true));
-    expect(screen.queryByLabelText('“Sea” can be left unused')).toBeNull();
-    const first = panel.getByLabelText('Module 3');
-    const second = panel.getByLabelText('Module 4');
+    const count = screen.getByRole('button', { name: 'Number of buttons for “Sea”' });
+    const pick = (n: number) => {
+        fireEvent.click(count);
+        fireEvent.click(screen.getByRole('button', { name: n === 1 ? '1 button' : '2 buttons' }));
+    };
+    expect(count).toHaveTextContent('1 button');
+    pick(2);
+    expect(count).toHaveTextContent('2 buttons');
+    fireEvent.click(screen.getByText('Defaults: None'));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.queryByLabelText('Delete “Module 3”')).toBeNull();
+    expect(screen.queryByLabelText('Name of “Module 3”')).toBeNull();
+    const first = screen.getByLabelText('Module 3');
+    const second = screen.getByLabelText('Module 4');
     fireEvent.click(first);
     fireEvent.click(second);
     expect(first).toBeChecked();
     expect(second).toBeChecked();
-    fireEvent.click(pick(1));
+    pick(1);
     expect(first).toBeChecked();
     expect(second).not.toBeChecked();
     fireEvent.click(second);
     expect(first).not.toBeChecked();
     expect(second).toBeChecked();
-    fireEvent.click(pick(2));
-    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
-    fireEvent.click(panel.getByRole('button', { name: 'Close' }));
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    pick(2);
+    fireEvent.click(screen.getByText('Starting defaults 1/2'));
+    expect(screen.getByLabelText('Delete “Module 3”')).toBeInTheDocument();
+    expect(screen.getByLabelText('Module 4')).toBeChecked();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.queryByRole('textbox', { name: 'Name of “Module 4”' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a module to “Sea”' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show or hide “Sea”' })).toHaveAttribute('title', '1 ticked');
     fireEvent.click(screen.getByText('Defaults: Module 4'));
-    expect(screen.getByRole('button', { name: '2 buttons' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: '1 button' }));
-    expect(screen.getByText('1/1')).toBeInTheDocument();
-    const settings = screen.getByRole('dialog', { name: 'Settings for “Sea”' });
-    expect(within(settings).getByText('Number of buttons for “Sea”')).toBeInTheDocument();
-    fireEvent.click(settings.parentElement!);
-    expect(settings).not.toBeInTheDocument();
-    expect(screen.getByText('1 button')).toBeInTheDocument();
+    expect(screen.getByText('Starting defaults 1/2')).toBeInTheDocument();
+    pick(1);
+    expect(screen.getByText('Starting defaults 1/1')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show or hide “Sea”' }));
     expect(screen.getByText('Defaults: Module 4')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Dissolve “Sea” (keeps the modules)' }));
@@ -212,16 +213,18 @@ it.each([[3, 1], [8, 4], [2, 5], [13, 6]])('offers counts for %i members with %i
     }));
     render(<LanguageProvider><ColumnModePicker open assignment={{ options, requiredModeIds: [] }}
         onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Settings for “Sea”' }));
-    const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
-    const counts = panel.getAllByRole('button', { name: /^\d+ buttons?$/ });
-    expect(counts.map(button => Number(button.textContent))).toEqual(options.map((_, index) => index + 1));
-    expect(panel.getByRole('button', { pressed: true })).toHaveTextContent(String(Math.min(size, groupPick)));
-    if (size === 13) {
-        expect(counts[0].style.gridColumn).toBe('1 / span 2');
-        expect(counts[5].style.gridColumn).toBe('2 / span 2');
-        expect(counts[9].style.gridColumn).toBe('2 / span 2');
-    }
+    const trigger = screen.getByRole('button', { name: 'Number of buttons for “Sea”' });
+    const nearBottom = size === 13;
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(120, nearBottom ? window.innerHeight - 60 : 50, 96, 40));
+    fireEvent.click(trigger);
+    const counts = screen.getAllByRole('button', { name: /^\d+ buttons?$/ });
+    expect(counts[0].parentElement!.style[nearBottom ? 'bottom' : 'top']).toBe(nearBottom ? '68px' : '98px');
+    expect(counts.map(button => parseInt(button.textContent!, 10))).toEqual(options.map((_, index) => index + 1));
+    expect(document.activeElement).toBe(counts[Math.min(size, groupPick) - 1]);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole('button', { name: '1 button' })).toBeNull();
 });
 
 it('keeps the smaller count after deleting a member and adding another', () => {
@@ -253,7 +256,7 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
     const trigger = screen.getByText('Defaults: None');
     trigger.focus();
     fireEvent.click(trigger);
-    const panel = within(screen.getByRole('dialog', { name: 'Settings for “Sea”' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Modules' }));
     fireEvent.click(panel.getByLabelText('A'));
     fireEvent.click(panel.getByLabelText('B'));
     expect(panel.getByLabelText('C')).toBeDisabled();
@@ -261,13 +264,7 @@ it('allows fewer defaults than the limit and locks only unchecked choices at cap
     fireEvent.click(panel.getByLabelText('A'));
     expect(panel.getByLabelText('C')).toBeEnabled();
     expect(panel.queryByText('Uncheck one to switch')).toBeNull();
-    const last = panel.getByLabelText('C');
-    last.focus();
-    fireEvent.keyDown(last, { key: 'Tab' });
-    expect(panel.getByRole('button', { name: 'Close' })).toHaveFocus();
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(trigger).toHaveFocus();
-    expect(screen.queryByRole('dialog', { name: 'Settings for “Sea”' })).toBeNull();
+    fireEvent.click(panel.getByText('Starting defaults 1/2'));
     expect(screen.getByText('Defaults: B')).toBeInTheDocument();
 });
 

@@ -44,8 +44,15 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const groups = getModeGroups(assignment.options);
     const options = fitGroupButtons(assignment.options, groups);
     /** The one group unfolded in the list; at first the one this item is ticked in. */
-    const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
-    const [settingsGroup, setSettingsGroup] = useState<string>();
+    const [openGroup, showGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
+    const [editingDefaults, setEditingDefaults] = useState(false);
+    const setOpenGroup = (name?: string) => {
+        showGroup(name);
+        setEditingDefaults(false);
+    };
+    const editingGroup = editingDefaults && open ? groups.find(group => group.name === openGroup) : undefined;
+    const defaults = editingGroup ? getBaseModeIds(editingGroup.members) : [];
+    useEffect(() => { if (!open) setEditingDefaults(false); }, [open]);
     const popupRef = useRef<HTMLDivElement>(null);
 
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
@@ -91,11 +98,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         setNaming(GROUP_SLOT + group);
     };
 
-    const changeOptions = (nextOptions: ScoreboardMode[]) => {
-        const defaults = getBaseModeIds(nextOptions);
+    const changeOptions = (nextOptions: ScoreboardMode[], selected = getBaseModeIds(nextOptions)) => {
         // Lowering a limit or moving a module can leave more defaults than the group allows.
         const updated = nextOptions.map(option => {
-            if (!!option.inBase === defaults.includes(option.id)) return option;
+            if (!!option.inBase === selected.includes(option.id)) return option;
             const { inBase, ...rest } = option;
             return inBase ? rest : { ...rest, inBase: true };
         });
@@ -154,7 +160,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                 title={requiredModeIds.length ? options.filter(option => requiredModeIds.includes(option.id)).map(option => option.name).join(' + ') : t('base')}>
                 {t('modes')}{requiredModeIds.length > 0 && ` (${requiredModeIds.length})`}
             </button>
-            {open && <BottomPanel id="column-mode-picker" title={t('modes')} closeLabel={settingsGroup ? undefined : t('closeMenu')} onClose={onToggle} scrollRef={popupRef}
+            {open && <BottomPanel id="column-mode-picker" title={t('modes')} closeLabel={t('closeMenu')} onClose={onToggle} scrollRef={popupRef}
                 footer={summary && <p aria-live="polite" className={`text-xs ${summary.warning ? 'font-bold text-status-warning' : 'text-txt-secondary'}`}>{summary.message}</p>}>
                 <div className="flex min-h-11 items-center justify-between gap-2">
                     <span className="text-sm font-bold text-txt-secondary">{t('membership')}</span>
@@ -169,12 +175,19 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             const group = groups.find(item => GROUP_SLOT + item.name === slot);
                             return group && <div key={slot} data-drag-id={slot}>
                                 <ColumnModeGroupHeader group={group} options={options} open={openGroup === group.name}
-                                    settings={settingsGroup === group.name}
-                                    setSettings={show => setSettingsGroup(show ? group.name : undefined)}
+                                    settings={editingGroup === group}
+                                    setSettings={show => {
+                                        showGroup(group.name);
+                                        setEditingDefaults(show);
+                                        setDeleting(undefined);
+                                    }}
                                     checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}
                                     onToggle={() => setOpenGroup(openGroup === group.name ? undefined : group.name)}
-                                    onSave={changeOptions}
-                                    onRenamed={name => setOpenGroup(open => open === group.name ? name : open)}
+                                    onSave={next => {
+                                        if (openGroup === group.name && !next.some(item => item.group === group.name)) setOpenGroup();
+                                        changeOptions(next);
+                                    }}
+                                    onRenamed={name => { if (openGroup === group.name) showGroup(name); }}
                                     handle={sortable ? renderHandle(slot, t('dragOrder', { name: group.name }),
                                         () => { if (openGroup === group.name) setOpenGroup(undefined); }) : noHandle} />
                             </div>;
@@ -182,6 +195,26 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         const option = options.find(item => item.id === slot);
                         // A folded group's members leave the list, also while it is folded for a drag.
                         if (!option || (option.group && option.group !== openGroup && slot !== reorder.dragging)) return null;
+                        const addToGroup = openGroup && index === lastInGroup && <div className={`${groupIndent} py-1`}>
+                            <button type="button" aria-label={t('groupAddTo', { group: openGroup })} onClick={() => addMode(openGroup)}
+                                className={`w-full ${addButton}`}>
+                                <Plus size={16} />{t('create')}
+                            </button>
+                        </div>;
+                        if (editingGroup && option.group === editingGroup.name) {
+                            const selected = defaults.includes(option.id);
+                            const disabled = !selected && editingGroup.pick > 1 && defaults.length >= editingGroup.pick;
+                            return <Fragment key={option.id}>
+                                <div data-drag-id={option.id} className={groupIndent}>
+                                    <label className={`flex min-h-11 items-center gap-2 pl-[4.8125rem] pr-3 text-sm ${disabled ? 'text-txt-muted' : 'text-txt-primary'}`}>
+                                        <span className="min-w-0 flex-1 truncate">{option.name}</span>
+                                        <input type="checkbox" disabled={disabled} checked={selected}
+                                            onChange={() => changeOptions(options, toggleMode(options, getBaseModeIds(options), option.id))} />
+                                    </label>
+                                </div>
+                                {addToGroup}
+                            </Fragment>;
+                        }
                         return <Fragment key={option.id}>
                             <div data-drag-id={option.id} className={inOpenGroup(index) ? groupIndent : ''}>
                                 <ListRow lifted={reorder.dragging === option.id}
@@ -200,12 +233,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                 {taken === option.id && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateName')}</p>}
                                 {deleting === option.id && renderDeleteAsk(option)}
                             </div>
-                            {openGroup && index === lastInGroup && <div className={`${groupIndent} py-1`}>
-                                <button type="button" aria-label={t('groupAddTo', { group: openGroup })} onClick={() => addMode(openGroup)}
-                                    className={`w-full ${addButton}`}>
-                                    <Plus size={16} />{t('create')}
-                                </button>
-                            </div>}
+                            {addToGroup}
                         </Fragment>;
                     })}
                 </div>}
