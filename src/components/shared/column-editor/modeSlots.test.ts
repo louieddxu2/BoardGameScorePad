@@ -21,7 +21,9 @@ describe('module menu rows', () => {
 
     it('takes a module dropped outside the open group out of it', () => {
         const next = dropModes(options, ['b1', 'a', GROUP_SLOT + 'B', 'b2', 'c'], 'b1', 'B');
-        expect(next).toEqual([{ id: 'b1', name: 'B1' }, options[0], options[3], options[2]]);
+        expect(next).toEqual([{ id: 'b1', name: 'B1' }, options[0], { id: 'b2', name: 'B2', group: 'B' }, options[2]]);
+        const restored = dropModes(next, ['a', GROUP_SLOT + 'B', 'b1', 'b2', 'c'], 'b1', 'B');
+        expect(restored.every(option => !option.groupPick)).toBe(true);
     });
 
     it('keeps a folded group together when a module is dropped after it', () => {

@@ -6,7 +6,7 @@ import { ListRow, RowHandle, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
-import { getBaseModeIds, getModeGroups, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
+import { fitGroupButtons, getBaseModeIds, getModeGroups, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
 import { useDragOrder } from './useDragOrder';
 import ColumnModeGroupHeader, { withGroup } from './ColumnModeGroups';
 import { GROUP_SLOT, dropModes, groupAbove, visibleSlots } from './modeSlots';
@@ -40,13 +40,14 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const [taken, setTaken] = useState<string>();
     /** A module or group just added, whose name field takes the focus so it can be named straight away. */
     const [naming, setNaming] = useState<string>();
-    const { options, requiredModeIds } = assignment;
+    const { requiredModeIds } = assignment;
+    const groups = getModeGroups(assignment.options);
+    const options = fitGroupButtons(assignment.options, groups);
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, setOpenGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
     const [settingsGroup, setSettingsGroup] = useState<string>();
     const popupRef = useRef<HTMLDivElement>(null);
 
-    const groups = getModeGroups(options);
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);
 
     useEffect(() => {
@@ -109,7 +110,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
 
     /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
     const deleteMode = (id: string) => {
-        onChange({ options: options.filter(option => option.id !== id), requiredModeIds: requiredModeIds.filter(item => item !== id) });
+        onChange({ options: fitGroupButtons(options.filter(option => option.id !== id)), requiredModeIds: requiredModeIds.filter(item => item !== id) });
         setDeleting(undefined);
     };
 

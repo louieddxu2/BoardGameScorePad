@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { BottomPanelLayer } from '../../ui/BottomPanel';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
+import { balancedRows } from '../../../utils/balancedRows';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
@@ -66,11 +67,7 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
     };
     const buttonCount = (n: number) => n === 1 ? t('groupOneButton') : t('groupButtons', { n: String(n) });
     const savePick = (next: number) => onSave(updateGroup(options, group.name, ({ groupPick: _pick, ...rest }) => next > 1 ? { ...rest, groupPick: next } : rest));
-    /** Up to every module of the group; a larger number set before modules were deleted stays selectable. */
-    const picks = Array.from({ length: Math.max(group.members.length, group.pick) }, (_, index) => index + 1);
-
-    // Balance rows so a seventh or thirteenth choice never sits alone.
-    const columns = Math.ceil(picks.length / Math.ceil(picks.length / 6));
+    const rows = settings ? balancedRows(group.members.length, 6) : [];
 
     /** Takes every member out of the group; the modules themselves stay. */
     const ungroup = () => onSave(options.map(option => option.group === group.name ? withGroup(options, option, '') : option));
@@ -101,18 +98,22 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
             {t('defaultSummary', { names: names.join(t('listSep')) || t('noDefaults') })}
         </button>
         {settings && <GroupSettingsDialog name={group.name} onClose={() => setSettings(false)}>
-            <div className="grid shrink-0 max-h-[24dvh] gap-1 overflow-y-auto overscroll-contain"
-                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 4rem))` }}>
-                {picks.map(pick => (
-                    <button key={pick} type="button" aria-pressed={pick === group.pick}
+            <div className="grid shrink-0 max-h-[24dvh] justify-center gap-1 overflow-y-auto overscroll-contain"
+                style={{ gridTemplateColumns: `repeat(${rows[0].size * 2}, minmax(0, 1.875rem))` }}>
+                {rows.map(({ size, offset }) => Array.from({ length: size }, (_, index) => {
+                    const pick = offset + index + 1;
+                    // Two tracks per button allow a half-button inset on shorter rows.
+                    const start = rows[0].size - size + index * 2 + 1;
+                    return <button key={pick} type="button" aria-pressed={pick === group.pick}
+                        style={{ gridColumn: `${start} / span 2` }}
                         aria-label={buttonCount(pick)}
                         onClick={() => savePick(pick)}
                         className={`min-h-9 rounded-lg border text-sm font-bold ${pick === group.pick
                             ? 'border-brand-primary bg-brand-primary text-txt-on-color'
                             : 'border-surface-border bg-modal-bg-elevated text-txt-primary'}`}>
                         {pick}
-                    </button>
-                ))}
+                    </button>;
+                }))}
             </div>
             <div className="mt-3 flex min-h-0 flex-col" role="group" aria-label={t('groupDefaults')}>
                 <div className="shrink-0 pb-1 text-sm font-bold text-txt-secondary">
@@ -151,9 +152,8 @@ function GroupSettingsDialog({ name, onClose, children }: { name: string; onClos
             if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
         };
     }, []);
-    return createPortal(
-        <div className="fixed inset-0 flex items-end justify-center safe-area-screen-padding-6" style={{ zIndex }}
-            onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+    return (
+        <BottomPanelLayer zIndex={zIndex} onClose={onClose} floating>
             <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
                 onKeyDown={event => {
                     if (event.key === 'Escape') {
@@ -180,7 +180,6 @@ function GroupSettingsDialog({ name, onClose, children }: { name: string; onClos
                 </div>
                 <div className="flex min-h-0 flex-col px-3 pb-2">{children}</div>
             </section>
-        </div>,
-        document.body,
+        </BottomPanelLayer>
     );
 }

@@ -20,6 +20,13 @@ const renderBar = (selected: string[]) => {
     return { onSelect, onSelectGroup };
 };
 
+it('limits legacy button counts to playable members', () => {
+    const venues = ['A', 'B'].map(id => ({ id, name: id, group: 'Venue', groupPick: 5 }));
+    render(<LanguageProvider><ScoreboardModeBar options={venues} selected={['A', 'B']} readOnly={false}
+        onSelect={vi.fn()} onSelectGroup={vi.fn()} /></LanguageProvider>);
+    expect(screen.getByRole('group', { name: 'Venue' }).querySelectorAll('button')).toHaveLength(2);
+});
+
 it('shows a group of alternatives as one chip that opens a menu of its modules', () => {
     const { onSelectGroup } = renderBar(['bearA']);
     const chips = screen.getAllByRole('button').map(button => button.textContent);

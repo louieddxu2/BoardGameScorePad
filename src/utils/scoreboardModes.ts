@@ -210,7 +210,25 @@ export function getModeGroups(options: readonly ScoreboardMode[]): ModeGroup[] {
         group.pick = Math.max(group.pick, toPick(option.groupPick));
         groups.set(option.group, group);
     }
+    for (const group of groups.values()) {
+        group.pick = Math.min(group.pick, group.members.length);
+    }
     return [...groups.values()];
+}
+
+/** Persist reduced counts before a later addition can revive obsolete buttons. */
+export function fitGroupButtons(options: ScoreboardMode[], groups = getModeGroups(options)): ScoreboardMode[] {
+    const reduced = new Map<string, number>();
+    for (const group of groups) {
+        if (group.members.some(member => toPick(member.groupPick) > group.pick)) reduced.set(group.name, group.pick);
+    }
+    if (!reduced.size) return options;
+    return options.map(option => {
+        const pick = option.group && reduced.get(option.group);
+        if (!pick) return option;
+        const { groupPick: _old, ...rest } = option;
+        return pick === 1 ? rest : { ...rest, groupPick: pick };
+    });
 }
 
 /** Only explicitly marked defaults, subject to each group limit. */
