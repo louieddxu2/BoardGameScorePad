@@ -3,31 +3,11 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 
-interface LayerProps {
-    zIndex: number;
-    onClose: () => void;
-    covered?: number;
-    floating?: boolean;
-    children: ReactNode;
-}
-
-/** A floating child panel leaves the underlying panel visible without a second dimmer. */
-export function BottomPanelLayer({ zIndex, onClose, covered, floating, children }: LayerProps) {
-    return createPortal(
-        <div className={`fixed inset-0 flex items-end justify-center ${floating ? 'safe-area-screen-padding-6' : 'bg-modal-backdrop/[var(--modal-backdrop-opacity)]'}`}
-            style={{ zIndex, paddingBottom: covered }}
-            onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-            {children}
-        </div>,
-        document.body,
-    );
-}
-
 interface Props {
     /** Unique name for the Back button's modal stack. */
     id: string;
     title: string;
-    closeLabel: string | undefined;
+    closeLabel: string;
     onClose: () => void;
     /** Stays in view below the scrolling content. */
     footer?: ReactNode;
@@ -80,8 +60,10 @@ export default function BottomPanel({ id, title, closeLabel, onClose, footer, sc
         };
     }, [boxRef]);
 
-    return (
-        <BottomPanelLayer zIndex={zIndex} covered={visible?.covered} onClose={onClose}>
+    return createPortal(
+        <div className="fixed inset-0 flex items-end justify-center bg-modal-backdrop/[var(--modal-backdrop-opacity)]"
+            style={{ zIndex, paddingBottom: visible?.covered }}
+            onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
             <div role="dialog" aria-label={title}
                 className="w-full max-w-lg flex flex-col overflow-hidden rounded-t-2xl border border-surface-border bg-modal-bg-elevated shadow-xl"
                 style={{
@@ -90,12 +72,12 @@ export default function BottomPanel({ id, title, closeLabel, onClose, footer, sc
                 }}>
                 <div className="modal-header">
                     <h2 className="modal-title">{title}</h2>
-                    {closeLabel && <button type="button" aria-label={closeLabel} onClick={onClose}
+                    <button type="button" aria-label={closeLabel} onClick={onClose}
                         className="-my-2 -mr-2 w-10 h-10 flex items-center justify-center text-txt-muted hover:text-txt-primary transition-colors">
                         <X size={20} />
-                    </button>}
+                    </button>
                 </div>
-                <div ref={boxRef} data-drag-scroll className="relative flex-1 min-h-0 overflow-auto px-3 pt-2 pb-3"
+                <div ref={boxRef} data-drag-scroll className="relative flex-1 min-h-0 overflow-auto no-scrollbar px-3 pt-2 pb-3"
                     onFocus={event => {
                         const block = (event.target as HTMLElement).closest<HTMLElement>('[data-reveal]');
                         focusedBlock.current = block;
@@ -105,6 +87,7 @@ export default function BottomPanel({ id, title, closeLabel, onClose, footer, sc
                 </div>
                 {footer && <div className="flex-none border-t border-surface-border px-4 py-2">{footer}</div>}
             </div>
-        </BottomPanelLayer>
+        </div>,
+        document.body,
     );
 }
