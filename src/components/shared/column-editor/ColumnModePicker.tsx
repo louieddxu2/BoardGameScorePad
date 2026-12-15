@@ -6,7 +6,7 @@ import { ListRow, RowHandle, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
-import { fitGroupButtons, getBaseModeIds, getModeGroups, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
+import { fitGroupButtons, getBaseModeIds, getModeGroups, groupMinimums, normalizeModeIds, toggleMode } from '../../../utils/scoreboardModes';
 import { useDragOrder } from './useDragOrder';
 import ColumnModeGroupHeader, { withGroup } from './ColumnModeGroups';
 import { GROUP_SLOT, dropModes, groupAbove, visibleSlots } from './modeSlots';
@@ -24,6 +24,7 @@ interface Props {
     onToggle: () => void;
     /** Takes every edit, of the module list too, as a draft that is stored when the item is saved. */
     onChange: (assignment: ColumnModeAssignment) => void;
+    otherRequirements?: string[][];
     /** How many other rows depend on an expansion, so deleting it can say what happens to them. */
     countRows?: (id: string) => number;
 }
@@ -33,7 +34,7 @@ const groupIndent = 'ml-4 pl-1.5';
 const addButton = 'flex items-center justify-center gap-1 p-2 rounded-lg border border-dashed border-surface-border text-sm text-brand-primary font-bold';
 const smallButton = 'p-2 rounded-lg border border-surface-border text-sm';
 
-export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, countRows }: Props) {
+export default function ColumnModePicker({ assignment, summary, open, onToggle, onChange, countRows, otherRequirements = [] }: Props) {
     const t = useScoreboardModesTranslation();
     /** The expansion whose delete asks first, because rows depend on it; and one whose new name was taken. */
     const [deleting, setDeleting] = useState<string>();
@@ -41,8 +42,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     /** A module or group just added, whose name field takes the focus so it can be named straight away. */
     const [naming, setNaming] = useState<string>();
     const { requiredModeIds } = assignment;
-    const groups = getModeGroups(assignment.options);
-    const options = fitGroupButtons(assignment.options, groups);
+    const requirements = [...otherRequirements, requiredModeIds];
+    const minimums = groupMinimums(assignment.options, requirements);
+    const options = fitGroupButtons(assignment.options, minimums);
+    const groups = getModeGroups(options);
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, showGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
     const [editingDefaults, setEditingDefaults] = useState(false);
@@ -177,7 +180,10 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         setNaming(GROUP_SLOT + group);
     };
 
-    const changeOptions = (nextOptions: ScoreboardMode[], selected = getBaseModeIds(nextOptions)) => {
+    const changeOptions = (proposed: ScoreboardMode[], defaults?: string[]) => {
+        // Recompute after a drag before normalizing the edited row or its defaults.
+        const nextOptions = fitGroupButtons(proposed, groupMinimums(proposed, requirements));
+        const selected = defaults ?? getBaseModeIds(nextOptions);
         // Lowering a limit or moving a module can leave more defaults than the group allows.
         const updated = nextOptions.map(option => {
             if (!!option.inBase === selected.includes(option.id)) return option;
@@ -253,7 +259,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                         if (slot.startsWith(GROUP_SLOT)) {
                             const group = groups.find(item => GROUP_SLOT + item.name === slot);
                             return group && <div key={slot} data-drag-id={slot} ref={editingGroup === group ? activeHeader : undefined}>
-                                <ColumnModeGroupHeader group={group} options={options} open={openGroup === group.name}
+                                <ColumnModeGroupHeader minimum={minimums.get(group.name) ?? 1} group={group} options={options} open={openGroup === group.name}
                                     settings={editingGroup === group}
                                     setSettings={show => toggleDefaults(group.name, show)}
                                     checked={group.members.filter(member => requiredModeIds.includes(member.id)).length}

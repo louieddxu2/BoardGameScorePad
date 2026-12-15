@@ -49,6 +49,17 @@ describe('saving an item with the module list edited beside it', () => {
         expect(result.current.state.uiState.editingColumn).toBeNull();
     });
 
+    it('preserves another row requiring both modules when saving a single-button group', async () => {
+        const options = template.scoreboardModes!.options.map(option => ({ ...option, group: 'Sea' }));
+        const combined = { requiredModeIds: ['harbor', 'dragon'], column: boats };
+        const board = { ...template, scoreboardModes: { options, columns: [combined] } };
+        const { result, onUpdateTemplate } = setup(board, coins);
+        await act(() => result.current.events.handleSaveColumn({}, { options, requiredModeIds: [] }));
+        const saved = onUpdateTemplate.mock.calls[0][0].scoreboardModes!;
+        expect(saved.columns).toEqual([combined]);
+        expect(saved.options.map(option => option.groupPick)).toEqual([2, 2]);
+    });
+
     it('deletes a module with its other items, and keeps the item being edited', async () => {
         const { result, onUpdateTemplate } = setup(template, boats);
         await act(() => result.current.events.handleSaveColumn({}, { options: [{ id: 'dragon', name: 'Dragon' }], requiredModeIds: [] }));

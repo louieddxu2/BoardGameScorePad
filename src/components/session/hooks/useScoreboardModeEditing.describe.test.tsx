@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { beforeEach, expect, it } from 'vitest';
 import { LanguageProvider } from '../../../i18n';
 import type { GameTemplate } from '../../../types';
-import { useScoreboardModeEditing } from './useScoreboardModeEditing';
+import { resolveScoreboardModes } from '../../../utils/scoreboardModes';
+import { saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
 
 beforeEach(() => localStorage.setItem('app_language', 'en'));
 
@@ -13,6 +14,14 @@ const board: GameTemplate = {
     id: 'board', name: 'Board', createdAt: 1, columns: [coins],
     scoreboardModes: { options, columns: [{ requiredModeIds: ['a'], column: { ...coins, id: 'coins-a' } }] },
 };
+it('keeps a joint bonus reachable when two independent modules join a single-button group', () => {
+    const bonus = { ...coins, id: 'bonus', name: 'Bonus' };
+    const template = { ...board, scoreboardModes: { options, columns: [{ requiredModeIds: ['a', 'b'], column: bonus }] } };
+    const saved = saveModeOptions(template, options.map(option => ({ ...option, group: 'Sea' })));
+    expect(resolveScoreboardModes(saved, ['a']).template.columns).toEqual([coins]);
+    expect(resolveScoreboardModes(saved, ['a', 'b']).template.columns).toEqual([coins, bonus]);
+});
+
 const wrapper = ({ children }: { children: ReactNode }) => <LanguageProvider>{children}</LanguageProvider>;
 
 it('explains in one sentence where the item shows with the chosen expansions', () => {

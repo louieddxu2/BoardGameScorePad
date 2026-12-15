@@ -215,15 +215,37 @@ export function getModeGroups(options: readonly ScoreboardMode[]): ModeGroup[] {
     return [...groups.values()];
 }
 
-/** Persist reduced counts before a later addition can revive obsolete buttons. */
-export function fitGroupButtons(options: ScoreboardMode[], groups = getModeGroups(options)): ScoreboardMode[] {
-    const reduced = new Map<string, number>();
-    for (const group of groups) {
-        if (group.members.some(member => toPick(member.groupPick) > group.pick)) reduced.set(group.name, group.pick);
+/** A row needs every module it names at the same time. Separate rows need not coexist. */
+export function groupMinimums(options: readonly ScoreboardMode[], requirements: readonly (readonly string[])[]) {
+    const groups = new Map(options.map(option => [option.id, option.group]));
+    const minimums = new Map<string, number>();
+    for (const ids of requirements) {
+        // Deleting a module also deletes the other rows that require it.
+        if (ids.some(id => !groups.has(id))) continue;
+        const counts = new Map<string, number>();
+        for (const id of new Set(ids)) {
+            const group = groups.get(id);
+            if (!group) continue;
+            const count = (counts.get(group) ?? 0) + 1;
+            counts.set(group, count);
+            if (count > (minimums.get(group) ?? 1)) minimums.set(group, count);
+        }
     }
-    if (!reduced.size) return options;
+    return minimums;
+}
+
+/** Persist reduced counts before a later addition can revive obsolete buttons. */
+export function fitGroupButtons(options: ScoreboardMode[], minimums?: ReadonlyMap<string, number>): ScoreboardMode[] {
+    const adjusted = new Map<string, number>();
+    for (const group of getModeGroups(options)) {
+        const pick = Math.max(group.pick, minimums?.get(group.name) ?? 1);
+        if (pick !== group.pick || group.members.some(member => toPick(member.groupPick) > pick)) {
+            adjusted.set(group.name, pick);
+        }
+    }
+    if (!adjusted.size) return options;
     return options.map(option => {
-        const pick = option.group && reduced.get(option.group);
+        const pick = option.group && adjusted.get(option.group);
         if (!pick) return option;
         const { groupPick: _old, ...rest } = option;
         return pick === 1 ? rest : { ...rest, groupPick: pick };

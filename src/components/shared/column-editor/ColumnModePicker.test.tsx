@@ -207,6 +207,41 @@ it('adds a group with one tap, folds the other groups, and sets the group from i
     expect(saved().some(option => 'inBase' in option)).toBe(false);
 });
 
+it('keeps both requirements when dragging a checked module into a checked group', () => {
+    const onChange = vi.fn();
+    const options = [{ id: 'b', name: 'B' }, { id: 'a', name: 'A', group: 'Sea' }];
+    render(<LanguageProvider><ColumnModePicker open assignment={{ options, requiredModeIds: ['a', 'b'] }}
+        onToggle={vi.fn()} onChange={onChange} /></LanguageProvider>);
+    document.body.querySelectorAll<HTMLElement>('[data-drag-id]').forEach((row, index) => {
+        row.getBoundingClientRect = () => ({ top: index * 40, height: 40, bottom: index * 40 + 40 }) as DOMRect;
+    });
+    const handle = screen.getByRole('button', { name: 'Drag to reorder “B”' });
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 20 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 75 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 75 });
+    expect(onChange).toHaveBeenCalledWith({
+        options: expect.arrayContaining(['a', 'b'].map(id => expect.objectContaining({ id, group: 'Sea', groupPick: 2 }))),
+        requiredModeIds: expect.arrayContaining(['a', 'b']),
+    });
+});
+
+it('limits counts by the largest single requirement, not the union of different rows', () => {
+    const options = ['A', 'B', 'C'].map(id => ({ id, name: id, group: 'Sea' }));
+    const view = (otherRequirements: string[][]) => <LanguageProvider><ColumnModePicker open
+        assignment={{ options, requiredModeIds: ['C'] }} otherRequirements={otherRequirements}
+        onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>;
+    const { rerender } = render(view([['A', 'B'], ['B', 'C']]));
+    const trigger = screen.getByRole('button', { name: 'Number of buttons for “Sea”' });
+    expect(trigger).toHaveTextContent('2 buttons');
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('button', { name: '1 button' })).toBeNull();
+    expect(screen.getByRole('button', { name: '2 buttons' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: '3 buttons' }));
+    rerender(view([['A'], ['B'], ['A', 'B', 'removed']]));
+    fireEvent.click(trigger);
+    expect(screen.getByRole('button', { name: '1 button' })).toBeInTheDocument();
+});
+
 it.each([[3, 1], [8, 4], [2, 5], [13, 6]])('offers counts for %i members with %i configured buttons', (size, groupPick) => {
     const options = Array.from({ length: size }, (_, i) => ({
         id: String(i), name: String(i), group: 'Sea', groupPick,

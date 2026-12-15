@@ -31,6 +31,7 @@ interface ColumnConfigEditorProps {
     baseImage?: string;
     modeAssignment?: ColumnModeAssignment;
     describeModeAssignment?: (name: string, assignment: ColumnModeAssignment, columnId?: string) => { message: string; warning?: boolean; base?: boolean } | undefined;
+    otherModeRequirements?: string[][];
     countModeRows?: (id: string) => number;
 }
 
@@ -72,7 +73,7 @@ const TabButton = ({ id, activeTab, setActiveTab, label, icon: Icon, isSpecial }
 };
 
 const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
-    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment, countModeRows,
+    column, allColumns = [], onSave, onDelete, onClose, baseImage, modeAssignment, describeModeAssignment, otherModeRequirements, countModeRows,
 }) => {
     const { t } = useColumnEditorTranslation(); // Use New Hook
     const { t: tCommon } = useCommonTranslation();
@@ -501,7 +502,7 @@ const ColumnConfigEditor: React.FC<ColumnConfigEditorProps> = ({
                     <div className={assignment ? 'grid grid-cols-4 gap-2' : undefined}>
                         {assignment && <ColumnModePicker assignment={assignment} open={showModePicker}
                             onToggle={() => setShowModePicker(value => !value)} onChange={setAssignment}
-                            countRows={countModeRows}
+                            otherRequirements={otherModeRequirements} countRows={countModeRows}
                             summary={assignmentNote} />}
                         <button onClick={handleSave} disabled={isSaving}
                             className="col-span-3 w-full py-3 bg-brand-primary-deep hover:bg-brand-primary text-txt-on-color font-bold rounded-xl shadow-lg shadow-brand-primary/50 flex items-center justify-center gap-2 disabled:opacity-50"><Save size={20} /> {t('col_btn_save')}</button>

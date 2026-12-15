@@ -1,7 +1,7 @@
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { GameTemplate, ScoreboardMode, ScoreColumn } from '../../../types';
 import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
-import { getRowOrder, withRowOrder } from '../../../utils/scoreboardModes';
+import { fitGroupButtons, groupMinimums, getRowOrder, withRowOrder } from '../../../utils/scoreboardModes';
 
 /**
  * Builds the changed board, keeping every row in its place in the table order of the board before
@@ -12,7 +12,11 @@ const withModes = (
     columns: NonNullable<GameTemplate['scoreboardModes']>['columns'],
 ): GameTemplate => withRowOrder({
     ...previous, columns: baseColumns,
-    scoreboardModes: columns.length || options.length ? { ...previous.scoreboardModes, options, columns } : undefined,
+    scoreboardModes: columns.length || options.length ? {
+        ...previous.scoreboardModes,
+        options: fitGroupButtons(options, groupMinimums(options, columns.map(entry => entry.requiredModeIds))),
+        columns,
+    } : undefined,
 }, getRowOrder(previous));
 
 /**

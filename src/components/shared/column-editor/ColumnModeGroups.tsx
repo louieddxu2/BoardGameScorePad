@@ -31,6 +31,7 @@ const updateGroup = (options: readonly ScoreboardMode[], group: string, update: 
     options.map(option => option.group === group ? update(option) : option);
 
 interface Props {
+    minimum: number;
     group: ModeGroup;
     options: readonly ScoreboardMode[];
     open: boolean;
@@ -46,7 +47,7 @@ interface Props {
 }
 
 /** The title and default summary stay visible even when the group is folded. */
-export default function ColumnModeGroupHeader({ group, options, open, settings, setSettings, checked, onToggle, onSave, onRenamed, handle }: Props) {
+export default function ColumnModeGroupHeader({ minimum, group, options, open, settings, setSettings, checked, onToggle, onSave, onRenamed, handle }: Props) {
     const t = useScoreboardModesTranslation();
     /** The name just typed belongs to another group, so the field went back to the old one. */
     const [taken, setTaken] = useState(false);
@@ -89,7 +90,7 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
                 {buttonCount(group.pick)}<ChevronDown size={15} />
             </button>
         </ListRow>
-        {trigger && <CountMenu trigger={trigger} group={group} format={buttonCount}
+        {trigger && <CountMenu minimum={minimum} trigger={trigger} group={group} format={buttonCount}
             onClose={() => setTrigger(null)} onPick={savePick} />}
         <button type="button" aria-pressed={settings} onClick={() => setSettings(!settings)}
             className={`ml-4 mt-1 mb-1 flex min-h-9 w-[calc(100%-1rem)] items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs
@@ -108,6 +109,7 @@ export default function ColumnModeGroupHeader({ group, options, open, settings, 
 }
 
 interface CountMenuProps {
+    minimum: number;
     trigger: HTMLButtonElement;
     group: ModeGroup;
     format: (count: number) => string;
@@ -115,10 +117,10 @@ interface CountMenuProps {
     onPick: (count: number) => void;
 }
 
-function CountMenu({ trigger, group, format, onClose, onPick }: CountMenuProps) {
+function CountMenu({ minimum, trigger, group, format, onClose, onPick }: CountMenuProps) {
     const { zIndex, order } = useModalBackHandler(true, onClose, 'module-button-count');
     const list = useRef<HTMLDivElement>(null);
-    const count = group.members.length;
+    const count = group.members.length - minimum + 1;
     const measure = () => {
         const rect = trigger.getBoundingClientRect();
         const anchor = placeMenu(rect, count, { width: window.innerWidth, height: window.innerHeight });
@@ -130,7 +132,7 @@ function CountMenu({ trigger, group, format, onClose, onPick }: CountMenuProps) 
     const [anchor, setAnchor] = useState(measure);
     useLayoutEffect(() => {
         const reposition = () => setAnchor(measure());
-        const selected = list.current?.querySelectorAll('button')[group.pick - 1];
+        const selected = list.current?.querySelectorAll('button')[group.pick - minimum];
         selected?.focus({ preventScroll: true });
         selected?.scrollIntoView?.({ block: 'nearest' });
         const escape = (event: KeyboardEvent) => {
@@ -149,12 +151,12 @@ function CountMenu({ trigger, group, format, onClose, onPick }: CountMenuProps) 
             document.removeEventListener('keydown', escape, true);
             trigger.focus({ preventScroll: true });
         };
-    }, [trigger, count]);
+    }, [trigger, count, group.pick, minimum]);
     // The modal stack assigns its order after mount. Keep the first frame above the panel too.
     const panel = trigger.closest('[role="dialog"]')?.parentElement;
     const layer = order ? zIndex : Math.max(zIndex, Number(panel?.style.zIndex || 0) + 1);
     return createPortal(<UpwardSelectMenu anchor={anchor} listRef={list} zIndex={layer}
-        options={group.members.map((_, i) => ({ value: String(i + 1), label: format(i + 1) }))}
+        options={Array.from({ length: count }, (_, i) => ({ value: String(i + minimum), label: format(i + minimum) }))}
         selectedValue={String(group.pick)} onClose={onClose}
         onSelect={value => { onClose(); onPick(Number(value)); }} />, document.body);
 }
