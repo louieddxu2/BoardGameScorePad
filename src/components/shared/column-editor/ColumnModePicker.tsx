@@ -46,8 +46,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     /** The one group unfolded in the list; at first the one this item is ticked in. */
     const [openGroup, showGroup] = useState(() => options.find(option => option.group && requiredModeIds.includes(option.id))?.group);
     const [editingDefaults, setEditingDefaults] = useState(false);
-    const returnTo = useRef<{ group?: string; top: number }>();
-    const restoreTop = useRef<number>();
     const activeHeader = useRef<HTMLDivElement>(null);
     const setOpenGroup = (name?: string) => {
         showGroup(name);
@@ -61,30 +59,22 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
 
     const toggleDefaults = (name: string, show: boolean) => {
         slide.current = name === openGroup ? { name, entering: show } : undefined;
-        if (show) {
-            if (!editingDefaults) returnTo.current = { group: openGroup, top: popupRef.current?.scrollTop ?? 0 };
-            showGroup(name);
-            setEditingDefaults(true);
-            setDeleting(undefined);
-        } else {
-            restoreTop.current = returnTo.current?.top;
-            setOpenGroup(returnTo.current?.group);
-        }
+        showGroup(name);
+        setEditingDefaults(show);
+        if (show) setDeleting(undefined);
     };
 
     useLayoutEffect(() => {
         const box = popupRef.current;
         const header = activeHeader.current;
-        const saved = restoreTop.current;
         const pending = slide.current;
         slide.current = undefined;
-        restoreTop.current = undefined;
         if (!box || !open) return;
 
         const rows = Array.from(box.querySelectorAll<HTMLElement>('[data-mode-group]'))
             .filter(row => row.dataset.modeGroup === openGroup);
         const last = rows[rows.length - 1];
-        let target = saved;
+        let target: number | undefined;
         if (header && last) {
             // Ignore a clipped edge, but keep the title and last option readable.
             const bottom = last.offsetTop + last.offsetHeight;
@@ -119,10 +109,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         if (!animations.length) {
             scroll();
             return;
-        }
-        if (saved !== undefined) {
-            animations[0].onfinish = scroll;
-            return () => { animations[0].onfinish = null; };
         }
 
         // Hold the horizontal motion until native scrolling settles, including
@@ -277,7 +263,6 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                         changeOptions(next);
                                     }}
                                     onRenamed={name => {
-                                        if (returnTo.current?.group === group.name) returnTo.current.group = name;
                                         if (openGroup === group.name) showGroup(name);
                                     }}
                                     handle={sortable ? renderHandle(slot, t('dragOrder', { name: group.name }),
