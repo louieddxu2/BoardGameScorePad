@@ -60,7 +60,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
     const slide = useRef<{ name: string; entering: boolean }>();
 
     const toggleDefaults = (name: string, show: boolean) => {
-        slide.current = { name, entering: show };
+        slide.current = name === openGroup ? { name, entering: show } : undefined;
         if (show) {
             if (!editingDefaults) returnTo.current = { group: openGroup, top: popupRef.current?.scrollTop ?? 0 };
             showGroup(name);
@@ -72,41 +72,80 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         }
     };
 
-    // The editor and default picker render different controls. Bridge the missing
-    // drag handle column (w-7 + gap-1) once, even when the group was folded.
-    useLayoutEffect(() => {
-        const pending = slide.current;
-        slide.current = undefined;
-        if (!pending || !open || pending.name !== openGroup || !popupRef.current
-            || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
-        for (const row of popupRef.current.querySelectorAll<HTMLElement>('[data-mode-group]')) {
-            if (row.dataset.modeGroup !== pending.name) continue;
-            const control = row.firstElementChild;
-            control?.animate?.([
-                pending.entering
-                    ? { transform: 'translateX(2rem)', clipPath: 'inset(0)' }
-                    : { transform: 'translateX(-2rem)', clipPath: 'inset(0 0 0 2rem)' },
-                { transform: 'translateX(0)', clipPath: 'inset(0)' },
-            ], { duration: 300, easing: 'cubic-bezier(0.22, 0.65, 0.3, 1)' });
-        }
-    }, [open, editingDefaults, openGroup]);
-
-    // Wait for the new rows to be laid out. Scroll only this panel, never the editor behind it.
     useLayoutEffect(() => {
         const box = popupRef.current;
         const header = activeHeader.current;
         const saved = restoreTop.current;
+        const pending = slide.current;
+        slide.current = undefined;
         restoreTop.current = undefined;
         if (!box || !open) return;
-        if (saved !== undefined) {
-            box.scrollTop = saved;
-        } else if (header) {
-            const top = Math.max(0, Math.min(header.offsetTop - 8, box.scrollHeight - box.clientHeight));
-            if (box.scrollTo && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-                box.scrollTo({ top, behavior: 'smooth' });
-            } else box.scrollTop = top;
+
+        const rows = Array.from(box.querySelectorAll<HTMLElement>('[data-mode-group]'))
+            .filter(row => row.dataset.modeGroup === openGroup);
+        const last = rows[rows.length - 1];
+        let target = saved;
+        if (header && last) {
+            // Ignore a clipped edge, but keep the title and last option readable.
+            const bottom = last.offsetTop + last.offsetHeight;
+            if (header.offsetTop < box.scrollTop || bottom > box.scrollTop + box.clientHeight + 12) {
+                target = Math.max(0, Math.min(header.offsetTop - 8, box.scrollHeight - box.clientHeight));
+            }
         }
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            if (target !== undefined) box.scrollTop = target;
+            return;
+        }
+
+        const animations: Animation[] = [];
+        if (pending && pending.name === openGroup) {
+            for (const row of rows) {
+                const animation = row.firstElementChild?.animate?.([
+                    pending.entering
+                        ? { transform: 'translateX(2rem)', clipPath: 'inset(0)' }
+                        : { transform: 'translateX(-2rem)', clipPath: 'inset(0 0 0 2rem)' },
+                    { transform: 'translateX(0)', clipPath: 'inset(0)' },
+                ], { duration: 300, easing: 'cubic-bezier(0.22, 0.65, 0.3, 1)' });
+                if (animation) animations.push(animation);
+            }
+        }
+        if (target === undefined || Math.abs(box.scrollTop - target) < 1) return;
+
+        const top = target;
+        const scroll = () => {
+            if (box.scrollTo) box.scrollTo({ top, behavior: 'smooth' });
+            else box.scrollTop = top;
+        };
+        if (!animations.length) {
+            scroll();
+            return;
+        }
+        if (saved !== undefined) {
+            animations[0].onfinish = scroll;
+            return () => { animations[0].onfinish = null; };
+        }
+
+        // Hold the horizontal motion until native scrolling settles, including
+        // browsers without scrollend and scrolls interrupted by a touch.
+        animations.forEach(animation => animation.pause());
+        const cleanup = () => {
+            window.clearTimeout(timer);
+            box.removeEventListener('scrollend', resume);
+            box.removeEventListener('scroll', postpone);
+        };
+        const resume = () => {
+            cleanup();
+            animations.forEach(animation => animation.play());
+        };
+        let timer = window.setTimeout(resume, 160);
+        const postpone = () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(resume, 80);
+        };
+        box.addEventListener('scrollend', resume);
+        box.addEventListener('scroll', postpone);
+        scroll();
+        return cleanup;
     }, [open, editingDefaults, openGroup]);
 
     const takenName = (value: string, exceptId?: string) => options.some(option => option.id !== exceptId && option.name === value);

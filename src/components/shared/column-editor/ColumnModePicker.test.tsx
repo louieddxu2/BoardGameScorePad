@@ -303,6 +303,47 @@ it('slides the open group left and back once, without replaying on selection', (
     }
 });
 
+it.each([0, 12, 45])('handles a group extending %i pixels below the panel', overflow => {
+    const options = [{ id: 'a', group: 'Land', name: 'Forest' }];
+    render(<LanguageProvider><ColumnModePicker open assignment={{ options, requiredModeIds: ['a'] }}
+        onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>);
+    const trigger = screen.getByText('Defaults: None');
+    const header = trigger.closest('[data-drag-id]')!;
+    const box = trigger.closest<HTMLElement>('[data-drag-scroll]')!;
+    Object.defineProperty(header, 'offsetTop', { value: 240 });
+    Object.defineProperties(box, { scrollHeight: { value: 600 }, clientHeight: { value: 300 } });
+    box.scrollTop = 55;
+    box.scrollTo = vi.fn();
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(44);
+    const offset = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(311 + overflow);
+    const motion = { pause: vi.fn(), play: vi.fn(), onfinish: vi.fn() };
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: () => motion });
+    try {
+        fireEvent.click(trigger);
+        if (overflow <= 12) {
+            expect(box.scrollTo).not.toHaveBeenCalled();
+            expect(motion.pause).not.toHaveBeenCalled();
+        } else {
+            expect(box.scrollTo).toHaveBeenCalledWith({ top: 232, behavior: 'smooth' });
+            expect(motion.pause).toHaveBeenCalledOnce();
+            expect(motion.play).not.toHaveBeenCalled();
+            box.scrollTop = 232;
+            fireEvent(box, new Event('scrollend'));
+            expect(motion.play).toHaveBeenCalledOnce();
+            fireEvent.click(screen.getByText('Starting defaults 0/1'));
+            expect(box.scrollTo).toHaveBeenCalledOnce();
+            motion.onfinish();
+            expect(box.scrollTo).toHaveBeenLastCalledWith({ top: 55, behavior: 'smooth' });
+        }
+    } finally {
+        if (original) Object.defineProperty(Element.prototype, 'animate', original);
+        else Reflect.deleteProperty(Element.prototype, 'animate');
+        offset.mockRestore();
+        height.mockRestore();
+    }
+});
+
 it('scrolls to the defaults group, then restores the prior group and scroll position', () => {
     const options = [{ id: 'a', group: 'Land', name: 'Forest', inBase: true },
         { id: 'b', group: 'Sea', name: 'Harbor' }];
@@ -315,7 +356,12 @@ it('scrolls to the defaults group, then restores the prior group and scroll posi
     Object.defineProperties(box, { scrollHeight: { value: 500 }, clientHeight: { value: 300 } });
     box.scrollTop = 55;
     box.scrollTo = vi.fn(({ top }) => { box.scrollTop = top; });
-    fireEvent.click(trigger);
+    const offset = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(380);
+    try {
+        fireEvent.click(trigger);
+    } finally {
+        offset.mockRestore();
+    }
     expect(box.scrollTop).toBe(200);
     expect(screen.getByLabelText('Harbor')).toHaveClass('accent-brand-primary');
     expect(screen.queryByLabelText('Forest')).toBeNull();
