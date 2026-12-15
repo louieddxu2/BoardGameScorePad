@@ -23,14 +23,12 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'new', zh: '每局可以選用同一組的多個模組，也可以留空。',
-        en: 'You can now use multiple modules from the same group in a game or leave the group empty.' },
-      { kind: 'improved', zh: '編輯項目時就能調整模組分組、可選數量和開局預設。變更會隨項目一起儲存。',
-        en: 'You can edit module groups, selection limits and starting defaults while editing an item. Changes are saved with the item.' },
-      { kind: 'fixed', zh: '修正項目改名後，模組無法取代原項目的問題。',
-        en: 'Fixed an issue that prevented modules from replacing renamed items.' },
-      { kind: 'fixed', zh: '修正遊玩時模組選單超出畫面的問題。',
-        en: 'Fixed module menus extending off screen during play.' },
+      { kind: 'new', zh: '每局可選用同組的多個模組，也能留空。',
+        en: 'You can use multiple modules from one group or leave the group empty.' },
+      { kind: 'improved', zh: '編輯項目時可設定模組分組、可選數量和開局預設。',
+        en: 'Set up module groups, selection limits and starting defaults while editing an item.' },
+      { kind: 'improved', zh: '刪除模組會保留計分項目。沒有其他模組限制的項目會始終顯示。',
+        en: 'Deleting a module keeps its scoring items. Items with no other module requirements stay visible.' },
       { kind: 'improved', zh: '分享照片時，多排玩家的排列更均勻。',
         en: 'Shared photos distribute players more evenly across rows.' },
     ],
