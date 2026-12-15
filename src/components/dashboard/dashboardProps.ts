@@ -68,5 +68,5 @@ export interface DashboardProps {
   requestGameOptions?: () => void;
   isGameOptionsLoading?: boolean;
   gameOptions: GameOption[];
-  onQuickStart: (template: GameTemplate, playerCount: number, location: string, locationId?: string, extra?: { startTimeStr?: string, scoringRule?: ScoringRule }) => void;
+  onQuickStart: (template: GameTemplate, playerCount: number, location: string, locationId?: string, extra?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule }) => void;
 }

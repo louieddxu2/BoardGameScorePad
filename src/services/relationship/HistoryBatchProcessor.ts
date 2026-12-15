@@ -94,7 +94,7 @@ export class HistoryBatchProcessor {
                 if (record.location) locationNames.add(record.location.trim());
 
                 if (mode === 'full') {
-                    for (const p of record.players) {
+                    for (const p of record.players.filter(p => !p.isVirtual)) {
                         if (isUnfilledPlayer(p)) continue;
                         const savedId = getSavedPlayerId(p);
                         if (savedId) playerIds.add(savedId);
@@ -297,7 +297,7 @@ export class HistoryBatchProcessor {
 
                 // C. Players
                 if (isFull) {
-                    for (const p of record.players) {
+                    for (const p of record.players.filter(p => !p.isVirtual)) {
                         if (isUnfilledPlayer(p)) continue;
                         const itemP = resolveInMemory('player', p.name, getSavedPlayerId(p));
                         if (itemP) resolvedEntities.push({ item: itemP, table: db.savedPlayers, type: 'player', isNewContext: isFull });
@@ -309,7 +309,7 @@ export class HistoryBatchProcessor {
                     const date = new Date(record.endTime);
                     const dayIndex = date.getDay();
                     const timeSlot = getTimeSlot(record.endTime);
-                    const playerCount = record.players.length;
+                    const playerCount = record.players.filter(p => !p.isVirtual).length;
                     const rule = getRecordScoringRule(record);
 
                     // Helper to ensure fixed entities exist (Upsert logic for empty DB)
@@ -413,7 +413,7 @@ export class HistoryBatchProcessor {
                             // [Critical Fix] Wrap non-DB async work with Dexie.waitFor
                             const colorResult = await Dexie.waitFor(relationTrainer.trainColors(
                                 source,
-                                record.players,
+                                record.players.filter(p => !p.isVirtual),
                                 globalColorWeights,
                                 poolSizes
                             ));

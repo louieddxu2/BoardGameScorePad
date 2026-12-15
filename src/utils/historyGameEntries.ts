@@ -110,6 +110,7 @@ export const createHistoryPlayerResolver = (options?: HistoryGameEntryOptions) =
 
   if (!savedPlayers) {
     return (player: HistorySummary['players'][number]): HistoryGamePlayerEntry | null => {
+    if (player.isVirtual) return null;
       const key = getHistoryPlayerKey(player);
       return key ? { key, name: player.name, playCount: 0 } : null;
     };
@@ -126,6 +127,7 @@ export const createHistoryPlayerResolver = (options?: HistoryGameEntryOptions) =
   });
 
   return (player: HistorySummary['players'][number]): HistoryGamePlayerEntry | null => {
+    if (player.isVirtual) return null;
     if (isDefaultPlayerName(player.name)) return null;
 
     const linkedPlayer = player.linkedPlayerId ? savedPlayerById.get(player.linkedPlayerId) : undefined;
@@ -201,7 +203,7 @@ export const buildHistoryGameEntries = (records: HistorySummary[], options?: His
     currentGame.playCount += 1;
     currentGame.recordIds.push(record.id);
     currentGame.latestPlayedAt = Math.max(currentGame.latestPlayedAt, record.endTime);
-    currentGame.playerCounts.add(record.players.length);
+    currentGame.playerCounts.add(record.players.filter(p => !p.isVirtual).length);
     if (record.scoringRule) currentGame.scoringRules.add(record.scoringRule);
     if (record.location?.trim()) currentGame.locations.add(record.location.trim());
     if (record.bggId && !currentGame.bggId) currentGame.bggId = record.bggId;

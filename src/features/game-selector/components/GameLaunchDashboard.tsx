@@ -1,3 +1,4 @@
+import { VirtualOpponentCount, useSoloOpponents } from '../../../components/VirtualOpponentCount';
 import React from 'react';
 import { 
     ChevronUp, ChevronDown, List, PenLine, Minus, Users, Plus
@@ -18,6 +19,7 @@ export interface GameLaunchDashboardProps {
     location: string;
     isLocationManual: boolean;
     hasLocationHistory: boolean;
+    opponents: ReturnType<typeof useSoloOpponents>;
     playerCount: number;
     setPlayerCount: (val: number) => void;
     isPlayerCountManual: boolean;
@@ -27,7 +29,7 @@ export interface GameLaunchDashboardProps {
     openMenu: (type: 'mode' | 'location', e: React.MouseEvent) => void;
     handleLocationChange: (val: string) => void;
     switchToList: (e: React.MouseEvent) => void;
-    
+
     // Refs
     inputRef: React.RefObject<HTMLInputElement>;
 }
@@ -46,6 +48,7 @@ export const GameLaunchDashboard: React.FC<GameLaunchDashboardProps> = ({
     isLocationManual,
     hasLocationHistory,
     playerCount,
+    opponents,
     setPlayerCount,
     isPlayerCountManual,
     handleTimeClick,
@@ -172,22 +175,33 @@ export const GameLaunchDashboard: React.FC<GameLaunchDashboardProps> = ({
                 <div
                     className={`flex items-center justify-between w-full bg-app-bg rounded-xl p-1.5 border relative overflow-hidden transition-all duration-300 ${isPlayerCountManual ? 'border-brand-primary shadow-[0_0_10px_rgb(var(--c-brand-primary)_/_0.2)]' : 'border-surface-border'}`}
                 >
-                    <button
-                        onClick={() => setPlayerCount(Math.max(1, playerCount - 1))}
-                        className={`w-9 h-9 flex items-center justify-center bg-surface-bg text-txt-muted rounded-lg active:scale-95 transition-transform hover:bg-surface-alt relative z-10 shrink-0 ${isPlayerCountManual ? 'opacity-80' : ''}`}
-                    >
-                        <Minus size={16} />
-                    </button>
-
-                    <div className="flex-1 relative h-9 flex items-center justify-center">
-                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                            <Users size={24} className="transition-colors text-txt-muted opacity-40" />
+                    {playerCount === 1 ? (
+                        <div className="flex flex-1 items-center gap-1 pr-1">
+                            <div className="relative w-9 h-9 shrink-0 flex items-center justify-center">
+                                <Users size={24} className="absolute text-txt-muted opacity-40" />
+                                <span className="relative text-xl font-black font-mono">1</span>
+                            </div>
+                            <VirtualOpponentCount {...opponents} />
                         </div>
-                        <span className={`text-xl font-black font-mono relative z-10 drop-shadow-md transition-colors ${isPlayerCountManual ? 'text-brand-primary' : 'text-txt-primary'}`}>
-                            {playerCount}
-                        </span>
-                    </div>
+                    ) : (
+                        <>
+                            <button
+                                onClick={() => setPlayerCount(Math.max(1, playerCount - 1))}
+                                className={`w-9 h-9 flex items-center justify-center bg-surface-bg text-txt-muted rounded-lg active:scale-95 transition-transform hover:bg-surface-alt relative z-10 shrink-0 ${isPlayerCountManual ? 'opacity-80' : ''}`}
+                            >
+                                <Minus size={16} />
+                            </button>
 
+                            <div className="flex-1 relative h-9 flex items-center justify-center">
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                                    <Users size={24} className="transition-colors text-txt-muted opacity-40" />
+                                </div>
+                                <span className={`text-xl font-black font-mono relative z-10 drop-shadow-md transition-colors ${isPlayerCountManual ? 'text-brand-primary' : 'text-txt-primary'}`}>
+                                    {playerCount}
+                                </span>
+                            </div>
+                        </>
+                    )}
                     <button
                         onClick={() => setPlayerCount(Math.min(20, playerCount + 1))}
                         className={`w-9 h-9 flex items-center justify-center bg-brand-primary/10 text-brand-primary rounded-lg active:scale-95 transition-transform border border-brand-primary/20 hover:bg-brand-primary/20 relative z-10 shrink-0 ${isPlayerCountManual ? 'opacity-80' : ''}`}

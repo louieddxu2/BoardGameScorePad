@@ -145,13 +145,14 @@ export const useAppSessionActions = ({
     playerCount: number,
     location: string,
     locationId?: string,
-    extra?: { startTimeStr?: string; scoringRule?: ScoringRule },
+    extra?: { opponentCount?: number; startTimeStr?: string; scoringRule?: ScoringRule },
   ) => {
     if (appData.activeSessionIds.includes(template.id)) {
       await appData.discardSession(template.id);
     }
 
     await appData.startSession(template, playerCount, {
+      opponentCount: extra?.opponentCount,
       startTimeStr: extra?.startTimeStr,
       scoringRule: extra?.scoringRule || template.defaultScoringRule || 'HIGHEST_WINS',
       location,

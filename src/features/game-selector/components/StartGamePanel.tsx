@@ -20,7 +20,7 @@ interface StartGamePanelProps {
     options: GameOption[];
     isLoading?: boolean;
     locations?: SavedListItem[];
-    onStart: (option: GameOption, playerCount: number, location: string, locationId?: string, extra?: { startTimeStr?: string, scoringRule?: ScoringRule }) => void;
+    onStart: (option: GameOption, playerCount: number, location: string, locationId?: string, extra?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule }) => void;
     onSearchClick: () => void;
     onPin: (option: GameOption) => void;
     isSearching?: boolean;
@@ -50,7 +50,7 @@ const StartGamePanel = React.forwardRef<HTMLDivElement, StartGamePanelProps>(({
 
     const {
         // State
-        playerCount, setPlayerCount, isPlayerCountManual,
+        opponents, playerCount, setPlayerCount, isPlayerCountManual,
         location, setLocation, isLocationManual, locationId,
         scoringRule, setScoringRule,
         startTimeStr, setStartTimeStr,
@@ -142,6 +142,7 @@ const StartGamePanel = React.forwardRef<HTMLDivElement, StartGamePanelProps>(({
                         isLocationManual={isLocationManual}
                         hasLocationHistory={hasLocationHistory}
                         playerCount={playerCount}
+                        opponents={opponents}
                         setPlayerCount={setPlayerCount}
                         isPlayerCountManual={isPlayerCountManual}
                         handleTimeClick={handleTimeClick}

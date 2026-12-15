@@ -220,6 +220,7 @@ export const buildSpecificGameStats = (
     const winnerIds = r.winnerIds || [];
 
     r.players.forEach(p => {
+      if (p.isVirtual) return;
       const resolvedPlayer = resolvePlayer(p);
       if (!resolvedPlayer) return;
       const pKey = resolvedPlayer.key;

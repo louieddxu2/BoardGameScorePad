@@ -13,7 +13,7 @@ interface UseGameLauncherProps {
   allVisibleTemplates: GameTemplate[];
   onGetFullTemplate: (id: string, identity?: RecentGameTemplateIdentity) => Promise<GameTemplate | null>;
   onTemplateSave: (template: GameTemplate, options?: { skipCloud?: boolean; preserveTimestamps?: boolean }) => void;
-  onGameStart: (template: GameTemplate, playerCount: number, location: string, locationId?: string, extra?: { startTimeStr?: string, scoringRule?: ScoringRule }) => void;
+  onGameStart: (template: GameTemplate, playerCount: number, location: string, locationId?: string, extra?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule }) => void;
 }
 
 interface PendingLaunchData {
@@ -21,7 +21,7 @@ interface PendingLaunchData {
   playerCount: number;
   location: string;
   locationId?: string;
-  extra?: { startTimeStr?: string, scoringRule?: ScoringRule };
+  extra?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule };
 }
 
 export const useGameLauncher = ({
@@ -119,7 +119,7 @@ export const useGameLauncher = ({
     playerCount: number, 
     location: string, 
     locationId?: string, 
-    extra?: { startTimeStr?: string, scoringRule?: ScoringRule }
+    extra?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule }
   ) => {
     const isSimple = !option.templateId;
     const currentPayload: PendingLaunchData = { option, playerCount, location, locationId, extra };

@@ -332,6 +332,7 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
         isEditingPlayerName = true;
 
         if (activePlayer) {
+            const selectedPlayer = activePlayer;
             mainContentNode = (
                 <PlayerEditor
                     // [Fix] Add key prop to force remount when switching players.
@@ -353,7 +354,21 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
                     recommendedColors={recommendedColors} // [New] Pass recommendedColors
                 />
             );
-            sidebarContentNode = <PlayerSettingsPanel player={activePlayer} onToggleStarter={handleToggleStarter} />;
+            sidebarContentNode = <PlayerSettingsPanel
+                player={activePlayer}
+                onToggleStarter={handleToggleStarter}
+                canToggleVirtual={activePlayer.isVirtual || session.players.some(p => p.id !== selectedPlayer.id && !p.isVirtual)}
+                onToggleVirtual={() => {
+                    const isVirtual = !selectedPlayer.isVirtual;
+                    const currentName = uiState.tempPlayerName.trim();
+                    const name = isVirtual
+                        ? '🤖 ' + (selectedPlayer.isIdentityManuallySet && !selectedPlayer.linkedPlayerId && currentName
+                            ? currentName : session.players.filter(p => p.isVirtual).length + 1)
+                        : currentName.replace(/^🤖\s*/, '').replace(/^\d+$/, '');
+                    updatePlayerMeta(selectedPlayer.id, { isVirtual, name, linkedPlayerId: undefined, isIdentityManuallySet: false });
+                    setUiState((state: any) => ({ ...state, tempPlayerName: name }));
+                }}
+            />;
             onNextAction = () => {
                 if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
                 eventHandlers.handlePlayerNameSubmit(activePlayer!.id, uiState.tempPlayerName, true);

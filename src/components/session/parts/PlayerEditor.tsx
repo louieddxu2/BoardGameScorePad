@@ -47,6 +47,7 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
   const colorPickerAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ignoreNextBlur = useRef(false);
+  const humanCount = session.players.filter(p => !p.isVirtual).length;
   const [recommendationContext, setRecommendationContext] = useState<LoadedPlayerRecommendationContext>(() => ({
     voters: [],
     weights: { ...DEFAULT_PLAYER_WEIGHTS }
@@ -56,12 +57,13 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
     let cancelled = false;
 
     const loadContext = async () => {
+      if (player.isVirtual) return;
       try {
         const context = await loadPlayerRecommendationContext({
           gameName: session.name,
           bggId: session.bggId,
           locationName: session.location,
-          playerCount: session.players.length,
+          playerCount: humanCount,
           scoringRule: session.scoringRule,
           timestamp: session.startTime
         });
@@ -76,7 +78,7 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [session.bggId, session.location, session.name, session.players.length, session.scoringRule, session.startTime]);
+  }, [session.bggId, session.location, session.name, player.isVirtual, humanCount, session.scoringRule, session.startTime]);
 
   // Click-outside handler: close color picker when tapping outside the strip area
   useEffect(() => {
@@ -235,7 +237,7 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
           <div className="flex-1 min-h-[60px] bg-surface-alt/50 rounded-xl border border-surface-border flex flex-col min-w-0">
             <div className="flex-1 overflow-y-auto no-scrollbar p-3">
               <div className="flex flex-wrap gap-2">
-                {displayedPlayers.slice(0, 30).map((item, i) => (
+                {!player.isVirtual && displayedPlayers.slice(0, 30).map((item, i) => (
                   <button
                     key={item.id || i}
                     onMouseDown={(e) => e.preventDefault()}
@@ -253,7 +255,7 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
                   </button>
                 ))}
               </div>
-              {displayedPlayers.length === 0 && (
+              {!player.isVirtual && displayedPlayers.length === 0 && (
                 <div className="text-center text-xs text-txt-muted py-8">
                   {tempName ? t('player_editor_no_results') : t('player_editor_no_history')}
                 </div>
@@ -266,7 +268,12 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
   );
 };
 
-const PlayerSettingsPanel: React.FC<{ player: Player, onToggleStarter: (id: string) => void }> = ({ player, onToggleStarter }) => {
+const PlayerSettingsPanel: React.FC<{
+  player: Player;
+  onToggleStarter: (id: string) => void;
+  canToggleVirtual?: boolean;
+  onToggleVirtual: () => void;
+}> = ({ player, onToggleStarter, canToggleVirtual, onToggleVirtual }) => {
   const { t } = useSessionTranslation();
   return (
     <div className="flex flex-col flex-1 min-h-0 text-txt-secondary text-xs">
@@ -285,6 +292,13 @@ const PlayerSettingsPanel: React.FC<{ player: Player, onToggleStarter: (id: stri
           <Flag size={20} className={player.isStarter ? "fill-current" : ""} />
           <span className="font-bold text-[10px] leading-none">{player.isStarter ? t('player_editor_is_starter') : t('player_editor_set_starter')}</span>
         </button>
+        {canToggleVirtual && (
+          <button type="button" aria-pressed={!!player.isVirtual}
+            onMouseDown={e => e.preventDefault()} onClick={onToggleVirtual}
+            className="rounded-lg border border-surface-border py-2 text-xs aria-pressed:bg-brand-primary/20">
+            🤖 {t('virtual_opponents')}
+          </button>
+        )}
         <div className="flex-1"></div>
       </div>
     </div>

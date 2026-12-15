@@ -276,10 +276,10 @@ export const useSessionEvents = (
     if (currentPlayer) {
       // Check if name changed physically
       const nameChanged = currentPlayer.name !== finalName;
-      let finalLinkedId = linkedId;
+      let finalLinkedId = currentPlayer.isVirtual ? undefined : linkedId;
 
       // Auto-Link Logic: Only runs if NO explicit linkedId provided AND name actually changed.
-      if (!finalLinkedId) {
+      if (!currentPlayer.isVirtual && !finalLinkedId) {
         if (nameChanged && finalName) {
           // If name changed, try to find a match or generate new
           const matchedRecord = (allSavedPlayers ?? savedPlayers).find(h => h.name.toLowerCase() === finalName.toLowerCase());

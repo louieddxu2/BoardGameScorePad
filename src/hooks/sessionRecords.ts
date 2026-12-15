@@ -7,6 +7,7 @@ import { isOfficialTemplateId, localOfficialVersion } from '../features/official
 
 export interface NewSessionOptions {
     scoringRule: ScoringRule;
+    opponentCount?: number;
     startTimeStr?: string;
     location?: string;
     locationId?: string;
@@ -55,7 +56,10 @@ export function createNewSession(template: GameTemplate, playerCount: number, de
         bggId: template.bggId,
         startTime: parseStartTime(options.startTimeStr),
         lastUpdatedAt: Date.now(),
-        players: createDefaultPlayers(template, playerCount, defaultName),
+        players: createDefaultPlayers(template, playerCount + (playerCount === 1 ? options.opponentCount ?? 0 : 0), defaultName)
+            .map((player, index) => index < playerCount ? player : {
+                ...player, isVirtual: true, name: '🤖 ' + index,
+            }),
         status: 'active',
         scoringRule: options.scoringRule,
         cloudFolderId: undefined,
@@ -98,7 +102,7 @@ export function createHistoryRecord(
     const rule = session.scoringRule || 'HIGHEST_WINS';
     const snapshotTemplate = isDisposableTemplate(template, pinnedIds)
         ? undefined
-        : JSON.parse(JSON.stringify({ ...template, lastPlayerCount: session.players.length }));
+        : JSON.parse(JSON.stringify({ ...template, lastPlayerCount: session.players.filter(p => !p.isVirtual).length }));
     return {
         id: session.id,
         templateId: template.id,

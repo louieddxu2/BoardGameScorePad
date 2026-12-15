@@ -79,7 +79,7 @@ export class TrainingContextResolver {
         );
 
         // C. Players
-        for (const p of record.players) {
+        for (const p of record.players.filter(p => !p.isVirtual)) {
             if (isUnfilledPlayer(p)) continue;
             await resolveAndCache(db.savedPlayers, p.name, 'player', isFull, getSavedPlayerId(p));
         }
@@ -88,7 +88,7 @@ export class TrainingContextResolver {
         const date = new Date(record.endTime);
         const dayIndex = date.getDay();
         const timeSlot = getTimeSlot(record.endTime);
-        const playerCount = record.players.length;
+        const playerCount = record.players.filter(p => !p.isVirtual).length;
         const scoringRule = getRecordScoringRule(record);
 
         await resolveAndCache(db.savedWeekdays, dayIndex.toString(), 'weekday', isFull, `weekday_${dayIndex}`);

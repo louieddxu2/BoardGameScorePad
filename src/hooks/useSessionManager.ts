@@ -115,7 +115,7 @@ export const useSessionManager = ({
     const startSession = async (
         partialTemplate: GameTemplate,
         playerCount: number,
-        options?: { startTimeStr?: string, scoringRule?: ScoringRule, location?: string, locationId?: string }
+        options?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule, location?: string, locationId?: string }
     ): Promise<string | null> => {
         const isCurrent = beginActivation();
         if (!isCurrent()) return null;
@@ -149,6 +149,7 @@ export const useSessionManager = ({
             scoringRule,
             // Like the player count, a new play starts with the expansions of the last saved one.
             enabledModeIds: getStartModeIds(migratedTemplate.scoreboardModes, lastModeIds),
+            opponentCount: options?.opponentCount,
             startTimeStr: options?.startTimeStr,
             location: options?.location,
             locationId: options?.locationId,
@@ -157,7 +158,9 @@ export const useSessionManager = ({
 
         // [Refactor] Delegate Auto-Fill Logic to specialized initializer
         // Now passing the full template to handle texture mode logic
-        newSession.players = await applyRecommendationsToPlayers(newSession, migratedTemplate);
+        const humans = newSession.players.filter(p => !p.isVirtual);
+        const recommended = await applyRecommendationsToPlayers({ ...newSession, players: humans }, migratedTemplate);
+        newSession.players = [...recommended, ...newSession.players.filter(p => p.isVirtual)];
         if (!isCurrent()) return null;
         
         // [New] Initial Winner Calculation
@@ -379,6 +382,7 @@ export const useSessionManager = ({
             const now = Date.now();
             const record = createHistoryRecord(currentSession, activeTemplate, pinnedIds, finalLocation, now);
 
+            const humanCount = record.players.filter(p => !p.isVirtual).length;
             const prepared = await prepareHistoryWrite(record);
             await db.transaction('rw', db.history, db.historySnapshots, db.sessions, db.templatePrefs, async () => {
                 await writePreparedHistory(prepared);
@@ -386,12 +390,14 @@ export const useSessionManager = ({
                 await db.templatePrefs.put({
                     ...preference,
                     templateId: activeTemplate.id,
-                    lastPlayerCount: record.players.length,
+                    lastPlayerCount: humanCount,
+                    ...(humanCount === 1 ? { lastSoloOpponentCount: record.players.length - 1 } : {}),
                     lastModeIds: record.enabledModeIds ?? [],
                     updatedAt: now
                 });
                 await db.sessions.delete(currentSession.id);
             });
+            setSessionPlayerCount(humanCount);
             notifySessionDeleted(currentSession.id);
 
             try {

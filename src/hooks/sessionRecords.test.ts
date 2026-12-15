@@ -9,6 +9,23 @@ const board: GameTemplate = {
 };
 
 describe('createNewSession', () => {
+    it('keeps virtual winners while remembering one human', () => {
+        const session = createNewSession(board, 1, 'Player', { scoringRule: 'HIGHEST_WINS', opponentCount: 2 });
+        expect(session.players.map(p => !!p.isVirtual)).toEqual([false, true, true]);
+        session.players[0].totalScore = 87;
+        session.players[1].totalScore = 92;
+        const record = createHistoryRecord(session, board, [board.id], undefined, 99);
+        expect(record.winnerIds).toEqual([session.players[1].id]);
+        expect(record.snapshotTemplate?.lastPlayerCount).toBe(1);
+        expect(record.players[1].isVirtual).toBe(true);
+    });
+
+    it('ignores a solo configuration when starting with multiple humans', () => {
+        const session = createNewSession(board, 2, 'Player', { scoringRule: 'HIGHEST_WINS', opponentCount: 2 });
+        expect(session.players).toHaveLength(2);
+        expect(session.players.some(p => p.isVirtual)).toBe(false);
+    });
+
     it('creates default seats with the board’s preferred colors first', () => {
         const session = createNewSession(board, 3, 'Player', { scoringRule: 'LOWEST_WINS', location: 'Home' });
         expect(session.players.map(p => [p.id, p.name])).toEqual([['player_1', 'Player 1'], ['player_2', 'Player 2'], ['player_3', 'Player 3']]);

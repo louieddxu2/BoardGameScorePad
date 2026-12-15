@@ -1,3 +1,4 @@
+import { useSoloOpponents } from '../../../components/VirtualOpponentCount';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SavedListItem, ScoringRule } from '../../../types';
 import { GameOption } from '../types';
@@ -11,7 +12,7 @@ const EMPTY_ACTIVE_SESSION_IDS: string[] = [];
 export interface UseStartGamePanelControllerProps {
     options: GameOption[];
     locations?: SavedListItem[];
-    onStart: (option: GameOption, playerCount: number, location: string, locationId?: string, extra?: { startTimeStr?: string, scoringRule?: ScoringRule }) => void;
+    onStart: (option: GameOption, playerCount: number, location: string, locationId?: string, extra?: { opponentCount?: number, startTimeStr?: string, scoringRule?: ScoringRule }) => void;
     isSearching?: boolean;
     searchQuery?: string;
     activeSessionIds?: string[];
@@ -89,6 +90,8 @@ export const useStartGamePanelController = ({
         return processedOptions[0] || null;
     }, [processedOptions, userSelectedUid]);
 
+    const opponents = useSoloOpponents(dockedItem?.templateId ?? dockedItem?.uid, 19);
+
     // --- UI Effects ---
 
     // Smart Focus Logic
@@ -159,7 +162,7 @@ export const useStartGamePanelController = ({
 
     const handleStart = () => {
         if (dockedItem) {
-            onStart(dockedItem, playerCount, location, locationId, { startTimeStr, scoringRule });
+            onStart(dockedItem, playerCount, location, locationId, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.count }) });
         }
     };
 
@@ -198,6 +201,7 @@ export const useStartGamePanelController = ({
 
     return {
         // State
+        opponents,
         playerCount,
         setPlayerCount,
         isPlayerCountManual,

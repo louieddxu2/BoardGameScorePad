@@ -95,6 +95,7 @@ export type HistorySummary = BaseSummary<HistorySearchIndex> & HistorySearchInde
     name: string;
     color: string;
     totalScore: number;
+    isVirtual?: boolean;
     linkedPlayerId?: string;
     scores?: any;
   }[];
@@ -235,6 +236,7 @@ export const extractHistorySummary = (
     name: p.name,
     color: p.color,
     totalScore: p.totalScore,
+    ...(p.isVirtual && { isVirtual: true }),
     linkedPlayerId: p.linkedPlayerId,
     scores: {}
   }));

@@ -169,7 +169,7 @@ class RelationshipService {
                             // [Refactor] 委派給 RelationTrainer
                             const colorResult = await relationTrainer.trainColors(
                                 source, 
-                                record.players, 
+                                record.players.filter(p => !p.isVirtual),
                                 globalColorWeights
                             );
                             if (colorResult.itemChanged) hasChanges = true;
