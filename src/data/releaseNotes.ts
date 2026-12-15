@@ -22,6 +22,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    items: [
+      { kind: 'new', zh: '單人開局可設定虛擬對手數量，計分板會記住上次儲存的單人設定。也能將玩家改為虛擬對手。虛擬對手參與勝負判定，遊玩人數只計真人。',
+        en: 'Set the number of virtual opponents for solo play. Each scoreboard remembers your last saved solo setting. You can also mark a player as a virtual opponent. Opponents can win, and only humans count toward the player total.' },
+    ],
+  },
+  {
     date: '2026-12-16',
     items: [
       { kind: 'new', zh: '每局可選用同組的多個模組，也能留空。',
