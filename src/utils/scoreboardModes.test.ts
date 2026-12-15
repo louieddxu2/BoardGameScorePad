@@ -263,9 +263,16 @@ describe('groups of alternative modules', () => {
         { id: 'bearB', name: 'Bear B', group: 'Bear', inBase: true },
         { id: 'elkA', name: 'Elk A', group: 'Elk' },
         { id: 'elkB', name: 'Elk B', group: 'Elk' },
-        { id: 'fox', name: 'Fox', group: 'Fox', groupOptional: true },
+        { id: 'fox', name: 'Fox', group: 'Fox' },
         { id: 'harbor', name: 'Harbor' },
     ];
+
+    it.each([true, false])('accepts legacy groupOptional=%s without forcing a choice', groupOptional => {
+        const legacy = { options: [{ id: 'fox', name: 'Fox', group: 'Fox', groupOptional }], columns: [] };
+        expect(isScoreboardModes(legacy)).toBe(true);
+        expect(getStartModeIds(legacy)).toEqual([]);
+        expect(getStartModeIds(legacy, ['fox'])).toEqual(['fox']);
+    });
 
     it('limits each group without filling empty places', () => {
         expect(normalizeModeIds(options, ['bearB', 'bearA', 'harbor'])).toEqual(['bearA', 'harbor']);

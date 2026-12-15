@@ -188,8 +188,6 @@ export interface ScoreboardMode {
   bggIds?: string[];
   /** Modules sharing a group can be selected together up to groupPick. */
   group?: string;
-  /** Legacy field ignored on read. All groups can be empty. */
-  groupOptional?: boolean;
   /** Maximum number of members per play (set on its members); 1 when unset. */
   groupPick?: number;
 }

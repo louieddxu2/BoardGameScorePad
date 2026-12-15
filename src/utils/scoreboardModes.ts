@@ -34,7 +34,6 @@ export function isScoreboardModes(value: unknown, baseColumns: readonly unknown[
         (option.inBase === undefined || typeof option.inBase === 'boolean') &&
         (option.bggIds === undefined || (Array.isArray(option.bggIds) && option.bggIds.every(isBggIdText))) &&
         (option.group === undefined || (typeof option.group === 'string' && option.group.length > 0)) &&
-        (option.groupOptional === undefined || typeof option.groupOptional === 'boolean') &&
         (option.groupPick === undefined || (Number.isInteger(option.groupPick) && option.groupPick >= 1)))) return false;
     if (value.order !== undefined && !(Array.isArray(value.order) && value.order.every(id => typeof id === 'string'))) return false;
     const columnIds = new Set(baseColumns.flatMap(column => isObject(column) && typeof column.id === 'string' ? [column.id] : []));

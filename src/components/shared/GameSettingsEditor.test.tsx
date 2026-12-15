@@ -30,7 +30,7 @@ it('stores each module’s BGG expansion IDs from the game settings, dropping wh
 it('stores only BGG IDs for modules and keeps their groups as they are', async () => {
     const template: GameTemplate = {
         id: 'board', name: 'Board', createdAt: 1, columns: [],
-        scoreboardModes: { options: [{ id: 'a', name: 'Bear A', group: 'Bear', groupPick: 2, groupOptional: true }, { id: 'x', name: 'Other' }], columns: [] },
+        scoreboardModes: { options: [{ id: 'a', name: 'Bear A', group: 'Bear', groupPick: 2 }, { id: 'x', name: 'Other' }], columns: [] },
     };
     const onSave = vi.fn();
     render(<LanguageProvider><GameSettingsEditor isOpen template={template} onSave={onSave} onClose={vi.fn()} /></LanguageProvider>);
@@ -39,7 +39,7 @@ it('stores only BGG IDs for modules and keeps their groups as they are', async (
     fireEvent.click(screen.getByRole('button', { name: /Save Settings/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
     expect(onSave.mock.calls[0][0].scoreboardModes.options).toEqual([
-        { id: 'a', name: 'Bear A', group: 'Bear', groupPick: 2, groupOptional: true },
+        { id: 'a', name: 'Bear A', group: 'Bear', groupPick: 2 },
         { id: 'x', name: 'Other', bggIds: ['385318'] },
     ]);
 });

@@ -12,7 +12,7 @@ import { getBaseModeIds, type ModeGroup } from '../../../utils/scoreboardModes';
 
 /** A module moved into a group (or out of all groups, with an empty name), taking on the group's settings. */
 export function withGroup(options: readonly ScoreboardMode[], option: ScoreboardMode, group: string): ScoreboardMode {
-    const { group: _group, groupOptional: _optional, groupPick: _pick, ...rest } = option;
+    const { group: _group, groupPick: _pick, ...rest } = option;
     if (!group) {
         // Leaving a group must not create an independent default with no editor control.
         const { inBase: _default, ...independent } = rest;
