@@ -199,7 +199,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
         else changeOptions(options.map(item => item.id === option.id ? { ...item, name } : item));
     };
 
-    /** Deletes the expansion with its items; to keep an item, move it back to the base game first. */
+    /** Remove just this requirement. Other items are updated when the draft is saved. */
     const deleteMode = (id: string) => {
         onChange({ options: fitGroupButtons(options.filter(option => option.id !== id)), requiredModeIds: requiredModeIds.filter(item => item !== id) });
         setDeleting(undefined);

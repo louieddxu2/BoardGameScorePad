@@ -180,16 +180,31 @@ describe('scoreboard expansions', () => {
         expect(resolveScoreboardModes(tie, ['a']).directInputs).toEqual(['Shards']);
     });
 
-    it('renames and deletes an expansion together with its rows', () => {
+    it('removes only the deleted expansion’s requirement', () => {
         const renamed = saveModeOptions(board, options.map(option => option.id === 'a' ? { ...option, name: 'Harbor' } : option));
         expect(renamed.scoreboardModes!.options[0].name).toBe('Harbor');
         expect(renamed.scoreboardModes!.columns).toEqual(board.scoreboardModes!.columns);
 
         const removed = saveModeOptions(board, options.filter(option => option.id !== 'a'));
         expect(removed.scoreboardModes!.options.map(option => option.id)).toEqual(['b', 'c', 'd']);
-        expect(removed.columns).toEqual([shards]);
+        expect(removed.columns).toEqual([shards, { ...table, name: 'Shards (A)' }, extra]);
+        expect(getRowOrder(removed)).toEqual(getRowOrder(board));
+        expect(removed.scoreboardModes!.columns.find(entry => entry.column.id === 'award-ab')?.requiredModeIds).toEqual(['b']);
+        const active = resolveScoreboardModes(removed, ['b']);
+        expect(active.directInputs).toEqual([]);
+        expect(active.template.columns.map(column => column.name)).toContain('Shards (A) 2');
         expect(removed.scoreboardModes!.columns.some(entry => entry.requiredModeIds.includes('a'))).toBe(false);
-        expect(removed.scoreboardModes!.columns).toHaveLength(4);
+        expect(removed.scoreboardModes!.columns).toHaveLength(6);
+    });
+
+    it('keeps every row and its formula when all modules are removed', () => {
+        const plain = saveModeOptions(board, []);
+        expect(plain.scoreboardModes).toBeUndefined();
+        expect(plain.columns.map(column => column.id)).toEqual(getRowOrder(board));
+        expect(plain.columns.map(column => column.formula)).toEqual(
+            [shards, ...board.scoreboardModes!.columns.map(entry => entry.column)].map(column => column.formula));
+        expect(new Set(plain.columns.map(column => column.name)).size).toBe(plain.columns.length);
+        expect(board.scoreboardModes!.columns[0].requiredModeIds).toEqual(['a']);
     });
 
     it('turns expansions on and off independently, and the base game turns them all off', () => {

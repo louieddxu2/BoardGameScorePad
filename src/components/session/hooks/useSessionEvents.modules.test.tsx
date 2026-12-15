@@ -60,12 +60,28 @@ describe('saving an item with the module list edited beside it', () => {
         expect(saved.options.map(option => option.groupPick)).toEqual([2, 2]);
     });
 
-    it('deletes a module with its other items, and keeps the item being edited', async () => {
+    it('keeps both the edited item and the other rows after deleting a module', async () => {
         const { result, onUpdateTemplate } = setup(template, boats);
         await act(() => result.current.events.handleSaveColumn({}, { options: [{ id: 'dragon', name: 'Dragon' }], requiredModeIds: [] }));
         const saved = onUpdateTemplate.mock.calls[0][0];
-        expect(saved.columns.map(column => column.id)).toEqual(['coins', 'boats']);
+        expect(saved.columns.map(column => column.id)).toEqual(['coins', 'harbor-coins', 'boats']);
+        expect(saved.columns[1].name).toBe('Coins (Harbor)');
         expect(saved.scoreboardModes!.columns).toEqual([]);
+    });
+
+    it('relaxes joint requirements across consecutive saves without changing the item IDs', async () => {
+        const joint = { requiredModeIds: ['harbor', 'dragon'], column: boats };
+        const board = { ...template, scoreboardModes: { ...template.scoreboardModes!, columns: [joint] } };
+        const first = setup(board, coins);
+        const options = [{ id: 'dragon', name: 'Dragon' }];
+        await act(() => first.result.current.events.handleSaveColumn({}, { options, requiredModeIds: [] }));
+        const next = first.onUpdateTemplate.mock.calls[0][0];
+        expect(next.scoreboardModes!.columns).toEqual([{ requiredModeIds: ['dragon'], column: boats }]);
+        const second = setup(next, coins);
+        await act(() => second.result.current.events.handleSaveColumn({}, { options: [], requiredModeIds: [] }));
+        const plain = second.onUpdateTemplate.mock.calls[0][0];
+        expect(plain.scoreboardModes).toBeUndefined();
+        expect(plain.columns).toEqual([coins, boats]);
     });
 
     it('stores the first module of a board and hands the saved board on, so the module can be turned on', async () => {

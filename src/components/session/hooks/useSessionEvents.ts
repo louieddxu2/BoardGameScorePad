@@ -20,7 +20,7 @@ import { useTitleEditTapGuard } from './useTitleEditTapGuard';
 import { makeBlankItemName, makeCopyName } from '../../../utils/copyName';
 import { getDefinedColumns } from '../../../utils/scoreboardModes';
 import type { ColumnModeAssignment } from '../../shared/column-editor/ColumnModePicker';
-import { saveModeColumn, saveModeOptions, useScoreboardModeEditing } from './useScoreboardModeEditing';
+import { saveModeColumn, useScoreboardModeEditing } from './useScoreboardModeEditing';
 
 interface SessionViewProps {
   session: GameSession;
@@ -342,8 +342,7 @@ export const useSessionEvents = (
     // A board with modules stores the item and the module list edited with it in one save.
     if (assignment && (template.scoreboardModes || assignment.options.length)) {
       try {
-        const board = saveModeOptions(template, assignment.options, colId);
-        const saved = await onUpdateTemplate(saveModeColumn(board, uiState.editingColumn, updates, assignment));
+        const saved = await onUpdateTemplate(saveModeColumn(template, uiState.editingColumn, updates, assignment));
         void props.onModesAssigned?.(assignment.requiredModeIds, saved || undefined);
         setUiState(p => ({ ...p, editingColumn: null, editingCell: null, editingPlayerId: null }));
       } catch {

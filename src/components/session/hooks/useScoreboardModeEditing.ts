@@ -7,17 +7,60 @@ import { fitGroupButtons, groupMinimums, getRowOrder, withRowOrder } from '../..
  * Builds the changed board, keeping every row in its place in the table order of the board before
  * the change, so an item moved between the base game and an expansion keeps its position.
  */
-const withModes = (
+function withModes(
     previous: GameTemplate, baseColumns: ScoreColumn[], options: ScoreboardMode[],
-    columns: NonNullable<GameTemplate['scoreboardModes']>['columns'],
-): GameTemplate => withRowOrder({
-    ...previous, columns: baseColumns,
-    scoreboardModes: columns.length || options.length ? {
-        ...previous.scoreboardModes,
-        options: fitGroupButtons(options, groupMinimums(options, columns.map(entry => entry.requiredModeIds))),
-        columns,
-    } : undefined,
-}, getRowOrder(previous));
+    conditional: NonNullable<GameTemplate['scoreboardModes']>['columns'],
+): GameTemplate {
+    const { base, columns } = releaseRemovedModes(previous, options, baseColumns, conditional);
+    return withRowOrder({
+        ...previous, columns: base,
+        scoreboardModes: columns.length || options.length ? {
+            ...previous.scoreboardModes,
+            options: fitGroupButtons(options, groupMinimums(options, columns.map(entry => entry.requiredModeIds))),
+            columns,
+        } : undefined,
+    }, getRowOrder(previous));
+}
+
+/** Remove only the deleted conditions. Reserve unaffected names first so an
+ * unlocked row cannot shadow an existing rule with the same requirements. */
+function releaseRemovedModes(
+    previous: GameTemplate, options: ScoreboardMode[],
+    base = previous.columns, columns = previous.scoreboardModes?.columns ?? [],
+) {
+    const kept = new Set(options.map(option => option.id));
+    const removed = new Map(previous.scoreboardModes?.options
+        .filter(option => !kept.has(option.id)).map(option => [option.id, option.name]));
+    if (!removed.size) return { base, columns };
+
+    const sources = new Map<string, string[]>();
+    for (const entry of previous.scoreboardModes?.columns ?? []) {
+        const names = entry.requiredModeIds.filter(id => removed.has(id)).map(id => removed.get(id)!);
+        if (names.length) sources.set(entry.column.id, names);
+    }
+    const rows = [...base.map(column => ({ column, requiredModeIds: [] as string[] })), ...columns];
+    const key = (name: string, ids: string[]) => JSON.stringify([name, ...[...ids].sort()]);
+    const reserved = new Set(rows.filter(row => !sources.has(row.column.id))
+        .map(row => key(row.column.name, row.requiredModeIds)));
+    const names = new Set(rows.map(row => row.column.name));
+    const result = { base: [] as ScoreColumn[], columns: [] as typeof columns };
+    for (const row of rows) {
+        const requiredModeIds = row.requiredModeIds.filter(id => !removed.has(id));
+        let column = row.column;
+        const source = sources.get(column.id);
+        if (source && reserved.has(key(column.name, requiredModeIds))) {
+            const label = column.name + ' (' + source.join(' + ') + ')';
+            let name = label;
+            for (let i = 2; names.has(name); i++) name = label + ' ' + i;
+            names.add(name);
+            column = { ...column, name };
+        }
+        reserved.add(key(column.name, requiredModeIds));
+        if (requiredModeIds.length) result.columns.push({ ...row, column, requiredModeIds });
+        else result.base.push(column);
+    }
+    return result;
+}
 
 /**
  * Stores an edited row under the chosen expansions (or the base game). Always succeeds: a layout
@@ -64,17 +107,9 @@ function renameReplacements(
     return conditional.map(entry => entry.column.name === previous.name ? { ...entry, column: { ...entry.column, name } } : entry);
 }
 
-const hasModes = (options: readonly ScoreboardMode[], ids: readonly string[]) =>
-    ids.every(id => options.some(option => option.id === id));
-
-/**
- * Saves the expansion list itself. Rows that need an expansion no longer in it go with it, except
- * `editedId`: the item being edited is saved under its own choice.
- */
-export function saveModeOptions(template: GameTemplate, options: ScoreboardMode[], editedId?: string): GameTemplate {
-    const columns = template.scoreboardModes?.columns ?? [];
-    return withModes(template, template.columns, options,
-        columns.filter(entry => entry.column.id === editedId || hasModes(options, entry.requiredModeIds)));
+/** Save module changes without discarding their scoring rows. */
+export function saveModeOptions(template: GameTemplate, options: ScoreboardMode[]): GameTemplate {
+    return withModes(template, template.columns, options, template.scoreboardModes?.columns ?? []);
 }
 
 /** Other rows than the edited one that need this expansion; used to tell the user what a removal touches. */
@@ -101,9 +136,9 @@ export function useScoreboardModeEditing(template: GameTemplate) {
          * `base` marks the plain base-game case, which the editor shows only inside the expansion popup.
          */
         describe(name: string, assignment: ColumnModeAssignment, columnId?: string): ModeAssignmentNote {
-            const entries = template.scoreboardModes?.columns.filter(entry =>
-                entry.column.id !== columnId && hasModes(assignment.options, entry.requiredModeIds)) ?? [];
-            const baseRows = template.columns.filter(column => column.name === name && column.id !== columnId);
+            const remaining = releaseRemovedModes(template, assignment.options);
+            const entries = remaining.columns.filter(entry => entry.column.id !== columnId);
+            const baseRows = remaining.base.filter(column => column.name === name && column.id !== columnId);
             const asBase = !assignment.requiredModeIds.length;
             const replaced = !asBase || entries.some(entry => entry.column.name === name);
             if (replaced && baseRows.length + (asBase ? 1 : 0) > 1) return { message: t('conflict', { name }), warning: true };

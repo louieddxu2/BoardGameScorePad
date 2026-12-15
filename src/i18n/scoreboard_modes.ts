@@ -61,7 +61,7 @@ const messages = {
         dragOrder: '拖曳調整「{name}」的順序',
         cancel: '取消',
         delete: '刪除',
-        deleteAsk: '「{name}」底下的 {count} 個項目也會一起刪除。',
+        deleteAsk: '另有 {count} 個項目使用「{name}」。刪除模組後，這些項目會保留，沒有其他模組限制的項目將始終顯示。',
     },
     en: {
         modes: 'Modules',
@@ -121,7 +121,7 @@ const messages = {
         groupRename: 'Name of group “{group}”',
         groupButtonCount: 'Number of buttons for “{group}”',
         delete: 'Delete',
-        deleteAsk: 'Its {count} items will be deleted with “{name}”.',
+        deleteAsk: 'Deleting “{name}” keeps the other affected items ({count}). Items with no remaining module requirements will always be shown.',
     },
 };
 

@@ -17,7 +17,7 @@ function Harness({ onEdit, onToggle = () => undefined }: { onEdit?: (assignment:
     </LanguageProvider>;
 }
 
-it('renames a module in place and deletes one with its items after one confirmation', async () => {
+it('renames a module in place and confirms that removing a module keeps its items', async () => {
     const onEdit = vi.fn();
     render(<Harness onEdit={onEdit} />);
 
@@ -31,7 +31,7 @@ it('renames a module in place and deletes one with its items after one confirmat
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete “Dragon”' }));
-    expect(screen.getByText('Its 2 items will be deleted with “Dragon”.')).toBeInTheDocument();
+    expect(screen.getByText('Deleting “Dragon” keeps the other affected items (2). Items with no remaining module requirements will always be shown.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByLabelText('Dragon')).not.toBeInTheDocument());
     expect(onEdit).toHaveBeenLastCalledWith({ options: [{ id: 'harbor', name: 'Harbor' }], requiredModeIds: ['harbor'] });
@@ -230,14 +230,14 @@ it('limits counts by the largest single requirement, not the union of different 
     const view = (otherRequirements: string[][]) => <LanguageProvider><ColumnModePicker open
         assignment={{ options, requiredModeIds: ['C'] }} otherRequirements={otherRequirements}
         onToggle={vi.fn()} onChange={vi.fn()} /></LanguageProvider>;
-    const { rerender } = render(view([['A', 'B'], ['B', 'C']]));
+    const { rerender } = render(view([['A', 'B', 'removed'], ['C']]));
     const trigger = screen.getByRole('button', { name: 'Number of buttons for “Sea”' });
     expect(trigger).toHaveTextContent('2 buttons');
     fireEvent.click(trigger);
     expect(screen.queryByRole('button', { name: '1 button' })).toBeNull();
     expect(screen.getByRole('button', { name: '2 buttons' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: '3 buttons' }));
-    rerender(view([['A'], ['B'], ['A', 'B', 'removed']]));
+    rerender(view([['A'], ['B'], ['A', 'removed']]));
     fireEvent.click(trigger);
     expect(screen.getByRole('button', { name: '1 button' })).toBeInTheDocument();
 });

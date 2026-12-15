@@ -220,8 +220,6 @@ export function groupMinimums(options: readonly ScoreboardMode[], requirements: 
     const groups = new Map(options.map(option => [option.id, option.group]));
     const minimums = new Map<string, number>();
     for (const ids of requirements) {
-        // Deleting a module also deletes the other rows that require it.
-        if (ids.some(id => !groups.has(id))) continue;
         const counts = new Map<string, number>();
         for (const id of new Set(ids)) {
             const group = groups.get(id);
