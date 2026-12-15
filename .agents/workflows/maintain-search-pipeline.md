@@ -13,7 +13,7 @@ description: 維護與擴充遊戲搜尋、進階篩選與人數鎖定管線的�
    * 任何新過濾條件必須落腳於 **階段一（進階篩選）**。
    * 篩選過濾必須完全在 **階段二（模糊搜尋）** 之前執行。模糊搜尋只能作用於已被篩選的子集，絕不允許先搜尋後篩選。
 2. **底線命名與搜尋隔離原則 (Underline Isolation & Search Tokens)**：
-   * 遵循 [extractDataSummaries.ts](file:///c:/board-game-score-pad/src/utils/extractDataSummaries.ts) 的命名規範：所有搜尋專用索引欄位必須以底線 `_` 開頭（如 `_searchTokens`）。
+   * 遵循 [extractDataSummaries.ts](../../src/utils/extractDataSummaries.ts) 的命名規範：所有搜尋專用索引欄位必須以底線 `_` 開頭（如 `_searchTokens`）。
    * 所有新增別名或搜尋關鍵字，必須在聚合層擷取並扁平化匯入至 `_searchTokens: string[]` 中。模糊搜尋（Fuse.js）只能對比底線索引欄位，絕不允許直接對比顯示用欄位。
 3. **動態限額與建立項保留 (Dynamic Limits & Virtual Option)**：
    * Lite 模式下列表限制為 5 筆；Advanced 進階模式下放寬限制為 20 筆。
@@ -67,17 +67,17 @@ description: 維護與擴充遊戲搜尋、進階篩選與人數鎖定管線的�
 
 ### 第一步：架構閱讀與確認 (Review Architecture)
 在開始編寫代碼之前，必須先閱讀以下兩個權威檔案，以確認當前的最新實作狀態：
-* 永久架構說明書：[docs/architecture/game-search-pipeline.md](file:///c:/board-game-score-pad/docs/architecture/game-search-pipeline.md)
-* 搜尋摘要擷取規範：[extractDataSummaries.ts](file:///c:/board-game-score-pad/src/utils/extractDataSummaries.ts)
-* 現行過濾策略實作：[sortStrategies.ts](file:///c:/board-game-score-pad/src/features/game-selector/utils/sortStrategies.ts)
+* 永久架構說明書：[docs/architecture/game-search-pipeline.md](../../docs/architecture/game-search-pipeline.md)
+* 搜尋摘要擷取規範：[extractDataSummaries.ts](../../src/utils/extractDataSummaries.ts)
+* 現行過濾策略實作：[sortStrategies.ts](../../src/features/game-selector/utils/sortStrategies.ts)
 
 ### 第二步：依模組分工實施修改 (Modular Modifications)
 遵循單一職責原則（Separation of Concerns），將修改精準落點：
-* **新增欄位/資料結構** ➡️ [types.ts](file:///c:/board-game-score-pad/src/features/game-selector/types.ts)
-* **修訂別名擷取、扁平化與 `_searchTokens` 匯入** ➡️ [useGameOptionAggregator.ts](file:///c:/board-game-score-pad/src/features/game-selector/hooks/useGameOptionAggregator.ts)
-* **修訂篩選器或排序器比較邏輯** ➡️ [sortStrategies.ts](file:///c:/board-game-score-pad/src/features/game-selector/utils/sortStrategies.ts)
-* **修訂搜尋調度與管線狀態** ➡️ [useGameSelectorLogic.ts](file:///c:/board-game-score-pad/src/features/game-selector/hooks/useGameSelectorLogic.ts)
-* **修訂面板元件/預測上鎖同步/動態高亮** ➡️ [StartGamePanel.tsx](file:///c:/board-game-score-pad/src/features/game-selector/components/StartGamePanel.tsx)
+* **新增欄位/資料結構** ➡️ [types.ts](../../src/features/game-selector/types.ts)
+* **修訂別名擷取、扁平化與 `_searchTokens` 匯入** ➡️ [useGameOptionAggregator.ts](../../src/features/game-selector/hooks/useGameOptionAggregator.ts)
+* **修訂篩選器或排序器比較邏輯** ➡️ [sortStrategies.ts](../../src/features/game-selector/utils/sortStrategies.ts)
+* **修訂搜尋調度與管線狀態** ➡️ [useGameSelectorLogic.ts](../../src/features/game-selector/hooks/useGameSelectorLogic.ts)
+* **修訂面板元件/預測上鎖同步/動態高亮** ➡️ [StartGamePanel.tsx](../../src/features/game-selector/components/StartGamePanel.tsx)
 
 ### 第三步：標準驗證流程 (Verification)
 修改完成後，必須執行以下驗證：

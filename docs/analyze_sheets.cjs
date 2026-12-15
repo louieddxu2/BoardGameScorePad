@@ -54,6 +54,6 @@ function parseSheet(dir) {
 }
 
 console.log("### BGG1TOOL_RESULT ###");
-parseSheet('c:/board-game-score-pad/docs/bgg1tool_extracted');
+parseSheet(path.join(__dirname, 'bgg1tool_extracted'));
 console.log("\n### BGGCOLLECTION ###");
-parseSheet('c:/board-game-score-pad/docs/bggcoll_extracted');
+parseSheet(path.join(__dirname, 'bggcoll_extracted'));

@@ -45,7 +45,7 @@
 
 # Project-Specific Testing Notes
 
-For `C:\board-game-score-pad`:
+For this repository:
 - Type-check with `npx tsc --noEmit`.
 - For the core test suite, prefer `npx vitest run --exclude "{src/components/session/SessionUI.test.tsx,src/utils/ui-consistency.test.ts}"` instead of `npm test` in this Codex environment. The current Vitest CLI rejects repeated `--exclude` flags when invoked through the package script, even though the project files were not changed by the current task.
 - For UI, i18n, visible text, dashboard panel, modal, button-label, or copy changes, also run `powershell -ExecutionPolicy Bypass -File scripts\scan-hardcoded-chinese.ps1`.

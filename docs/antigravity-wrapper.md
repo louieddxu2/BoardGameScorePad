@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File scripts\agy.ps1 -WrapperPath "C:\path\t
 Use a specific workspace directory:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\agy.ps1 -WorkspaceDir "C:\board-game-score-pad" "請做一次架構 review"
+powershell -ExecutionPolicy Bypass -File scripts\agy.ps1 -WorkspaceDir "D:\code\board-game-score-pad" "請做一次架構 review"
 ```
 
 Or set `AGY_WRAPPER` in your shell/profile when you want to pin a specific wrapper.
@@ -48,7 +48,7 @@ For an even shorter command, add this to your PowerShell profile:
 
 ```powershell
 function agy {
-  & "C:\board-game-score-pad\scripts\agy.cmd" @args
+  & "D:\code\board-game-score-pad\scripts\agy.cmd" @args
 }
 ```
 
