@@ -22,6 +22,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2026-12-16',
     items: [
       { kind: 'new', zh: '每局可選用同組的多個模組，也能留空。',
         en: 'You can use multiple modules from one group or leave the group empty.' },
