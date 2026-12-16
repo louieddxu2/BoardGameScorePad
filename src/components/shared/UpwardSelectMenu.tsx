@@ -65,6 +65,8 @@ const UpwardSelectMenu = <T extends string>({
           return (
             <button
               key={option.value}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelect(option.value)}
               className={`w-full text-left px-3 py-2.5 text-xs font-bold border-b border-surface-border/50 last:border-0 hover:bg-surface-alt flex items-center justify-between gap-2 ${
                 isSelected ? 'text-brand-primary bg-brand-primary/10' : 'text-txt-primary'

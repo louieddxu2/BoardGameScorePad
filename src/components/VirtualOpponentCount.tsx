@@ -1,3 +1,4 @@
+import AppSelect from './shared/AppSelect';
 import { useState } from 'react';
 import { Bot } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -26,15 +27,12 @@ export function VirtualOpponentCount({ count, limit, onChange }: ReturnType<type
     const color = count ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/30'
         : 'bg-surface-bg text-txt-secondary border-surface-border hover:bg-surface-alt';
     return (
-        <label title={label} className={'relative flex flex-col items-center justify-center h-9 flex-1 rounded-lg border focus-within:ring-2 active:scale-95 ' + color}>
+        <AppSelect compact preferAbove label={label} value={String(count)}
+            options={Array.from({ length: limit + 1 }, (_, n) => ({ value: String(n), label: String(n) }))}
+            onChange={value => onChange(Number(value))}
+             className={'relative flex flex-col items-center justify-center h-9 flex-1 rounded-lg border focus-within:ring-2 active:scale-95 ' + color}>
             <Bot size={16} aria-hidden />
             <span className="text-xs font-bold leading-3">{count}</span>
-            <select aria-label={label} value={count} onChange={event => onChange(Number(event.target.value))}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                <optgroup label={label}>
-                    {Array.from({ length: limit + 1 }, (_, n) => <option key={n} value={n}>{n}</option>)}
-                </optgroup>
-            </select>
-        </label>
+        </AppSelect>
     );
 }

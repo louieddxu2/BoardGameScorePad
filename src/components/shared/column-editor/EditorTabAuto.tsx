@@ -1,3 +1,4 @@
+import AppSelect from '../AppSelect';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ScoreColumn, MappingRule } from '../../../types';
@@ -271,10 +272,12 @@ const EditorTabAuto: React.FC<EditorTabAutoProps> = ({ column, allColumns = [], 
                                             <div className="w-10 h-10 flex items-center justify-center bg-brand-secondary/10 text-brand-secondary font-mono font-black rounded-lg border border-brand-secondary/20 shrink-0">{key}</div>
                                             <ArrowRight size={14} className="text-txt-muted shrink-0" />
                                             <div className="flex-1 min-w-0">
-                                                <select
-                                                    value={mapObj.id}
-                                                    onChange={(e) => {
-                                                        const val = e.target.value;
+                                                <AppSelect label={key} value={mapObj.id}
+                                                    options={[
+                                                        { value: PLAYER_COUNT_ID, label: t('col_auto_player_count') },
+                                                        ...availableColumns.map(c => ({ value: c.id, label: c.name }))
+                                                    ]}
+                                                    onChange={val => {
                                                         if (val === PLAYER_COUNT_ID) {
                                                             onChange({ variableMap: { ...variableMap, [key]: { ...mapObj, id: PLAYER_COUNT_ID, name: t('col_auto_player_count') } } });
                                                         } else {
@@ -282,15 +285,7 @@ const EditorTabAuto: React.FC<EditorTabAutoProps> = ({ column, allColumns = [], 
                                                             if (targetCol) onChange({ variableMap: { ...variableMap, [key]: { ...mapObj, id: targetCol.id, name: targetCol.name } } });
                                                         }
                                                     }}
-                                                    className="w-full bg-modal-bg text-txt-primary text-sm font-bold border border-surface-border rounded-lg p-2 outline-none focus:border-brand-secondary transition-all"
-                                                >
-                                                    <option value={PLAYER_COUNT_ID} className="text-brand-secondary font-bold">
-                                                        {t('col_auto_player_count')}
-                                                    </option>
-                                                    <optgroup label={t('col_auto_score_items')}>
-                                                        {availableColumns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                                    </optgroup>
-                                                </select>
+                                                    className="w-full bg-modal-bg text-txt-primary text-sm font-bold border border-surface-border rounded-lg p-2 outline-none focus:border-brand-secondary transition-all" />
                                             </div>
                                         </div>
 
@@ -298,23 +293,21 @@ const EditorTabAuto: React.FC<EditorTabAutoProps> = ({ column, allColumns = [], 
                                         {!isPlayerCount && (
                                             <div className="flex items-center gap-2 pl-12">
                                                 <span className="text-[10px] text-txt-muted shrink-0 uppercase font-bold">{t('col_auto_mode')}:</span>
-                                                <select
-                                                    value={currentMode}
-                                                    onChange={(e) => {
-                                                        const newMode = e.target.value as any;
+                                                <AppSelect label={t('col_auto_mode')} value={currentMode}
+                                                    options={[
+                                                        { value: 'value', label: t('col_auto_mode_val') },
+                                                        { value: 'rank_score', label: t('col_auto_mode_rank_score') + ' (1, 1, 2...)' },
+                                                        { value: 'rank_player', label: t('col_auto_mode_rank_player') + ' (1, 1, 3...)' },
+                                                        { value: 'tie_count', label: t('col_auto_mode_tie') },
+                                                        { value: 'sum_all', label: t('col_auto_mode_sum_all') }
+                                                    ]}
+                                                    onChange={newMode => {
                                                         onChange({ variableMap: { ...variableMap, [key]: { ...mapObj, mode: newMode } } });
                                                     }}
                                                     className={`flex-1 text-xs border rounded-lg p-1.5 outline-none font-black transition-all ${currentMode === 'value'
                                                             ? 'bg-modal-bg text-txt-secondary border-surface-border'
                                                             : 'bg-modal-bg text-status-warning border-status-warning/30'
-                                                        }`}
-                                                >
-                                                    <option value="value">{t('col_auto_mode_val')}</option>
-                                                    <option value="rank_score">{t('col_auto_mode_rank_score')} (1, 1, 2...)</option>
-                                                    <option value="rank_player">{t('col_auto_mode_rank_player')} (1, 1, 3...)</option>
-                                                    <option value="tie_count">{t('col_auto_mode_tie')}</option>
-                                                    <option value="sum_all">{t('col_auto_mode_sum_all')}</option>
-                                                </select>
+                                                        }`} />
                                             </div>
                                         )}
                                         {!isPlayerCount && currentMode !== 'value' && (

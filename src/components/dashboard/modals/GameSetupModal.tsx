@@ -1,3 +1,4 @@
+import StartTimeSelect from '../../shared/StartTimeSelect';
 import { VirtualOpponentCount, useSoloOpponents } from '../../VirtualOpponentCount';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -65,16 +66,6 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
         onStart(playerCount, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.count }) });
     };
 
-    // Helper to force open picker
-    const handleTimeClick = (e: React.MouseEvent<HTMLInputElement>) => {
-        try {
-            if ('showPicker' in HTMLInputElement.prototype) {
-                e.currentTarget.showPicker();
-            }
-        } catch (error) {
-            // Fallback or ignore if not supported
-        }
-    };
 
     // Memoize options to react to language changes
     const scoringOptions = useMemo(() => [
@@ -159,13 +150,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
                                     <div className="flex gap-2 w-full relative z-20">
                                         {/* Time Input with Surface BG */}
                                         <div className="flex-1 bg-surface-alt rounded-lg p-0.5 border border-surface-border flex items-center justify-center relative min-w-0">
-                                            <input
-                                                type="time"
-                                                value={startTimeStr}
-                                                onClick={handleTimeClick}
-                                                onChange={(e) => setStartTimeStr(e.target.value)}
-                                                className="bg-transparent modal-title font-mono font-bold text-sm outline-none w-full text-center cursor-pointer p-0 border-none appearance-none"
-                                            />
+                                            <StartTimeSelect value={startTimeStr} onChange={setStartTimeStr} />
                                         </div>
 
                                         {/* Custom Dropdown Trigger (Compact Mode) */}
@@ -259,13 +244,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
                                             <Clock size={12} /> {t('setup_time')}
                                         </div>
                                         <div className="modal-bg-elevated px-2 py-1 w-full border border-surface-border rounded-lg flex items-center justify-center hover:border-brand-primary cursor-pointer h-[38px] transition-colors">
-                                            <input
-                                                type="time"
-                                                value={startTimeStr}
-                                                onClick={handleTimeClick}
-                                                onChange={(e) => setStartTimeStr(e.target.value)}
-                                                className="bg-transparent modal-title font-mono font-bold text-sm outline-none w-full text-center cursor-pointer p-0 border-none appearance-none"
-                                            />
+                                            <StartTimeSelect value={startTimeStr} onChange={setStartTimeStr} />
                                         </div>
                                     </div>
 

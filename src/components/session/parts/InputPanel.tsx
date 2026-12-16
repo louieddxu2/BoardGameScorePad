@@ -1,3 +1,4 @@
+import { toggleVirtualIdentity } from '../hooks/playerIdentity';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { GameSession, GameTemplate, Player, ScoreColumn, SavedListItem } from '../../../types';
 import { useSessionState } from '../hooks/useSessionState';
@@ -359,14 +360,19 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
                 onToggleStarter={handleToggleStarter}
                 canToggleVirtual={activePlayer.isVirtual || session.players.some(p => p.id !== selectedPlayer.id && !p.isVirtual)}
                 onToggleVirtual={() => {
-                    const isVirtual = !selectedPlayer.isVirtual;
-                    const currentName = uiState.tempPlayerName.trim();
-                    const name = isVirtual
-                        ? '🤖 ' + (selectedPlayer.isIdentityManuallySet && !selectedPlayer.linkedPlayerId && currentName
-                            ? currentName : session.players.filter(p => p.isVirtual).length + 1)
-                        : currentName.replace(/^🤖\s*/, '').replace(/^\d+$/, '');
-                    updatePlayerMeta(selectedPlayer.id, { isVirtual, name, linkedPlayerId: undefined, isIdentityManuallySet: false });
-                    setUiState((state: any) => ({ ...state, tempPlayerName: name }));
+                    const key = JSON.stringify([session.id, selectedPlayer.id]);
+                    const seat = session.players.indexOf(selectedPlayer) + 1;
+                    const { updates, previous } = toggleVirtualIdentity(
+                        selectedPlayer, uiState.tempPlayerName, uiState.humanIdentities?.[key],
+                        t('player_default_name') + ' ' + seat,
+                        session.players.filter(p => p.isVirtual).length + 1
+                    );
+                    updatePlayerMeta(selectedPlayer.id, updates);
+                    setUiState(state => ({
+                        ...state,
+                        tempPlayerName: updates.name,
+                        humanIdentities: { ...state.humanIdentities, [key]: previous },
+                    }));
                 }}
             />;
             onNextAction = () => {

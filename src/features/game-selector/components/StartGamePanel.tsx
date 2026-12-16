@@ -72,7 +72,7 @@ const StartGamePanel = React.forwardRef<HTMLDivElement, StartGamePanelProps>(({
         // Handlers
         handleOptionClick, handleStart,
         handleLocationSelect, handleLocationChange,
-        switchToList, openMenu, handleTimeClick
+        switchToList, openMenu
     } = useStartGamePanelController({
         options: isLoading ? EMPTY_OPTIONS : options,
         locations, onStart, isSearching: !isLoading && isSearching, searchQuery, activeSessionIds
@@ -145,7 +145,6 @@ const StartGamePanel = React.forwardRef<HTMLDivElement, StartGamePanelProps>(({
                         opponents={opponents}
                         setPlayerCount={setPlayerCount}
                         isPlayerCountManual={isPlayerCountManual}
-                        handleTimeClick={handleTimeClick}
                         openMenu={openMenu}
                         handleLocationChange={handleLocationChange}
                         switchToList={switchToList}

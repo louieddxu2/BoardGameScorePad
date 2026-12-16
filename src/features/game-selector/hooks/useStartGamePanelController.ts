@@ -191,13 +191,6 @@ export const useStartGamePanelController = ({
         });
     };
 
-    const handleTimeClick = (e: React.MouseEvent<HTMLInputElement>) => {
-        try {
-            if ('showPicker' in HTMLInputElement.prototype) {
-                e.currentTarget.showPicker();
-            }
-        } catch (error) { }
-    };
 
     return {
         // State
@@ -246,8 +239,7 @@ export const useStartGamePanelController = ({
         handleLocationSelect,
         handleLocationChange,
         switchToList,
-        openMenu,
-        handleTimeClick
+        openMenu
     };
 };
 

@@ -1,8 +1,9 @@
+import AppSelect from '../../shared/AppSelect';
 
 
 import React, { useState, useEffect, useRef } from 'react';
 import { HistoryRecord, ScoringRule, SavedListItem, GameTemplate } from '../../../types';
-import { X, Save, Calendar, MapPin, FileText, Settings, Database, Clock, Trophy, Hash, CopyPlus } from 'lucide-react';
+import { X, Save, Calendar, MapPin, FileText, Settings, Database, Clock, Trophy, Hash, CopyPlus, ChevronDown } from 'lucide-react';
 import { generateId } from '../../../utils/idGenerator';
 import { relationshipService } from '../../../services/relationshipService'; // Import Service
 import { DATA_LIMITS } from '../../../dataLimits';
@@ -269,19 +270,24 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                     <label className="text-xs font-bold text-txt-muted uppercase flex items-center gap-1">
                         <MapPin size={12} /> {t('history_location')}
                     </label>
-                    <input
-                        type="text"
-                        value={formData.location || ''}
-                        onChange={(e) => handleFieldChange('location', e.target.value)}
-                        placeholder={t('history_location_ph')}
-                        list="location-list" // Link to datalist
-                        className="field field-lg field-raised w-full"
-                    />
-                    <datalist id="location-list">
-                        {locationHistory.map((loc, i) => (
-                            <option key={i} value={loc.name} />
-                        ))}
-                    </datalist>
+                    <div className="flex items-center gap-1">
+                        <input
+                            type="text"
+                            value={formData.location || ''}
+                            onChange={(e) => handleFieldChange('location', e.target.value)}
+                            placeholder={t('history_location_ph')}
+                            autoComplete="off"
+                            className="field field-lg field-raised flex-1 min-w-0"
+                        />
+                        {locationHistory.length > 0 && (
+                            <AppSelect label={t('history_location')} value={formData.location || ''}
+                                options={Array.from(new Set(locationHistory.map(loc => loc.name)), name => ({ value: name, label: name }))}
+                                onChange={name => handleFieldChange('location', name)}
+                                className="field field-lg field-raised justify-center shrink-0">
+                                <ChevronDown size={16} />
+                            </AppSelect>
+                        )}
+                    </div>
                 </div>
 
                 {/* Scoring Rule (Top-level) */}
@@ -289,15 +295,10 @@ const HistorySettingsModal: React.FC<HistorySettingsModalProps> = ({ isOpen, onC
                     <label className="text-xs font-bold text-txt-muted uppercase flex items-center gap-1">
                         <Settings size={12} /> {t('history_rule')}
                     </label>
-                    <select
-                        value={formData.scoringRule}
-                        onChange={(e) => handleFieldChange('scoringRule', e.target.value)}
-                        className="field field-lg field-raised w-full appearance-none"
-                    >
-                        {SCORING_OPTIONS.map(opt => (
-                            <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                    </select>
+                    <AppSelect label={t('history_rule')} options={SCORING_OPTIONS}
+                        value={formData.scoringRule ?? 'HIGHEST_WINS'}
+                        onChange={value => handleFieldChange('scoringRule', value)}
+                        className="field field-lg field-raised w-full" />
                     <p className="text-[10px] text-txt-muted px-1">{t('history_rule_warn')}</p>
                 </div>
 

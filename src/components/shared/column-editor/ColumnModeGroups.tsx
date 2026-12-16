@@ -1,9 +1,6 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import UpwardSelectMenu from '../UpwardSelectMenu';
+import { useState, type ReactNode } from 'react';
+import { ChoiceMenu } from '../AppSelect';
 import { Check, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
-import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
-import { placeMenu } from '../../../utils/menuPlacement';
 import DraftField from '../../ui/DraftField';
 import { ListRow, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
@@ -90,8 +87,11 @@ export default function ColumnModeGroupHeader({ minimum, group, options, open, s
                 {buttonCount(group.pick)}<ChevronDown size={15} />
             </button>
         </ListRow>
-        {trigger && <CountMenu minimum={minimum} trigger={trigger} group={group} format={buttonCount}
-            onClose={() => setTrigger(null)} onPick={savePick} />}
+        {trigger && <ChoiceMenu compact trigger={trigger} value={String(group.pick)}
+            options={Array.from({ length: group.members.length - minimum + 1 }, (_, i) => ({
+                value: String(i + minimum), label: buttonCount(i + minimum)
+            }))}
+            onClose={() => setTrigger(null)} onChange={value => savePick(Number(value))} />}
         <button type="button" aria-pressed={settings} onClick={() => setSettings(!settings)}
             className={`ml-4 mt-1 mb-1 flex min-h-9 w-[calc(100%-1rem)] items-center justify-between gap-2 rounded-lg border px-3 text-left text-xs
                 ${settings ? 'border-brand-primary bg-brand-primary/10 text-brand-primary font-bold'
@@ -106,57 +106,4 @@ export default function ColumnModeGroupHeader({ minimum, group, options, open, s
         </button>
         {taken && <p role="alert" className="px-1 pb-1 text-xs text-status-danger">{t('duplicateGroup')}</p>}
     </>);
-}
-
-interface CountMenuProps {
-    minimum: number;
-    trigger: HTMLButtonElement;
-    group: ModeGroup;
-    format: (count: number) => string;
-    onClose: () => void;
-    onPick: (count: number) => void;
-}
-
-function CountMenu({ minimum, trigger, group, format, onClose, onPick }: CountMenuProps) {
-    const { zIndex, order } = useModalBackHandler(true, onClose, 'module-button-count');
-    const list = useRef<HTMLDivElement>(null);
-    const count = group.members.length - minimum + 1;
-    const measure = () => {
-        const rect = trigger.getBoundingClientRect();
-        const anchor = placeMenu(rect, count, { width: window.innerWidth, height: window.innerHeight });
-        // Count labels are short. Keep module names visible beside the list.
-        const width = Math.min(anchor.width, rect.width + 40);
-        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-        return { ...anchor, width, left };
-    };
-    const [anchor, setAnchor] = useState(measure);
-    useLayoutEffect(() => {
-        const reposition = () => setAnchor(measure());
-        const selected = list.current?.querySelectorAll('button')[group.pick - minimum];
-        selected?.focus({ preventScroll: true });
-        selected?.scrollIntoView?.({ block: 'nearest' });
-        const escape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
-        };
-        const panel = trigger.closest('[role="dialog"]');
-        const observer = panel && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reposition) : null;
-        if (panel) observer?.observe(panel);
-        panel?.addEventListener('scroll', reposition, true);
-        window.addEventListener('resize', reposition);
-        document.addEventListener('keydown', escape, true);
-        return () => {
-            observer?.disconnect();
-            panel?.removeEventListener('scroll', reposition, true);
-            window.removeEventListener('resize', reposition);
-            document.removeEventListener('keydown', escape, true);
-            trigger.focus({ preventScroll: true });
-        };
-    }, [trigger, count, group.pick, minimum]);
-    // The modal stack assigns its order after mount. Keep the first frame above the panel too.
-    const panel = trigger.closest('[role="dialog"]')?.parentElement;
-    const layer = order ? zIndex : Math.max(zIndex, Number(panel?.style.zIndex || 0) + 1);
-    return createPortal(<UpwardSelectMenu anchor={anchor} listRef={list} zIndex={layer}
-        options={Array.from({ length: count }, (_, i) => ({ value: String(i + minimum), label: format(i + minimum) }))}
-        selectedValue={String(group.pick)} onClose={onClose}
-        onSelect={value => { onClose(); onPick(Number(value)); }} />, document.body);
 }

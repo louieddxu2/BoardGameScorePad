@@ -1,3 +1,4 @@
+import StartTimeSelect from '../../../components/shared/StartTimeSelect';
 import { VirtualOpponentCount, useSoloOpponents } from '../../../components/VirtualOpponentCount';
 import React from 'react';
 import { 
@@ -25,7 +26,6 @@ export interface GameLaunchDashboardProps {
     isPlayerCountManual: boolean;
 
     // Handlers
-    handleTimeClick: (e: React.MouseEvent<HTMLInputElement>) => void;
     openMenu: (type: 'mode' | 'location', e: React.MouseEvent) => void;
     handleLocationChange: (val: string) => void;
     switchToList: (e: React.MouseEvent) => void;
@@ -51,7 +51,6 @@ export const GameLaunchDashboard: React.FC<GameLaunchDashboardProps> = ({
     opponents,
     setPlayerCount,
     isPlayerCountManual,
-    handleTimeClick,
     openMenu,
     handleLocationChange,
     switchToList,
@@ -78,13 +77,7 @@ export const GameLaunchDashboard: React.FC<GameLaunchDashboardProps> = ({
             {/* 1. Time */}
             <div className="shrink-0">
                 <div className="relative w-full bg-app-bg border border-surface-border rounded-lg p-2 flex items-center justify-center">
-                    <input
-                        type="time"
-                        value={startTimeStr}
-                        onClick={handleTimeClick}
-                        onChange={(e) => setStartTimeStr(e.target.value)}
-                        className="bg-transparent text-txt-primary font-mono font-bold text-sm outline-none w-full text-center p-0 border-none appearance-none"
-                    />
+                    <StartTimeSelect value={startTimeStr} onChange={setStartTimeStr} />
                 </div>
             </div>
 
