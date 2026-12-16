@@ -25,6 +25,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'new', zh: '單人開局可設定虛擬對手數量，計分板會記住上次儲存的單人設定。也能將玩家改為虛擬對手。虛擬對手參與勝負判定，遊玩人數只計真人。',
         en: 'Set the number of virtual opponents for solo play. Each scoreboard remembers your last saved solo setting. You can also mark a player as a virtual opponent. Opponents can win, and only humans count toward the player total.' },
+      { kind: 'improved', zh: '開始時間、歷史紀錄的地點與計分方式，以及自動計分的變數，改用 App 內的選單選擇。',
+        en: 'In-app menus now handle the start time, the location and scoring rule in history, and auto-scoring variables.' },
+      { kind: 'fixed', zh: '修改內建計分板後，新局會沿用原計分板上次使用的模組。',
+        en: 'After you edit a built-in scoreboard, new games keep the modules last used on the original.' },
     ],
   },
   {
