@@ -1,8 +1,9 @@
 import { Candidate, SelectorPlayer } from './types';
 import { OptionState } from './selectorEngineTypes';
 import { Player } from '../../../types';
+import { getHumans } from '../../../utils/playerSeats';
 
-export const getManualSessionPlayerCandidates = (players: Player[]): Candidate[] => players
+export const getManualSessionPlayerCandidates = (players: Player[]): Candidate[] => getHumans(players)
     .filter(player => player.isIdentityManuallySet && player.name.trim().length > 0)
     .map(player => ({
         id: player.linkedPlayerId || `session-player:${player.id}`,
@@ -16,7 +17,7 @@ export function findSelectorSessionPlayer(
     { sessionPlayerId, linkedPlayerId, name }: { sessionPlayerId?: string; linkedPlayerId?: string; name: string },
     assignedIds: ReadonlySet<string>
 ): Player | undefined {
-    const available = players.filter(player => !assignedIds.has(player.id));
+    const available = getHumans(players).filter(player => !assignedIds.has(player.id));
     return available.find(player => player.id === sessionPlayerId)
         ?? available.find(player => linkedPlayerId && player.linkedPlayerId === linkedPlayerId)
         ?? available.find(player => (!linkedPlayerId || !player.linkedPlayerId) && player.name.trim() === name);

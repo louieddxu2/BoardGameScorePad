@@ -1,3 +1,4 @@
+import { countHumans } from './playerSeats';
 import { SavedListItem, ScoringRule } from '../types';
 import { HistorySummary } from './extractDataSummaries';
 
@@ -203,7 +204,7 @@ export const buildHistoryGameEntries = (records: HistorySummary[], options?: His
     currentGame.playCount += 1;
     currentGame.recordIds.push(record.id);
     currentGame.latestPlayedAt = Math.max(currentGame.latestPlayedAt, record.endTime);
-    currentGame.playerCounts.add(record.players.filter(p => !p.isVirtual).length);
+    currentGame.playerCounts.add(countHumans(record.players));
     if (record.scoringRule) currentGame.scoringRules.add(record.scoringRule);
     if (record.location?.trim()) currentGame.locations.add(record.location.trim());
     if (record.bggId && !currentGame.bggId) currentGame.bggId = record.bggId;

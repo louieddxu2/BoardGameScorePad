@@ -163,6 +163,8 @@ class BgStatsExportService {
             const activeColumns = record.snapshotTemplate?.scoreboardModes
                 ? getRecordTemplate(record).columns
                 : record.snapshotTemplate?.columns;
+            // Virtual opponents are exported on purpose: BG Stats has no seat type for them, and leaving
+            // them out would lose their scores and wins. They count as unlinked players there.
             const playerScores = record.players.map((p, index) => {
                 // Determine Identity
                 // If linkedPlayerId exists, map to that. Otherwise map to name (anonymous)

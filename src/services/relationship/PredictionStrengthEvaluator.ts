@@ -1,3 +1,4 @@
+import { getHumans } from '../../utils/playerSeats';
 import { COLORS } from '../../colors';
 import { votingEngine, Voter } from '../../features/recommendation/VotingEngine';
 import {
@@ -146,7 +147,7 @@ export class PredictionStrengthEvaluator {
         weights: ColorRecommendationWeights
     ): PredictionModelOutcome | undefined {
         const recordPlayersBySavedId = new Map<string, string>();
-        for (const player of record.players.filter(p => !p.isVirtual)) {
+        for (const player of getHumans(record.players)) {
             const saved = actualPlayers.find(item => item.id === player.linkedPlayerId || item.id === player.id || item.name === player.name);
             if (saved && player.color && player.color !== 'transparent') recordPlayersBySavedId.set(saved.id, player.color);
         }

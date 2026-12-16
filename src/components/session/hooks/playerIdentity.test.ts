@@ -25,23 +25,23 @@ describe('resolveManualIdentityFlag', () => {
 });
 
 describe('toggleVirtualIdentity', () => {
-  it('restores a linked player even after renaming the opponent', () => {
+  it('restores a linked player after renaming the opponent and saving the game', () => {
     const original = player({ isIdentityManuallySet: true });
-    const bot = toggleVirtualIdentity(original, original.name, undefined, 'Player 1', 1);
-    expect(bot.updates.linkedPlayerId).toBeUndefined();
-    const human = toggleVirtualIdentity({ ...original, ...bot.updates }, 'Automa', bot.previous, 'Player 1', 1);
-    expect(human.updates).toEqual({ name: original.name, linkedPlayerId: 'saved-a', isVirtual: false, isIdentityManuallySet: true });
+    const bot = { ...original, ...toggleVirtualIdentity(original, original.name, 'Player 1', 1), name: 'Automa' };
+    expect(bot).toMatchObject({ isVirtual: true, linkedPlayerId: undefined });
+    const resumed: Player = JSON.parse(JSON.stringify(bot));
+    expect(toggleVirtualIdentity(resumed, 'Automa', 'Player 1', 1)).toEqual({
+      name: original.name, linkedPlayerId: 'saved-a', isVirtual: false, isIdentityManuallySet: true, humanIdentity: undefined,
+    });
   });
 
   it('uses the localized seat name for an opponent without an earlier identity', () => {
     const bot = player({ isVirtual: true, name: '🤖 1', linkedPlayerId: undefined });
-    const human = toggleVirtualIdentity(bot, bot.name, undefined, 'Player 2', 1);
-    expect(human.updates.name).toBe('Player 2');
-    expect(human.updates.isIdentityManuallySet).toBe(false);
+    expect(toggleVirtualIdentity(bot, bot.name, 'Player 2', 1)).toMatchObject({ name: 'Player 2', isIdentityManuallySet: false });
   });
 
   it('preserves a newly typed name without restoring the old link', () => {
-    const bot = toggleVirtualIdentity(player(), 'Bob', undefined, 'Player 1', 1);
-    expect(bot.previous).toEqual({ name: 'Bob', linkedPlayerId: undefined, isIdentityManuallySet: true });
+    const bot = toggleVirtualIdentity(player(), 'Bob', 'Player 1', 1);
+    expect(bot.humanIdentity).toEqual({ name: 'Bob', linkedPlayerId: undefined, isIdentityManuallySet: true });
   });
 });

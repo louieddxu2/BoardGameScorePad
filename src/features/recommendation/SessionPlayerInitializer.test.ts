@@ -96,6 +96,23 @@ describe('applyRecommendationsToPlayers', () => {
         );
     });
 
+    it('names only people and gives virtual opponents colors nobody else has', async () => {
+        vi.mocked(recommendationService.getPlayerSuggestions).mockResolvedValue([
+            { id: 'saved-a', name: 'Alice', score: 10 }, { id: 'saved-b', name: 'Bob', score: 9 }
+        ] as SuggestedPlayer[]);
+        vi.mocked(recommendationService.getSuggestedColors).mockResolvedValue(['blue']);
+        const session = makeSession(3);
+        session.players = session.players.map((player, index) => index ? { ...player, isVirtual: true } : player);
+
+        const players = await applyRecommendationsToPlayers(session, makeTemplate());
+
+        expect(players.map(player => [player.name, player.color])).toEqual([['Alice', 'blue'], ['player_2', 'red'], ['player_3', 'yellow']]);
+        expect(recommendationService.getPlayerSuggestions).toHaveBeenCalledWith(expect.objectContaining({ playerCount: 1 }), 1);
+
+        const textured = await applyRecommendationsToPlayers(session, makeTemplate({ imageId: 'image-1' }));
+        expect(textured.map(player => player.color)).toEqual(['transparent', 'transparent', 'transparent']);
+    });
+
     it('keeps texture templates transparent while still applying recommended player identities', async () => {
         vi.mocked(recommendationService.getPlayerSuggestions).mockResolvedValue([
             { id: 'saved-a', name: 'Alice', score: 10 },

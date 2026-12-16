@@ -119,7 +119,10 @@ export interface QuickAction {
 }
 
 export interface Player {
+  /** A seat scored for an automated opponent, not a person. See utils/playerSeats. */
   isVirtual?: boolean;
+  /** Who sat here before the seat became virtual; kept only while the game is active. */
+  humanIdentity?: Pick<Player, 'name' | 'linkedPlayerId' | 'isIdentityManuallySet'>;
   id: string;
   name: string;
   color: string;

@@ -1,4 +1,3 @@
-import type { HumanIdentity } from './playerIdentity';
 
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { GameSession, GameTemplate, SavedListItem } from '../../../types';
@@ -28,7 +27,6 @@ export interface ScreenshotLayout {
 
 export interface UIState {
   // Keep former human identities local to the editor, out of saved and shared games.
-  humanIdentities?: Record<string, HumanIdentity | undefined>;
   editingCell: { playerId: string; colId: string } | null;
   editingPlayerId: string | null;
   editingColumn: GameTemplate['columns'][0] | null;

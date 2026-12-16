@@ -2,14 +2,13 @@ import AppSelect from './shared/AppSelect';
 import { useState } from 'react';
 import { Bot } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db';
+import { loadTemplatePreference } from '../services/templatePreferences';
 import { useSessionTranslation } from '../i18n/session';
 
 export function useSoloOpponents(key: string | undefined, limit: number) {
     const saved = useLiveQuery(async () => {
         if (!key || typeof indexedDB === 'undefined') return;
-        const prefs = await db.templatePrefs.get(key);
-        return { key, count: prefs?.lastSoloOpponentCount ?? 0 };
+        return { key, count: (await loadTemplatePreference(key)).lastSoloOpponentCount ?? 0 };
     }, [key]);
     const [manual, setManual] = useState<{ key?: string; count: number }>();
     const count = manual && manual.key === key ? manual.count

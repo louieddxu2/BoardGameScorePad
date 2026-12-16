@@ -1,3 +1,4 @@
+import { countHumans } from '../../../utils/playerSeats';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GameSession, Player, SavedListItem } from '../../../types';
 import { Ban, Flag, Palette } from 'lucide-react';
@@ -47,7 +48,7 @@ const PlayerEditor: React.FC<PlayerEditorProps> = ({
   const colorPickerAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ignoreNextBlur = useRef(false);
-  const humanCount = session.players.filter(p => !p.isVirtual).length;
+  const humanCount = countHumans(session.players);
   const [recommendationContext, setRecommendationContext] = useState<LoadedPlayerRecommendationContext>(() => ({
     voters: [],
     weights: { ...DEFAULT_PLAYER_WEIGHTS }

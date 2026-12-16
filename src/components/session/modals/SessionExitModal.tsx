@@ -1,4 +1,5 @@
 
+import type { HumanCount } from '../../../utils/playerSeats';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, MapPin, ChevronDown } from 'lucide-react';
 import { useGameFlowTranslation } from '../../../i18n/game_flow';
@@ -18,7 +19,7 @@ interface SessionExitModalProps {
     initialLocation?: string;
     gameName?: string;
     bggId?: string;
-    playerCount?: number;
+    playerCount?: HumanCount;
 }
 
 const SessionExitModal: React.FC<SessionExitModalProps> = ({

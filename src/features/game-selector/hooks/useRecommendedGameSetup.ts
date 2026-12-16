@@ -1,4 +1,5 @@
 
+import { toHumanCount } from '../../../utils/playerSeats';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { GameOption } from '../types';
 import { ScoringRule } from '../../../types';
@@ -46,7 +47,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       try {
           const suggestions = await recommendationService.getSuggestedLocations({
               gameName, bggId,
-              playerCount: currentCount,
+              playerCount: currentCount === undefined ? undefined : toHumanCount(currentCount),
               timestamp: Date.now()
           });
           return suggestions.length > 0 ? suggestions[0] : null;

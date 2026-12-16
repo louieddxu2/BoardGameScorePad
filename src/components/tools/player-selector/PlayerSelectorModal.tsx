@@ -12,7 +12,9 @@ import { playerRecommendationEngine } from '../../../features/recommendation/Pla
 import { Voter } from '../../../features/recommendation/ContextResolver';
 import { loadPlayerRecommendationContext, LoadedPlayerRecommendationContext } from '../../../features/recommendation/playerRecommendationContext';
 import { DEFAULT_PLAYER_WEIGHTS } from '../../../features/recommendation/types';
-import { findSelectorSessionPlayer, getManualSessionPlayerCandidates, getPlayerCandidateLocks, prioritizePlayerCandidates } from './selectorCandidates';
+import { countHumans } from '../../../utils/playerSeats';
+import { applySelectedSeats } from './selectorSeats';
+import { getManualSessionPlayerCandidates, getPlayerCandidateLocks, prioritizePlayerCandidates } from './selectorCandidates';
 
 interface PlayerSelectorModalProps {
     isOpen: boolean;
@@ -101,6 +103,8 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
     onUpdateSession
 }) => {
     const { t } = useToolsTranslation();
+    // Only people touch the table; virtual opponents keep their seats.
+    const humanCount = countHumans(session.players);
     const surfaceRef = useRef<PlayerSelectorSurfaceHandle | null>(null);
     const drawIntervalRef = useRef<number | null>(null);
     const drawTimeoutRef = useRef<number | null>(null);
@@ -184,7 +188,7 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
                     gameName: session.name,
                     bggId: session.bggId,
                     locationName: session.location,
-                    playerCount: session.players.length,
+                    playerCount: humanCount,
                     scoringRule: session.scoringRule,
                     timestamp: session.startTime
                 });
@@ -195,7 +199,7 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
         };
 
         initStaticData();
-    }, [isOpen, session.bggId, session.location, session.name, session.players.length, session.scoringRule, session.startTime]);
+    }, [isOpen, session.bggId, session.location, session.name, humanCount, session.scoringRule, session.startTime]);
 
     // 每次鎖定玩家 (players) 有變化時，在記憶體內同步計算最新推薦清單
     const candidates = useMemo(() => {
@@ -218,7 +222,7 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
 
     const randomNames = t('picker_prototype_random_names').split(',');
     const starterPlayerId = getStarterSelectorPlayerId(turnOrder) || null;
-    const hasEnoughPlayers = players.length >= session.players.length && session.players.length > 0;
+    const hasEnoughPlayers = players.length >= humanCount && humanCount > 0;
 
     const stopDrawTimers = () => {
         if (drawIntervalRef.current !== null) {
@@ -335,12 +339,12 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
     useEffect(() => {
         if (
             phase === 'selecting' &&
-            session.players.length > 0 &&
-            players.length === session.players.length
+            humanCount > 0 &&
+            players.length === humanCount
         ) {
             startDraw();
         }
-    }, [players.length, session.players.length, phase, startDraw]);
+    }, [players.length, humanCount, phase, startDraw]);
 
     if (!isOpen) return null;
 
@@ -372,48 +376,9 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
 
             // 3. 安全更新計分板 GameSession (保留歷史分數，僅調整座位與 Starter)
             if (onUpdateSession) {
-                const existingById = new Map(session.players.map(player => [player.id, player]));
-                const usedExistingIds = new Set(sortedBySeat.map(player => player.sessionPlayerId).filter(id => id !== undefined));
-
-                const updatedPlayers = sortedBySeat.map(sp => {
-                    const existingPlayer = (sp.sessionPlayerId ? existingById.get(sp.sessionPlayerId) : undefined)
-                        ?? findSelectorSessionPlayer(session.players, {
-                            sessionPlayerId: sp.id,
-                            linkedPlayerId: sp.linkedPlayerId,
-                            name: sp.text,
-                        }, usedExistingIds);
-
-                    const isStarter = sp.id === starterPlayerId;
-
-                    if (existingPlayer) {
-                        usedExistingIds.add(existingPlayer.id);
-                        const keepSessionColor = existingPlayer.isColorManuallySet && !sp.isColorManuallySet;
-                        return {
-                            ...existingPlayer,
-                            color: keepSessionColor ? existingPlayer.color : sp.color,
-                            isStarter,
-                            isIdentityManuallySet: true,
-                            isColorManuallySet: sp.isColorManuallySet || existingPlayer.isColorManuallySet || false
-                        };
-                    } else {
-                        // 新鎖定加入的玩家 (使用唯一的座位 sp.id 作為計分板唯一 ID)
-                        return {
-                            id: sp.id,
-                            name: sp.text,
-                            color: sp.color,
-                            scores: {},
-                            totalScore: 0,
-                            isStarter,
-                            linkedPlayerId: sp.linkedPlayerId,
-                            isIdentityManuallySet: true,
-                            isColorManuallySet: sp.isColorManuallySet || false
-                        };
-                    }
-                });
-
                 onUpdateSession({
                     ...session,
-                    players: updatedPlayers
+                    players: applySelectedSeats(session.players, sortedBySeat, starterPlayerId)
                 });
             }
         }
@@ -443,7 +408,7 @@ const PlayerSelectorModal: React.FC<PlayerSelectorModalProps> = ({
                     starterPlayerId={starterPlayerId}
                     shouldRetreatPlayers={shouldKeepRetreatedLayout}
                     isInteractionLocked={phase === 'drawing'}
-                    expectedPlayerCount={session.players.length}
+                    expectedPlayerCount={humanCount}
                     sessionPlayers={session.players}
                     template={template}
                     allSavedPlayers={allSavedPlayers}

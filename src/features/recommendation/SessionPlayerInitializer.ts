@@ -2,10 +2,12 @@
 import { GameSession, Player, GameTemplate } from '../../types';
 import { recommendationService } from './RecommendationService';
 import { COLORS } from '../../colors';
+import { countHumans } from '../../utils/playerSeats';
 import { isDefaultPlayerName } from '../../utils/playContext';
 
 /**
  * 根據 Session 的情境，取得推薦玩家並應用到玩家列表中。
+ * 傳入全部座位：名稱與推薦色只給真人，虛擬對手從剩餘色票取色，避免彼此同色。
  * 此函式不會修改原始 Session 物件，而是回傳新的玩家陣列。
  * 
  * [v26 Update] 
@@ -20,7 +22,7 @@ export const applyRecommendationsToPlayers = async (
     template: GameTemplate
 ): Promise<Player[]> => {
     try {
-        const playerCount = session.players.length;
+        const playerCount = countHumans(session.players);
 
         // 1. 判斷是否為 Texture Mode (有背景圖或視覺設定)
         // 在這種模式下，我們不希望顏色遮擋背景，且通常也不需要顏色區分(位置已區分)
@@ -37,9 +39,11 @@ export const applyRecommendationsToPlayers = async (
         }, playerCount);
 
         // 3. 應用名稱 (建立中間態玩家列表)
-        const playersWithNames = session.players.map((p, index) => {
-            const suggestion = nameSuggestions ? nameSuggestions[index] : undefined;
+        let humanIndex = 0;
+        const playersWithNames = session.players.map(p => {
             const newP = { ...p };
+            if (p.isVirtual) return newP;
+            const suggestion = nameSuggestions ? nameSuggestions[humanIndex++] : undefined;
             const isBogusSuggestion = suggestion && isDefaultPlayerName(suggestion.name);
             if (suggestion && !isBogusSuggestion) {
                 newP.name = suggestion.name;
@@ -85,6 +89,7 @@ export const applyRecommendationsToPlayers = async (
         // 嘗試滿足玩家偏好與模板設定
         for (let i = 0; i < finalPlayers.length; i++) {
             const p = finalPlayers[i];
+            if (p.isVirtual) continue;
             const targetId = p.linkedPlayerId || p.id;
 
             // 呼叫引擎取得該玩家的推薦顏色列表

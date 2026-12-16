@@ -1,4 +1,5 @@
 
+import { getHumans } from '../utils/playerSeats';
 import { db } from '../db';
 import { getHistoryRecords } from './historySnapshots';
 import { HistoryRecord, AnalyticsLog } from '../types';
@@ -169,7 +170,7 @@ class RelationshipService {
                             // [Refactor] 委派給 RelationTrainer
                             const colorResult = await relationTrainer.trainColors(
                                 source, 
-                                record.players.filter(p => !p.isVirtual),
+                                getHumans(record.players),
                                 globalColorWeights
                             );
                             if (colorResult.itemChanged) hasChanges = true;

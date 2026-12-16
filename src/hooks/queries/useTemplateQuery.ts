@@ -1,4 +1,5 @@
 
+import { inheritTemplatePreference } from '../../services/templatePreferences';
 import { useMemo, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db';
@@ -93,10 +94,11 @@ export const useTemplateQuery = (
 
         if (!pref && !sourcePref) return template as GameTemplate;
 
+        const remembered = inheritTemplatePreference(pref, sourcePref);
         return {
             ...template,
-            lastPlayerCount: pref?.lastPlayerCount ?? sourcePref?.lastPlayerCount ?? template.lastPlayerCount,
-            defaultScoringRule: pref?.defaultScoringRule ?? sourcePref?.defaultScoringRule ?? template.defaultScoringRule
+            lastPlayerCount: remembered.lastPlayerCount ?? template.lastPlayerCount,
+            defaultScoringRule: remembered.defaultScoringRule ?? template.defaultScoringRule
         } as GameTemplate;
     }, [prefsMap]);
 

@@ -1,4 +1,5 @@
 
+import { countHumans, getHumans } from '../../utils/playerSeats';
 import { db } from '../../db';
 import { HistoryRecord, SavedListItem } from '../../types';
 import { Table } from 'dexie';
@@ -79,7 +80,7 @@ export class TrainingContextResolver {
         );
 
         // C. Players
-        for (const p of record.players.filter(p => !p.isVirtual)) {
+        for (const p of getHumans(record.players)) {
             if (isUnfilledPlayer(p)) continue;
             await resolveAndCache(db.savedPlayers, p.name, 'player', isFull, getSavedPlayerId(p));
         }
@@ -88,7 +89,7 @@ export class TrainingContextResolver {
         const date = new Date(record.endTime);
         const dayIndex = date.getDay();
         const timeSlot = getTimeSlot(record.endTime);
-        const playerCount = record.players.filter(p => !p.isVirtual).length;
+        const playerCount = countHumans(record.players);
         const scoringRule = getRecordScoringRule(record);
 
         await resolveAndCache(db.savedWeekdays, dayIndex.toString(), 'weekday', isFull, `weekday_${dayIndex}`);

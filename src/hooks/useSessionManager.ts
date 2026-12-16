@@ -2,6 +2,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { getStartModeIds } from '../utils/scoreboardModes';
 import { db } from '../db';
+import { countHumans } from '../utils/playerSeats';
+import { inheritTemplatePreference } from '../services/templatePreferences';
 import { prepareHistoryWrite, writePreparedHistory } from '../services/historySnapshots';
 import { createHistoryRecord, createNewSession, sessionHasPlayData } from './sessionRecords';
 import { GameTemplate, GameSession, ScoringRule } from '../types';
@@ -125,7 +127,9 @@ export const useSessionManager = ({
         try {
             await db.transaction('rw', db.templatePrefs, async () => {
                 const preference = await db.templatePrefs.get(partialTemplate.id);
-                lastModeIds = preference?.lastModeIds;
+                const sourceId = partialTemplate.sourceTemplateId;
+                const source = sourceId ? await db.templatePrefs.get(sourceId) : undefined;
+                lastModeIds = inheritTemplatePreference(preference, source).lastModeIds;
                 await db.templatePrefs.put({
                     ...preference,
                     templateId: partialTemplate.id,
@@ -158,9 +162,7 @@ export const useSessionManager = ({
 
         // [Refactor] Delegate Auto-Fill Logic to specialized initializer
         // Now passing the full template to handle texture mode logic
-        const humans = newSession.players.filter(p => !p.isVirtual);
-        const recommended = await applyRecommendationsToPlayers({ ...newSession, players: humans }, migratedTemplate);
-        newSession.players = [...recommended, ...newSession.players.filter(p => p.isVirtual)];
+        newSession.players = await applyRecommendationsToPlayers(newSession, migratedTemplate);
         if (!isCurrent()) return null;
         
         // [New] Initial Winner Calculation
@@ -382,7 +384,7 @@ export const useSessionManager = ({
             const now = Date.now();
             const record = createHistoryRecord(currentSession, activeTemplate, pinnedIds, finalLocation, now);
 
-            const humanCount = record.players.filter(p => !p.isVirtual).length;
+            const humanCount = countHumans(record.players);
             const prepared = await prepareHistoryWrite(record);
             await db.transaction('rw', db.history, db.historySnapshots, db.sessions, db.templatePrefs, async () => {
                 await writePreparedHistory(prepared);

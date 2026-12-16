@@ -1,3 +1,4 @@
+import { countHumans } from '../../utils/playerSeats';
 import React, { useMemo, useRef, useState } from 'react';
 import { BarChart3, ChevronDown, ChevronUp, Gamepad2, Images, MapPin, Search, Users } from 'lucide-react';
 import { HistoryGameEntry, buildHistoryGameEntries, createHistoryPlayerResolver } from '../../utils/historyGameEntries';
@@ -137,7 +138,7 @@ const HistoryStatsPanel: React.FC<HistoryStatsPanelProps> = ({
     return dateFilteredRecords.filter(r => {
       if (activeLocationFilter && r.location?.trim() !== activeLocationFilter) return false;
       if (activeScoringRuleFilter && r.scoringRule !== activeScoringRuleFilter) return false;
-      if (playerCount && r.players.filter(p => !p.isVirtual).length !== playerCount) return false;
+      if (playerCount && countHumans(r.players) !== playerCount) return false;
       return true;
     });
   }, [dateFilteredRecords, activeLocationFilter, activeScoringRuleFilter, playerCount]);

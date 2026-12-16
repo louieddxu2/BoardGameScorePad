@@ -1,3 +1,4 @@
+import { countHumans } from '../../../utils/playerSeats';
 import React from 'react';
 import type { GameSession, GameTemplate } from '../../../types';
 import type { SessionViewProps } from '../sessionViewTypes';
@@ -124,7 +125,7 @@ export function buildSessionDialogViews({
         initialLocation={session.location} // Pass current session location
         gameName={session.name}
         bggId={session.bggId}
-        playerCount={session.players.length}
+        playerCount={countHumans(session.players)}
       />
     ),
     photoGallery: (

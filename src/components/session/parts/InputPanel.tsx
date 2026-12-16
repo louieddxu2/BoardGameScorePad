@@ -1,4 +1,5 @@
 import { toggleVirtualIdentity } from '../hooks/playerIdentity';
+import { countHumans, nextOpponentNumber } from '../../../utils/playerSeats';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { GameSession, GameTemplate, Player, ScoreColumn, SavedListItem } from '../../../types';
 import { useSessionState } from '../hooks/useSessionState';
@@ -358,21 +359,16 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
             sidebarContentNode = <PlayerSettingsPanel
                 player={activePlayer}
                 onToggleStarter={handleToggleStarter}
-                canToggleVirtual={activePlayer.isVirtual || session.players.some(p => p.id !== selectedPlayer.id && !p.isVirtual)}
+                canToggleVirtual={activePlayer.isVirtual || countHumans(session.players) > 1}
                 onToggleVirtual={() => {
-                    const key = JSON.stringify([session.id, selectedPlayer.id]);
                     const seat = session.players.indexOf(selectedPlayer) + 1;
-                    const { updates, previous } = toggleVirtualIdentity(
-                        selectedPlayer, uiState.tempPlayerName, uiState.humanIdentities?.[key],
+                    const updates = toggleVirtualIdentity(
+                        selectedPlayer, uiState.tempPlayerName,
                         t('player_default_name') + ' ' + seat,
-                        session.players.filter(p => p.isVirtual).length + 1
+                        nextOpponentNumber(session.players)
                     );
                     updatePlayerMeta(selectedPlayer.id, updates);
-                    setUiState(state => ({
-                        ...state,
-                        tempPlayerName: updates.name,
-                        humanIdentities: { ...state.humanIdentities, [key]: previous },
-                    }));
+                    setUiState(state => ({ ...state, tempPlayerName: updates.name ?? '' }));
                 }}
             />;
             onNextAction = () => {

@@ -1,3 +1,4 @@
+import { countHumans, opponentName, toHistoryPlayers } from '../utils/playerSeats';
 import type { GameSession, GameTemplate, HistoryRecord, Player, ScoringRule } from '../types';
 import { COLORS } from '../colors';
 import { generateId } from '../utils/idGenerator';
@@ -58,7 +59,7 @@ export function createNewSession(template: GameTemplate, playerCount: number, de
         lastUpdatedAt: Date.now(),
         players: createDefaultPlayers(template, playerCount + (playerCount === 1 ? options.opponentCount ?? 0 : 0), defaultName)
             .map((player, index) => index < playerCount ? player : {
-                ...player, isVirtual: true, name: '🤖 ' + index,
+                ...player, isVirtual: true, name: opponentName(index),
             }),
         status: 'active',
         scoringRule: options.scoringRule,
@@ -84,6 +85,7 @@ export function sessionHasPlayData(session: GameSession): boolean {
         !!p.isForceLost ||
         !!p.isStarter ||
         !!p.linkedPlayerId ||
+        !!p.humanIdentity ||
         !isPlaceholderPlayerId(p.id)
     );
     const hasPhotos = !!session.photos && session.photos.length > 0;
@@ -102,7 +104,7 @@ export function createHistoryRecord(
     const rule = session.scoringRule || 'HIGHEST_WINS';
     const snapshotTemplate = isDisposableTemplate(template, pinnedIds)
         ? undefined
-        : JSON.parse(JSON.stringify({ ...template, lastPlayerCount: session.players.filter(p => !p.isVirtual).length }));
+        : JSON.parse(JSON.stringify({ ...template, lastPlayerCount: countHumans(session.players) }));
     return {
         id: session.id,
         templateId: template.id,
@@ -111,7 +113,7 @@ export function createHistoryRecord(
         startTime: session.startTime,
         endTime: now,
         updatedAt: now,
-        players: session.players,
+        players: toHistoryPlayers(session.players),
         winnerIds: calculateWinners(session.players, rule),
         snapshotTemplate,
         ...(session.enabledModeIds?.length ? { enabledModeIds: [...session.enabledModeIds] } : {}),

@@ -1,4 +1,5 @@
 import { Player } from '../../../types';
+import { opponentName } from '../../../utils/playerSeats';
 
 export const resolveManualIdentityFlag = (
   currentPlayer: Player,
@@ -14,28 +15,28 @@ export const resolveManualIdentityFlag = (
     || !!currentPlayer.isIdentityManuallySet;
 };
 
-export type HumanIdentity = Pick<Player, 'name' | 'linkedPlayerId' | 'isIdentityManuallySet'>;
-
-export function toggleVirtualIdentity(player: Player, draft: string, previous: HumanIdentity | undefined,
-  defaultName: string, opponentNumber: number) {
+/** Switch a seat between a person and a virtual opponent. The person stays on the seat, so leaving and resuming can still restore them. */
+export function toggleVirtualIdentity(player: Player, draft: string, defaultName: string, opponentNumber: number): Partial<Player> {
   if (player.isVirtual) {
-    const identity = previous?.name ? previous : {
-      name: defaultName, linkedPlayerId: undefined, isIdentityManuallySet: false,
+    const identity = player.humanIdentity?.name ? player.humanIdentity : { name: defaultName };
+    return {
+      name: identity.name,
+      linkedPlayerId: identity.linkedPlayerId,
+      isIdentityManuallySet: !!identity.isIdentityManuallySet,
+      isVirtual: false,
+      humanIdentity: undefined,
     };
-    return { updates: { ...identity, isVirtual: false }, previous: undefined };
   }
 
   const name = draft.trim();
   const renamed = name !== player.name;
   const linkedPlayerId = renamed ? undefined : player.linkedPlayerId;
-  const manual = renamed || !!player.isIdentityManuallySet;
+  const isIdentityManuallySet = renamed || !!player.isIdentityManuallySet;
   return {
-    previous: { name, linkedPlayerId, isIdentityManuallySet: manual },
-    updates: {
-      isVirtual: true,
-      name: '🤖 ' + (manual && !linkedPlayerId && name ? name : opponentNumber),
-      linkedPlayerId: undefined,
-      isIdentityManuallySet: false,
-    },
+    isVirtual: true,
+    humanIdentity: { name, linkedPlayerId, isIdentityManuallySet },
+    name: opponentName(isIdentityManuallySet && !linkedPlayerId && name ? name : opponentNumber),
+    linkedPlayerId: undefined,
+    isIdentityManuallySet: false,
   };
 }

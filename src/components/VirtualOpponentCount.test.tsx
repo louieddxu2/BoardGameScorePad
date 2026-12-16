@@ -14,6 +14,21 @@ function Panel({ id }: { id: string }) {
     );
 }
 
+it('keeps the count of the built-in board an edited board came from until it has its own', async () => {
+    await db.templatePrefs.bulkPut([
+        { templateId: 'builtin', lastSoloOpponentCount: 3, updatedAt: 1 },
+        { templateId: 'edited', defaultScoringRule: 'HIGHEST_WINS', updatedAt: 2 },
+    ]);
+    await db.templates.put({ id: 'edited', name: 'Edited', sourceTemplateId: 'builtin', columns: [], createdAt: 1 });
+    const view = render(<Panel id="edited" />);
+    await waitFor(() => expect(view.getByRole('button').textContent).toBe('3'));
+    await db.templatePrefs.update('edited', { lastSoloOpponentCount: 0 });
+    await waitFor(() => expect(view.getByRole('button').textContent).toBe('0'));
+    view.unmount();
+    await db.templatePrefs.bulkDelete(['builtin', 'edited']);
+    await db.templates.delete('edited');
+});
+
 it('defaults to zero, scopes remembered opponents by board and respects manual zero', async () => {
     await db.templatePrefs.put({ templateId: 'solo', lastSoloOpponentCount: 2, updatedAt: 1 });
     const view = render(<Panel id="new" />);

@@ -73,7 +73,8 @@ const getAvailableColors = (
         if (player.id !== currentPlayerId && player.isColorManuallySet) reservedColors.add(player.color);
     }
     for (const player of sessionPlayers) {
-        if (player.isColorManuallySet && !assignedIds.has(player.id)) reservedColors.add(player.color);
+        // Virtual opponents are never picked here, so their colors stay taken.
+        if ((player.isVirtual || player.isColorManuallySet) && !assignedIds.has(player.id)) reservedColors.add(player.color);
     }
     const sourceColors = preferredColors && preferredColors.length > 0 ? preferredColors : COLORS;
     return sourceColors.filter(color => color !== 'transparent' && !reservedColors.has(color));

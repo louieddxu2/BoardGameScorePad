@@ -1,11 +1,13 @@
 
 import { ScoringRule } from '../../types';
+import type { HumanCount } from '../../utils/playerSeats';
 
 export interface RecommendationContext {
     gameName?: string;
     bggId?: string;
     locationName?: string;
-    playerCount?: number;
+    /** People at the table, without virtual opponents. */
+    playerCount?: HumanCount;
     scoringRule?: ScoringRule;
     timestamp?: number;
     // [New] Optional: specific players known in advance (e.g. manually locked)

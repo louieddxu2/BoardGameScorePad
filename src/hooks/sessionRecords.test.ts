@@ -18,6 +18,9 @@ describe('createNewSession', () => {
         expect(record.winnerIds).toEqual([session.players[1].id]);
         expect(record.snapshotTemplate?.lastPlayerCount).toBe(1);
         expect(record.players[1].isVirtual).toBe(true);
+        session.players[1].humanIdentity = { name: 'Alice', linkedPlayerId: 'saved-a' };
+        expect(sessionHasPlayData(session)).toBe(true);
+        expect(createHistoryRecord(session, board, [board.id], undefined, 99).players[1]).not.toHaveProperty('humanIdentity');
     });
 
     it('ignores a solo configuration when starting with multiple humans', () => {

@@ -1,4 +1,5 @@
 import { GameSession, GameTemplate, HistoryRecord } from '../../types';
+import { toHistoryPlayers } from '../../utils/playerSeats';
 import { calculateWinners, isDisposableTemplate } from '../../utils/templateUtils';
 
 const cloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -22,7 +23,7 @@ export const createHistoryRecordFromFinalSnapshot = (options: {
     startTime: options.session.startTime,
     endTime: options.completedAt,
     updatedAt: options.completedAt,
-    players: cloneJson(options.session.players),
+    players: cloneJson(toHistoryPlayers(options.session.players)),
     winnerIds: calculateWinners(options.session.players, rule),
     snapshotTemplate: isDisposableTemplate(options.template) ? undefined : cloneJson(options.template),
     ...(options.session.enabledModeIds?.length ? { enabledModeIds: [...options.session.enabledModeIds] } : {}),
