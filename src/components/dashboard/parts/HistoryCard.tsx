@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 
 import { HistoryRecord } from '../../../types';
 import { HistorySummary } from '../../../utils/extractDataSummaries';
@@ -65,7 +66,7 @@ const HistoryCard: React.FC<HistoryCardProps> = ({ record, onDelete, onClick }) 
                                     className={`truncate font-normal dark:font-medium ${isWinner ? 'dark:font-bold' : ''}`}
                                     color={isTransparent ? 'rgb(var(--c-txt-secondary))' : p.color}
                                 >
-                                    {p.name}
+                                    {seatDisplayName(p)}
                                 </ContrastText>
                             </div>
                             <ContrastText

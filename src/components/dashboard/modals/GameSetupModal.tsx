@@ -1,4 +1,4 @@
-import { MAX_SEATS } from '../../../utils/playerSeats';
+import { MAX_SEATS, seatDisplayName } from '../../../utils/playerSeats';
 import StartTimeSelect from '../../shared/StartTimeSelect';
 import { VirtualOpponentCount, useSoloOpponents } from '../../VirtualOpponentCount';
 
@@ -119,7 +119,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
                                     <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                                         {previewSession.players.slice(0, 4).map(p => (
                                             <div key={p.id} className="flex justify-between items-center text-xs">
-                                                <span className="text-txt-secondary truncate max-w-[60%] font-medium">{p.name}</span>
+                                                <span className="text-txt-secondary truncate max-w-[60%] font-medium">{seatDisplayName(p)}</span>
                                                 <span className="font-mono font-bold text-brand-primary">{p.totalScore}</span>
                                             </div>
                                         ))}

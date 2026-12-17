@@ -374,6 +374,25 @@ describe('useSessionManager', () => {
     );
   });
 
+  it('keeps a renamed opponent on exit with no score or location, but discards an untouched setup', async () => {
+    const template: GameTemplate = { id: 'solo-exit', name: 'Solo', columns: [], createdAt: 1 };
+    const { result } = renderHook(() => useSessionManager({
+      getTemplate: async () => template, activeSessions: [], isCloudEnabled: () => false, pinnedIds: [],
+    }));
+    await act(async () => { await result.current.startSession(template, 1, { opponentCount: 1 }); });
+    const emptyId = result.current.currentSession!.id;
+    await act(async () => { await result.current.exitSession(); });
+    expect(hoisted.sessionStore.has(emptyId)).toBe(false);
+
+    await act(async () => { await result.current.startSession(template, 1, { opponentCount: 1 }); });
+    const session = result.current.currentSession!;
+    const players = session.players.map(p => p.isVirtual ? { ...p, name: 'Automa', isIdentityManuallySet: true } : p);
+    act(() => result.current.updateSession({ ...session, players }));
+    await act(async () => { await result.current.exitSession(); });
+    expect(hoisted.sessionStore.get(session.id)?.players[1]).toMatchObject({ isVirtual: true, name: 'Automa' });
+    expect(hoisted.historyStore.size).toBe(0);
+  });
+
   it('keeps the previous player count when exiting an unfinished game', async () => {
     const template: GameTemplate = {
       id: 'tpl_unfinished', name: 'Unfinished', createdAt: 1,

@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 import React from 'react';
 import type { Player, ScoreColumn } from '../../../types';
 import { Eraser, Edit } from 'lucide-react';
@@ -67,7 +68,7 @@ const InputPanelHeader: React.FC<{
                             background={bgColor}
                             backdrop="rgb(var(--c-modal-bg))"
                         >
-                            {player.name}
+                            {seatDisplayName(player)}
                         </ContrastText>
                     </>
                 ) : (
@@ -79,7 +80,7 @@ const InputPanelHeader: React.FC<{
                             background={bgColor}
                             backdrop="rgb(var(--c-modal-bg))"
                         >
-                            {player.name}
+                            {seatDisplayName(player)}
                         </ContrastText>
                         <div className="w-px h-3 bg-surface-border shrink-0" />
                         <ContrastText className="text-xs font-bold truncate"

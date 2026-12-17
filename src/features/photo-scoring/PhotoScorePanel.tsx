@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../utils/playerSeats';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Images, LoaderCircle, ScanLine } from 'lucide-react';
 import BottomPanel from '../../components/ui/BottomPanel';
@@ -181,7 +182,7 @@ export default function PhotoScorePanel({ session, template, capabilities, onApp
                         aria-pressed={isTarget(player.id)}
                         onClick={() => setTarget(player.id)}>
                         <span className="w-3 h-3 shrink-0 rounded-full border border-surface-border" style={{ backgroundColor: player.color }} />
-                        <span className="truncate">{player.name}</span>
+                        <span className="truncate">{seatDisplayName(player)}</span>
                     </button>)}
                 </div>
             </div>

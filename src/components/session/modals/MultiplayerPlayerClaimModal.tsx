@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, UsersRound, X } from 'lucide-react';
 import { Player } from '../../../types';
@@ -59,7 +60,7 @@ const MultiplayerPlayerClaimModal: React.FC<MultiplayerPlayerClaimModalProps> = 
             const selected = selectedIds.includes(player.id);
             return <button key={player.id} type="button" onClick={() => toggle(player.id)} className={`w-full flex items-center gap-3 p-3 text-left border rounded-lg transition-colors ${selected ? 'border-brand-primary bg-brand-primary/10' : 'border-surface-border hover:bg-surface-hover'}`}>
               <span className="w-5 h-5 rounded border flex items-center justify-center shrink-0" style={{ borderColor: player.color, backgroundColor: selected ? player.color : 'transparent' }}>{selected && <Check size={14} className="text-txt-on-color" />}</span>
-              <span className="font-medium text-txt-primary truncate">{player.name}</span>
+              <span className="font-medium text-txt-primary truncate">{seatDisplayName(player)}</span>
             </button>;
           })}
         </div>

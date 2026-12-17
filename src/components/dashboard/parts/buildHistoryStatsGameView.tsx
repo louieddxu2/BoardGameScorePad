@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 import React, { type Dispatch, type SetStateAction } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Users, Crown, Hash, Calculator, Trophy } from 'lucide-react';
 import type { buildSpecificGameStats } from '../../../utils/historyStats';
@@ -141,7 +142,7 @@ export function buildHistoryStatsGameView({
                                 className="truncate"
                                 color={isTransparent ? 'rgb(var(--c-txt-secondary))' : p.color}
                               >
-                                {p.name}
+                                {seatDisplayName(p)}
                               </ContrastText>
                               <span className={isWinner ? "text-status-warning font-mono ml-0.5" : "text-txt-muted font-mono ml-0.5"}>({p.totalScore})</span>
                             </span>

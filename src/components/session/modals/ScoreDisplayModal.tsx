@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 import React, { memo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Crown, X } from 'lucide-react';
@@ -84,9 +85,9 @@ const ScoreDisplayBoard = memo(function ScoreDisplayBoard({ gameName, players, c
               </div>}
               {hasPlayerColor ? (
                 <ContrastText className="score-display-name" color={player.color} background={CARD_SURFACE} readColor={read}>
-                  {player.name}
+                  {seatDisplayName(player)}
                 </ContrastText>
-              ) : <span className="score-display-name">{player.name}</span>}
+              ) : <span className="score-display-name">{seatDisplayName(player)}</span>}
               <strong className="score-display-total font-mono" style={{
                 '--score-display-digits': Math.max(1, score.length),
               } as React.CSSProperties}>{score}</strong>

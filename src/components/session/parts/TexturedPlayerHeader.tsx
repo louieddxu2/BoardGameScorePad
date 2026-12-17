@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 
 import React, { useEffect, useState } from 'react';
 import { Player } from '../../../types';
@@ -116,7 +117,7 @@ const TexturedPlayerHeader: React.FC<TexturedPlayerHeaderProps> = ({
         background={bgUrl ? undefined : containerStyle.backgroundColor}
         backdrop="rgb(var(--c-grid-cell-bg))"
       >
-        {player.name}
+        {seatDisplayName(player)}
       </ContrastText>
 
       {/* Starting Player Icon - High Visibility Sticker Style */}

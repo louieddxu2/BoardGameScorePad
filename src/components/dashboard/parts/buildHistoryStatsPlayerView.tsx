@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 import type { Dispatch, SetStateAction } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Users, Gamepad2, Hash } from 'lucide-react';
 import type { buildSpecificPlayerStats } from '../../../utils/historyPlayerEntries';
@@ -118,7 +119,7 @@ export function buildHistoryStatsPlayerView({
                       .filter(player => {
                         return resolveHistoryPlayer(player)?.key !== specificPlayerStats.key;
                       })
-                      .map(player => player.name)
+                      .map(seatDisplayName)
                       .join('、') || '-'}
                   </span>
                   <div className="text-txt-muted flex items-center justify-center">

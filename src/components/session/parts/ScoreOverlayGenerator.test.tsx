@@ -32,6 +32,17 @@ const baseData = (players: Player[], winners: string[], scoringRule: OverlayData
   scoringRule,
 });
 
+it('marks a renamed opponent on a photo without revealing an anonymous identity', () => {
+  const bot = { ...createPlayer('bot', 'Automa', 6), isVirtual: true };
+  const data = baseData([bot], [], 'HIGHEST_WINS');
+  const view = renderOverlay(data);
+  expect(view.container).toHaveTextContent('🤖 Automa');
+  view.unmount();
+  const masked = renderOverlay({ ...data, players: [{ ...bot, isAnonymous: true }] });
+  expect(masked.container).not.toHaveTextContent('Automa');
+  expect(masked.container).not.toHaveTextContent('🤖');
+});
+
 describe('shared photo player items', () => {
   const columns: ScoreColumn[] = [
     { id: 'race', name: '種族', inputType: 'clicker', formula: 'a1', isScoring: false, showInPhoto: true,

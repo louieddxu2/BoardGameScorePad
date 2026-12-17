@@ -28,9 +28,16 @@ const OPPONENT_PREFIX = '🤖 ';
 
 export const opponentName = (label: string | number): string => OPPONENT_PREFIX + label;
 
+/** Render the seat type independently of the editable name, including older prefixed names. */
+export function seatDisplayName(seat: Pick<Player, 'name' | 'isVirtual'>): string {
+    if (!seat.isVirtual) return seat.name;
+    const label = seat.name.trim().replace(/^(?:🤖\uFE0F?\s*)+/u, '');
+    return label ? opponentName(label) : '🤖';
+}
+
 /** The lowest number no other opponent's name shows. */
 export const nextOpponentNumber = (seats: readonly Pick<Player, 'isVirtual' | 'name'>[]): number => {
-    const used = new Set(seats.filter(seat => seat.isVirtual).map(seat => seat.name));
+    const used = new Set(seats.filter(seat => seat.isVirtual).map(seatDisplayName));
     let number = 1;
     while (used.has(opponentName(number))) number += 1;
     return number;

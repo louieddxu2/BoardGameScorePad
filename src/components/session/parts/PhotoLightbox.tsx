@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { X, Trash2, Maximize, Share2, ReceiptText, Loader2, Download, ChevronLeft, ChevronRight, VenetianMask, Check, EyeOff, RotateCw } from 'lucide-react';
@@ -310,7 +311,7 @@ const PhotoLightbox: React.FC<PhotoLightboxProps> = ({ images, initialIndex, onC
                                 >
                                     {isHidden ? <EyeOff size={14} /> : <Check size={14} />}
                                     <span className={`text-sm font-bold truncate ${isHidden ? 'line-through' : ''}`}>
-                                        {p.name}
+                                        {seatDisplayName(p)}
                                     </span>
                                 </button>
                             );

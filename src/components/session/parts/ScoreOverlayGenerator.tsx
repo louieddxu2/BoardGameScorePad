@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../../utils/playerSeats';
 import React, { forwardRef, useMemo } from 'react';
 import { Player, ScoreColumn, ScoringRule } from '../../../types';
 import { Crown } from 'lucide-react';
@@ -204,7 +205,7 @@ const ScoreOverlayGenerator = forwardRef<HTMLDivElement, ScoreOverlayGeneratorPr
                                     : getPhotoPlayerNameStyles(playerColor, nameBackground ?? PHOTO_RESULT_FALLBACK.identity, read)),
                             }}
                         >
-                            {p.name}
+                            {seatDisplayName(p)}
                         </span>
                     )}
                 </div>

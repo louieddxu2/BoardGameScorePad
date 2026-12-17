@@ -1,3 +1,4 @@
+import { seatDisplayName } from '../../utils/playerSeats';
 import { useMemo } from 'react';
 import type { GameTemplate } from '../../types';
 import { usePhotoTranslation } from '../../i18n/photoScoring';
@@ -30,7 +31,7 @@ export default function ScoreReview({ draft, template, selected, disabled, onTog
                 candidate && describeInput(column, candidate);
             const score = candidate && formatDisplayNumber(calculateColumnScore(column, candidate.parts, undefined, candidate));
             const current = existingInput(cell, before);
-            const owner = column.isShared ? t('shared') : player.name;
+            const owner = column.isShared ? t('shared') : seatDisplayName(player);
             return <label key={`${cell.seat}-${cell.field}`}
                 className="flex items-center gap-3 min-h-12 py-2 border-b border-surface-border text-sm">
                 <input type="checkbox" aria-label={`${owner} · ${column.name}`}

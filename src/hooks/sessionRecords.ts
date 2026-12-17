@@ -85,6 +85,8 @@ export function sessionHasPlayData(session: GameSession): boolean {
         !!p.isForceLost ||
         !!p.isStarter ||
         !!p.linkedPlayerId ||
+        // Virtual names are edited without creating a linked person.
+        !!(p.isVirtual && p.isIdentityManuallySet) ||
         !!p.humanIdentity ||
         !isPlaceholderPlayerId(p.id)
     );
