@@ -1,3 +1,4 @@
+import { MAX_SOLO_OPPONENTS, soloOpponentCount } from '../utils/playerSeats';
 import AppSelect from './shared/AppSelect';
 import { useState } from 'react';
 import { Bot } from 'lucide-react';
@@ -5,17 +6,19 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { loadTemplatePreference } from '../services/templatePreferences';
 import { useSessionTranslation } from '../i18n/session';
 
-export function useSoloOpponents(key: string | undefined, limit: number) {
+export function useSoloOpponents(key: string | undefined) {
     const saved = useLiveQuery(async () => {
         if (!key || typeof indexedDB === 'undefined') return;
         return { key, count: (await loadTemplatePreference(key)).lastSoloOpponentCount ?? 0 };
     }, [key]);
     const [manual, setManual] = useState<{ key?: string; count: number }>();
     const count = manual && manual.key === key ? manual.count
-        : saved && saved.key === key ? saved.count : 0;
+        : saved && saved.key === key ? saved.count : undefined;
     return {
-        count: Math.min(count, limit),
-        limit,
+        count: soloOpponentCount(count),
+        // Undefined lets launch resolve a pending read. An explicit zero must win.
+        launchCount: count,
+        limit: MAX_SOLO_OPPONENTS,
         onChange: (value: number) => setManual({ key, count: value }),
     };
 }

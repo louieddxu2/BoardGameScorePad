@@ -1,3 +1,4 @@
+import { MAX_SEATS } from '../../../utils/playerSeats';
 import StartTimeSelect from '../../shared/StartTimeSelect';
 import { VirtualOpponentCount, useSoloOpponents } from '../../VirtualOpponentCount';
 
@@ -39,7 +40,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
         return 4;
     };
 
-    const opponents = useSoloOpponents(template.id, 11);
+    const opponents = useSoloOpponents(template.id);
     const [playerCount, setPlayerCount] = useState(getInitialCount);
 
     // Options State
@@ -63,7 +64,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
     }, []);
 
     const handleStartClick = () => {
-        onStart(playerCount, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.count }) });
+        onStart(playerCount, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.launchCount }) });
     };
 
 
@@ -187,33 +188,28 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
 
                                     {/* Player Count Control */}
                                     <div className="flex items-center justify-center gap-2 w-full z-10">
-                                        {playerCount === 1 ? (
-                                            <div className="flex items-center w-24 gap-3">
-                                                <div className="relative w-9 h-9 shrink-0 flex items-center justify-center">
-                                                    <span className="relative text-xl font-black font-mono">1</span>
-                                                </div>
-                                                <VirtualOpponentCount {...opponents} />
-                                            </div>
-                                        ) : (
-                                            <>
-                                                <button
-                                                    disabled={playerCount <= 1}
-                                                    onClick={() => setPlayerCount(c => Math.max(1, c - 1))}
-                                                    className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 border ${playerCount <= 1 ? 'opacity-20 cursor-not-allowed bg-surface-alt border-surface-border' : 'bg-status-danger/10 border-status-danger/30 text-status-danger hover:bg-status-danger/20'}`}
-                                                >
-                                                    <Minus size={20} strokeWidth={3} />
-                                                </button>
-
-                                                <div className="min-w-[2rem] flex flex-col items-center justify-center">
-                                                    <span className="text-3xl font-black font-mono modal-title leading-none tracking-tighter">{playerCount}</span>
-                                                    <span className="text-[9px] text-txt-muted uppercase font-bold">{t('player_unit')}</span>
-                                                </div>
-                                            </>
-                                        )}
                                         <button
-                                            disabled={playerCount >= 12}
-                                            onClick={() => setPlayerCount(c => Math.min(12, c + 1))}
-                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 border ${playerCount >= 12 ? 'opacity-20 cursor-not-allowed bg-surface-alt border-surface-border' : 'bg-status-success/10 border-status-success/30 text-status-success hover:bg-status-success/20'}`}
+                                            disabled={playerCount <= 1}
+                                            onClick={() => setPlayerCount(c => Math.max(1, c - 1))}
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 border ${playerCount <= 1 ? 'opacity-20 cursor-not-allowed bg-surface-alt border-surface-border' : 'bg-status-danger/10 border-status-danger/30 text-status-danger hover:bg-status-danger/20'}`}
+                                        >
+                                            <Minus size={20} strokeWidth={3} />
+                                        </button>
+                                        <div className="flex items-center justify-center gap-2 min-w-[4rem]">
+                                            <div className="flex flex-col items-center">
+                                                <span className="text-3xl font-black font-mono modal-title leading-none">{playerCount}</span>
+                                                <span className="text-[9px] text-txt-muted uppercase font-bold">{t('player_unit')}</span>
+                                            </div>
+                                            {playerCount === 1 && (
+                                                <div className="flex w-10">
+                                                    <VirtualOpponentCount {...opponents} />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <button
+                                            disabled={playerCount >= MAX_SEATS}
+                                            onClick={() => setPlayerCount(c => Math.min(MAX_SEATS, c + 1))}
+                                            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 border ${playerCount >= MAX_SEATS ? 'opacity-20 cursor-not-allowed bg-surface-alt border-surface-border' : 'bg-status-success/10 border-status-success/30 text-status-success hover:bg-status-success/20'}`}
                                         >
                                             <Plus size={20} strokeWidth={3} />
                                         </button>
@@ -289,29 +285,27 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
                                 <div className="w-full max-w-[200px] flex flex-col items-center gap-1 z-10">
                                     <span className="text-xs text-txt-muted font-bold uppercase tracking-widest">{t('setup_players')}</span>
                                     <div className="flex items-center justify-between w-full modal-bg-elevated p-1 border border-surface-border rounded-xl">
-                                        {playerCount === 1 ? (
-                                            <div className="flex items-center w-24 gap-3">
-                                                <div className="relative w-9 h-9 shrink-0 flex items-center justify-center">
-                                                    <span className="relative text-xl font-black font-mono">1</span>
-                                                </div>
-                                                <VirtualOpponentCount {...opponents} />
-                                            </div>
-                                        ) : (
-                                            <>
-                                                <button
-                                                    disabled={playerCount <= 1}
-                                                    onClick={() => setPlayerCount(c => Math.max(1, c - 1))}
-                                                    className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all active:scale-95 ${playerCount <= 1 ? 'opacity-20 cursor-not-allowed' : 'bg-status-danger/10 text-status-danger hover:bg-status-danger/20'}`}
-                                                >
-                                                    <Minus size={20} />
-                                                </button>
-                                                <span className="text-3xl font-black font-mono modal-title leading-none">{playerCount}</span>
-                                            </>
-                                        )}
                                         <button
-                                            disabled={playerCount >= 12}
-                                            onClick={() => setPlayerCount(c => Math.min(12, c + 1))}
-                                            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all active:scale-95 ${playerCount >= 12 ? 'opacity-20 cursor-not-allowed' : 'bg-status-success/10 text-status-success hover:bg-status-success/20'}`}
+                                            disabled={playerCount <= 1}
+                                            onClick={() => setPlayerCount(c => Math.max(1, c - 1))}
+                                            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all active:scale-95 ${playerCount <= 1 ? 'opacity-20 cursor-not-allowed' : 'bg-status-danger/10 text-status-danger hover:bg-status-danger/20'}`}
+                                        >
+                                            <Minus size={20} />
+                                        </button>
+                                        <div className="flex items-center justify-center gap-2 min-w-[5rem]">
+                                            <div className="flex flex-col items-center">
+                                                <span className="text-3xl font-black font-mono modal-title leading-none">{playerCount}</span>
+                                            </div>
+                                            {playerCount === 1 && (
+                                                <div className="flex w-10">
+                                                    <VirtualOpponentCount {...opponents} />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <button
+                                            disabled={playerCount >= MAX_SEATS}
+                                            onClick={() => setPlayerCount(c => Math.min(MAX_SEATS, c + 1))}
+                                            className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all active:scale-95 ${playerCount >= MAX_SEATS ? 'opacity-20 cursor-not-allowed' : 'bg-status-success/10 text-status-success hover:bg-status-success/20'}`}
                                         >
                                             <Plus size={20} />
                                         </button>

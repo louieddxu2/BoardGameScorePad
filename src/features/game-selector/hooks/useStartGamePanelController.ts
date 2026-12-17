@@ -90,7 +90,7 @@ export const useStartGamePanelController = ({
         return processedOptions[0] || null;
     }, [processedOptions, userSelectedUid]);
 
-    const opponents = useSoloOpponents(dockedItem?.templateId ?? dockedItem?.uid, 19);
+    const opponents = useSoloOpponents(dockedItem?.templateId ?? dockedItem?.uid);
 
     // --- UI Effects ---
 
@@ -162,7 +162,7 @@ export const useStartGamePanelController = ({
 
     const handleStart = () => {
         if (dockedItem) {
-            onStart(dockedItem, playerCount, location, locationId, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.count }) });
+            onStart(dockedItem, playerCount, location, locationId, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.launchCount }) });
         }
     };
 

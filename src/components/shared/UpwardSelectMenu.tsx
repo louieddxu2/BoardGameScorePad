@@ -41,6 +41,8 @@ const UpwardSelectMenu = <T extends string>({
   return (
     <>
       <div
+        onMouseDown={event => event.stopPropagation()}
+        onTouchStart={event => event.stopPropagation()}
         className="fixed inset-0 pointer-events-auto"
         style={{ zIndex: backdropZIndex }}
         onClick={(event) => {
@@ -50,6 +52,8 @@ const UpwardSelectMenu = <T extends string>({
       />
       <div
         ref={listRef}
+        onMouseDown={event => event.stopPropagation()}
+        onTouchStart={event => event.stopPropagation()}
         className={`fixed bg-surface-bg border border-surface-border rounded-xl shadow-ui-floating overflow-hidden max-h-[50vh] overflow-y-auto overscroll-contain no-scrollbar flex flex-col animate-in zoom-in-95 ${anchor.top === undefined ? 'slide-in-from-bottom-2' : 'slide-in-from-top-2'} duration-200 pointer-events-auto`}
         style={{
           ...(anchor.top === undefined ? { bottom: `${anchor.bottom + 8}px` } : { top: `${anchor.top + 8}px` }),

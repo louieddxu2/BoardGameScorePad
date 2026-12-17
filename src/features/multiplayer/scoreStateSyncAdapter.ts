@@ -1,3 +1,4 @@
+import { sessionForPeers } from './sessionBootstrap';
 import { GameSession, GameTemplate, MultiplayerRoomRecord } from '../../types';
 import {
   MULTIPLAYER_PROTOCOL_VERSION,
@@ -58,7 +59,7 @@ export const createScoreStateSyncItem = ({ room, template, session, revision, ex
   id: session.id,
   version: revision,
   meta: { kind: 'score-state' },
-  payload: serializePayload({ room, template, session, revision, exportedAt }),
+  payload: serializePayload({ room, template, session: sessionForPeers(session), revision, exportedAt }),
 });
 
 export const readSyncItemPayload = async (blob: Blob): Promise<string> => {
@@ -146,7 +147,7 @@ export const createScoreStateSyncAdapter = (options: {
         if (!active || !session || !template) return null;
         const completedAt = room.completedAt ?? room.updatedAt;
         const finalSession: GameSession = {
-          ...session,
+          ...sessionForPeers(session),
           status: 'completed',
           lastUpdatedAt: completedAt,
         };

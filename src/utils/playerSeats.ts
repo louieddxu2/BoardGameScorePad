@@ -1,5 +1,12 @@
 import type { Player } from '../types';
 
+export const MAX_SEATS = 20;
+export const MAX_SOLO_OPPONENTS = MAX_SEATS - 1;
+
+export const soloOpponentCount = (count = 0) =>
+    Number.isFinite(count) ? Math.min(MAX_SOLO_OPPONENTS, Math.max(0, Math.trunc(count))) : 0;
+
+
 /**
  * A game's `players` are its scoring seats. Some may be virtual opponents, so seats and people differ:
  * - colors, turn order, scores and winners work on every seat;

@@ -1,3 +1,4 @@
+import { MAX_SEATS } from '../../../utils/playerSeats';
 import StartTimeSelect from '../../../components/shared/StartTimeSelect';
 import { VirtualOpponentCount, useSoloOpponents } from '../../../components/VirtualOpponentCount';
 import React from 'react';
@@ -196,7 +197,7 @@ export const GameLaunchDashboard: React.FC<GameLaunchDashboardProps> = ({
                         </>
                     )}
                     <button
-                        onClick={() => setPlayerCount(Math.min(20, playerCount + 1))}
+                        onClick={() => setPlayerCount(Math.min(MAX_SEATS, playerCount + 1))}
                         className={`w-9 h-9 flex items-center justify-center bg-brand-primary/10 text-brand-primary rounded-lg active:scale-95 transition-transform border border-brand-primary/20 hover:bg-brand-primary/20 relative z-10 shrink-0 ${isPlayerCountManual ? 'opacity-80' : ''}`}
                     >
                         <Plus size={16} />

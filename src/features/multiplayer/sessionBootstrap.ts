@@ -1,3 +1,4 @@
+import { toHistoryPlayers } from '../../utils/playerSeats';
 import { GameSession, GameTemplate } from '../../types';
 import { calculateScoreSession } from '../../utils/sessionScoring';
 import { isOfficialTemplateId, localOfficialVersion } from '../official-boards/officialBoards';
@@ -28,6 +29,11 @@ export const getTemplateVersion = (template: Pick<GameTemplate, 'createdAt' | 'u
   return template.updatedAt ?? template.createdAt;
 };
 
+export const sessionForPeers = (session: GameSession): GameSession =>
+  session.players.some(player => player.humanIdentity)
+    ? { ...session, players: toHistoryPlayers(session.players) }
+    : session;
+
 export const createSessionBootstrapPackage = (options: {
   room: MultiplayerRoomInfo;
   template: GameTemplate;
@@ -40,7 +46,7 @@ export const createSessionBootstrapPackage = (options: {
     version: MULTIPLAYER_PROTOCOL_VERSION,
     room: cloneJson(options.room),
     template: cloneJson(options.template),
-    session: cloneJson(options.session),
+    session: cloneJson(sessionForPeers(options.session)),
     revision: options.revision,
     exportedAt: now(),
   };

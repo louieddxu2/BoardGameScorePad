@@ -204,6 +204,19 @@ describe('useSessionManager', () => {
     expect(hoisted.templatePrefStore.get(template.id)?.lastModeIds).toEqual(['a', 'b']);
   });
 
+  it('resolves a pending solo preference at launch but respects explicit zero and multiple humans', async () => {
+    const template: GameTemplate = { id: 'solo', name: 'Solo', columns: [], createdAt: 1 };
+    const getTemplate = async () => template;
+    const { result } = renderHook(() => useSessionManager({ getTemplate, activeSessions: [], isCloudEnabled: () => false, pinnedIds: [] }));
+    hoisted.templatePrefStore.set(template.id, { templateId: template.id, lastSoloOpponentCount: 13 });
+    await act(async () => { await result.current.startSession(template, 1, { opponentCount: undefined }); });
+    expect(result.current.currentSession?.players.filter(p => p.isVirtual)).toHaveLength(13);
+    await act(async () => { await result.current.startSession(template, 1, { opponentCount: 0 }); });
+    expect(result.current.currentSession?.players).toHaveLength(1);
+    await act(async () => { await result.current.startSession(template, 2); });
+    expect(result.current.currentSession?.players).toHaveLength(2);
+  });
+
   it('records the final player count only when saving to history and clears runtime state', async () => {
     const template: GameTemplate = {
       id: 'tpl_1',

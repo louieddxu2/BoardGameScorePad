@@ -124,12 +124,15 @@ export const useSessionManager = ({
         setSessionPlayerCount(playerCount);
         const scoringRule = options?.scoringRule || 'HIGHEST_WINS';
         let lastModeIds: string[] | undefined;
+        let opponentCount = options?.opponentCount;
         try {
             await db.transaction('rw', db.templatePrefs, async () => {
                 const preference = await db.templatePrefs.get(partialTemplate.id);
                 const sourceId = partialTemplate.sourceTemplateId;
                 const source = sourceId ? await db.templatePrefs.get(sourceId) : undefined;
-                lastModeIds = inheritTemplatePreference(preference, source).lastModeIds;
+                const remembered = inheritTemplatePreference(preference, source);
+                lastModeIds = remembered.lastModeIds;
+                if (playerCount === 1) opponentCount ??= remembered.lastSoloOpponentCount;
                 await db.templatePrefs.put({
                     ...preference,
                     templateId: partialTemplate.id,
@@ -153,7 +156,7 @@ export const useSessionManager = ({
             scoringRule,
             // Like the player count, a new play starts with the expansions of the last saved one.
             enabledModeIds: getStartModeIds(migratedTemplate.scoreboardModes, lastModeIds),
-            opponentCount: options?.opponentCount,
+            opponentCount,
             startTimeStr: options?.startTimeStr,
             location: options?.location,
             locationId: options?.locationId,

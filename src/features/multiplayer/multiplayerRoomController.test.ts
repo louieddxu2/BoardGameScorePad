@@ -5,7 +5,7 @@ import { applyTemplateToSession } from '../../utils/sessionTemplateUpdate';
 import { createMultiplayerHostSession, createMultiplayerPlayerSessionFromBootstrap } from './multiplayerSession';
 import { createMultiplayerRoomController, createMultiplayerPlayerRoomController } from './multiplayerRoomController';
 import { MultiplayerDeliveryStore } from './multiplayerDeliveryStore';
-import { readSyncItemPayload, SyncItem } from './scoreStateSyncAdapter';
+import { createScoreStateSyncItem, readSyncItemPayload, SyncItem } from './scoreStateSyncAdapter';
 
 const column: ScoreColumn = { id: 'points', name: 'Points', formula: 'a1', inputType: 'keypad', isScoring: true, rounding: 'none' };
 const template: GameTemplate = { id: 'template-1', name: 'Template', columns: [column], createdAt: 1, updatedAt: 1 };
@@ -25,6 +25,39 @@ const createDeliveryStore = (): MultiplayerDeliveryStore => {
 };
 
 describe('multiplayer room controller', () => {
+  it('sends only the opponent while the host can restore the original person', async () => {
+    const bot = { ...player, id: 'p2', name: 'Bot', isVirtual: true,
+      humanIdentity: { name: 'Previous', linkedPlayerId: 'private-link' } };
+    const local = { ...session, players: [player, bot] };
+    const host = createMultiplayerHostSession({ roomId: 'room-1', hostDeviceId: 'host', template, session: local });
+    const bootstrap = host.createBootstrapMessage().package;
+    expect(bootstrap.session.players[1]).not.toHaveProperty('humanIdentity');
+    const item = createScoreStateSyncItem({ ...bootstrap, session: local });
+    expect(await readSyncItemPayload(item.payload)).not.toContain('private-link');
+    const broadcastMessage = vi.fn(() => true);
+    const reply = vi.fn(() => true);
+    const controller = createMultiplayerRoomController({ role: 'host', hostSession: host, deliveryStore: createDeliveryStore(),
+      snapshotStore: { putSession: async () => undefined, updateRoomRevision: async () => undefined },
+      transport: { sendToHost: () => false, sendToConnection: reply, broadcastMessage, broadcastLocalChanges: async () => undefined },
+    });
+    const connection = {};
+    await controller.receive({ type: 'room:claim-player', roomId: 'room-1', sessionId: session.id, deviceId: 'guest', playerId: 'p1' }, connection);
+    await controller.receive({ type: 'score:valuePatch', roomId: 'room-1', sessionId: session.id,
+      opId: 'op', deviceId: 'guest', sequence: 1, updatedAt: 20,
+      patch: { actor: { role: 'player', playerId: 'p1' }, targetPlayerId: 'p1', colId: 'points', scoreValue: { parts: [3] } },
+    }, connection);
+    expect(JSON.stringify(reply.mock.calls)).toContain('score:patch-result');
+    expect(JSON.stringify(reply.mock.calls)).not.toContain('private-link');
+    expect(JSON.stringify(broadcastMessage.mock.calls)).toContain('Bot');
+    expect(JSON.stringify(broadcastMessage.mock.calls)).not.toContain('private-link');
+    expect(host.session.players[1].humanIdentity).toEqual(bot.humanIdentity);
+    await controller.releaseConnection(connection);
+    await controller.complete();
+    expect(JSON.stringify(broadcastMessage.mock.calls)).toContain('session:completed');
+    expect(JSON.stringify(broadcastMessage.mock.calls)).not.toContain('private-link');
+    controller.stop();
+  });
+
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
   it('cancels queued host edits, patches and completion after deletion without recreating the session', async () => {
     const host = createMultiplayerHostSession({ roomId: 'room-1', hostDeviceId: 'host', template, session });

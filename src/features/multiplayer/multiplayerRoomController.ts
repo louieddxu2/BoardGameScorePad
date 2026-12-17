@@ -1,3 +1,4 @@
+import { sessionForPeers } from './sessionBootstrap';
 import { GameSession, GameTemplate } from '../../types';
 import { createTemplateSelectionMigration } from '../../utils/sessionTemplateUpdate';
 import { MultiplayerHostSession } from './multiplayerSession';
@@ -73,8 +74,12 @@ export const createMultiplayerRoomController = (options: {
       options.transport.closeConnection?.(existingConnection);
     }
   };
+  // Keep host persistence intact. Only the transport gets a redacted snapshot.
+  const forPeers = (snapshot: SessionSnapshotMessage) => ({
+    ...snapshot, session: sessionForPeers(snapshot.session),
+  });
   const broadcastSnapshot = (snapshot: SessionSnapshotMessage, exceptConnection?: unknown) => {
-    options.transport.broadcastMessage?.(snapshot, exceptConnection);
+    options.transport.broadcastMessage?.(forPeers(snapshot), exceptConnection);
   };
   let completionWaiter: { roomId: string; sessionId: string; pendingDeviceIds: Set<string>; resolve: () => void } | null = null;
   let completionPromise: Promise<import('./protocol').SessionCompletedMessage> | null = null;
@@ -135,7 +140,7 @@ export const createMultiplayerRoomController = (options: {
     if (completionWaiter.pendingDeviceIds.size === 0) completionWaiter.resolve();
   };
   const makeResult = (message: Pick<ScoreValuePatchMessage, 'roomId' | 'sessionId' | 'opId'>, accepted: boolean, snapshot?: SessionSnapshotMessage, reason?: string): ScorePatchResultMessage => accepted
-    ? { type: 'score:patch-result', roomId: message.roomId, sessionId: message.sessionId, opId: message.opId, accepted: true, snapshot: snapshot! }
+    ? { type: 'score:patch-result', roomId: message.roomId, sessionId: message.sessionId, opId: message.opId, accepted: true, snapshot: forPeers(snapshot!) }
     : { type: 'score:patch-result', roomId: message.roomId, sessionId: message.sessionId, opId: message.opId, accepted: false, reason: reason ?? 'rejected' };
 
   const receiveOne = async (message: unknown, connection: unknown) => {
@@ -288,7 +293,7 @@ export const createMultiplayerRoomController = (options: {
           if (pendingDeviceIds.size === 0) resolve();
           else completionTimeout = window.setTimeout(resolve, 1000);
         });
-        options.transport.broadcastMessage?.(message);
+        options.transport.broadcastMessage?.({ ...message, finalSession: sessionForPeers(message.finalSession) });
         return { message, acknowledged, completionTimeout };
       }).then(async ({ message, acknowledged, completionTimeout }) => {
         await acknowledged;

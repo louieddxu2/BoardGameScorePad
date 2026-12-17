@@ -1,4 +1,4 @@
-import { countHumans, opponentName, toHistoryPlayers } from '../utils/playerSeats';
+import { countHumans, soloOpponentCount, opponentName, toHistoryPlayers } from '../utils/playerSeats';
 import type { GameSession, GameTemplate, HistoryRecord, Player, ScoringRule } from '../types';
 import { COLORS } from '../colors';
 import { generateId } from '../utils/idGenerator';
@@ -57,7 +57,7 @@ export function createNewSession(template: GameTemplate, playerCount: number, de
         bggId: template.bggId,
         startTime: parseStartTime(options.startTimeStr),
         lastUpdatedAt: Date.now(),
-        players: createDefaultPlayers(template, playerCount + (playerCount === 1 ? options.opponentCount ?? 0 : 0), defaultName)
+        players: createDefaultPlayers(template, playerCount + (playerCount === 1 ? soloOpponentCount(options.opponentCount) : 0), defaultName)
             .map((player, index) => index < playerCount ? player : {
                 ...player, isVirtual: true, name: opponentName(index),
             }),

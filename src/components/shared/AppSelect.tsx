@@ -37,7 +37,11 @@ export function ChoiceMenu<T extends string>({ trigger, options, value, onChange
     trigger: HTMLButtonElement;
     onClose: () => void;
 }) {
-    const { zIndex, order } = useModalBackHandler(true, onClose, 'app-select');
+    // Register on the open transition, after StrictMode has replayed mount effects.
+    // Otherwise its simulated unmount navigates back into the parent search panel.
+    const [mounted, setMounted] = useState(false);
+    useLayoutEffect(() => setMounted(true), []);
+    const { zIndex, order } = useModalBackHandler(mounted, onClose, 'app-select', { immediate: true });
     const selectedIndex = Math.max(0, options.findIndex(item => item.value === value));
     const list = useRef<HTMLDivElement>(null);
     const count = options.length;

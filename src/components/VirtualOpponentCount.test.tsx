@@ -1,12 +1,13 @@
 import 'fake-indexeddb/auto';
 import { fireEvent, render, waitFor } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { StrictMode } from 'react';
+import { expect, it, vi } from 'vitest';
 import { LanguageContext } from '../i18n';
 import { db } from '../db';
 import { useSoloOpponents, VirtualOpponentCount } from './VirtualOpponentCount';
 
 function Panel({ id }: { id: string }) {
-    const opponents = useSoloOpponents(id, 19);
+    const opponents = useSoloOpponents(id);
     return (
         <LanguageContext.Provider value={{ language: 'zh-TW', setLanguage: () => {} }}>
             <VirtualOpponentCount {...opponents} />
@@ -60,4 +61,34 @@ it('defaults to zero, scopes remembered opponents by board and respects manual z
     expect(select.textContent).toBe('3');
     view.unmount();
     await db.templatePrefs.delete('solo');
+});
+
+it('keeps touches on the menu and its backdrop inside the quick search flow', () => {
+    const view = render(<StrictMode><Panel id="quick" /></StrictMode>);
+    const back = vi.spyOn(window.history, 'back');
+    const trigger = view.getByRole('button');
+    let outsideCount = 0;
+    const count = () => { outsideCount++; };
+    document.addEventListener('touchstart', count);
+    document.addEventListener('mousedown', count);
+    try {
+        fireEvent.click(trigger);
+        expect(back).not.toHaveBeenCalled();
+        const option = view.getByRole('button', { name: '19' });
+        const backdrop = option.parentElement!.previousElementSibling!;
+        for (const el of [option, backdrop]) {
+            fireEvent.touchStart(el);
+            fireEvent.mouseDown(el);
+        }
+        fireEvent.click(backdrop);
+        expect(outsideCount).toBe(0);
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        expect(trigger.textContent).toBe('0');
+    } finally {
+        back.mockRestore();
+        document.removeEventListener('touchstart', count);
+        document.removeEventListener('mousedown', count);
+        view.unmount();
+    }
 });
