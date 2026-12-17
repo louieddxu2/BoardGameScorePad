@@ -64,7 +64,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
     }, []);
 
     const handleStartClick = () => {
-        onStart(playerCount, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.launchCount }) });
+        onStart(playerCount, { startTimeStr, scoringRule, ...(playerCount === 1 && { opponentCount: opponents.count }) });
     };
 
 

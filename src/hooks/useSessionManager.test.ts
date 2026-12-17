@@ -204,13 +204,19 @@ describe('useSessionManager', () => {
     expect(hoisted.templatePrefStore.get(template.id)?.lastModeIds).toEqual(['a', 'b']);
   });
 
-  it('resolves a pending solo preference at launch but respects explicit zero and multiple humans', async () => {
+  it('ignores old opponent preferences and only applies explicit opponents to this play', async () => {
     const template: GameTemplate = { id: 'solo', name: 'Solo', columns: [], createdAt: 1 };
     const getTemplate = async () => template;
     const { result } = renderHook(() => useSessionManager({ getTemplate, activeSessions: [], isCloudEnabled: () => false, pinnedIds: [] }));
     hoisted.templatePrefStore.set(template.id, { templateId: template.id, lastSoloOpponentCount: 13 });
     await act(async () => { await result.current.startSession(template, 1, { opponentCount: undefined }); });
-    expect(result.current.currentSession?.players.filter(p => p.isVirtual)).toHaveLength(13);
+    expect(result.current.currentSession?.players).toHaveLength(1);
+    await act(async () => { await result.current.startSession(template, 1, { opponentCount: 2 }); });
+    expect(result.current.currentSession?.players.filter(p => p.isVirtual)).toHaveLength(2);
+    await act(async () => { await result.current.saveToHistory('Office'); });
+    expect(hoisted.templatePrefStore.get(template.id)?.lastPlayerCount).toBe(1);
+    await act(async () => { await result.current.startSession(template, 1); });
+    expect(result.current.currentSession?.players).toHaveLength(1);
     await act(async () => { await result.current.startSession(template, 1, { opponentCount: 0 }); });
     expect(result.current.currentSession?.players).toHaveLength(1);
     await act(async () => { await result.current.startSession(template, 2); });

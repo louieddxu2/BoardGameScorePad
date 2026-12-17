@@ -147,8 +147,6 @@ export interface TemplatePreference {
   templateId: string;
   /** 最近一次成功加入歷史紀錄時的實際玩家人數。 */
   lastPlayerCount?: number;
-  /** Most recent saved solo game, including zero opponents. */
-  lastSoloOpponentCount?: number;
   /** 最近一次成功加入歷史紀錄時開啟的擴充；新局會沿用。 */
   lastModeIds?: string[];
   defaultScoringRule?: ScoringRule;

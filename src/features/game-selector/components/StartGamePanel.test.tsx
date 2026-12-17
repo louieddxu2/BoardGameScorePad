@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LanguageContext } from '../../../i18n';
 import type { GameOption, OfficialBoardLaunchStatus } from '../types';
+import { useStartGamePanelController } from '../hooks/useStartGamePanelController';
 import StartGamePanel from './StartGamePanel';
 
 vi.mock('../../recommendation/RecommendationService', () => ({
@@ -10,6 +11,29 @@ vi.mock('../../recommendation/RecommendationService', () => ({
         getSuggestedPlayerCounts: async () => [],
     },
 }));
+
+it('keeps the choice through count changes but resets it for a different new game', () => {
+    const options: GameOption[] = [];
+    const onStart = vi.fn();
+    const { result, rerender } = renderHook((searchQuery: string) =>
+        useStartGamePanelController({ options, onStart, isSearching: true, searchQuery }), {
+        initialProps: 'Alpha',
+        wrapper: ({ children }) => (
+            <LanguageContext.Provider value={{ language: 'en', setLanguage: vi.fn() }}>
+                {children}
+            </LanguageContext.Provider>
+        ),
+    });
+    act(() => result.current.setPlayerCount(1));
+    act(() => result.current.opponents.onChange(3));
+    act(() => result.current.setPlayerCount(2));
+    act(() => result.current.setPlayerCount(1));
+    expect(result.current.opponents.count).toBe(3);
+    rerender('Beta');
+    act(() => result.current.handleStart());
+    expect(onStart.mock.calls[0][0].displayName).toBe('Beta');
+    expect(onStart.mock.calls[0][4].opponentCount).toBe(0);
+});
 
 const localBoard: GameOption = {
     uid: 'local-board',
