@@ -6,7 +6,7 @@ import { migrateTemplate } from './dataMigration';
 import { calculatePlayerTotal, getAutoColumnError } from './scoring';
 import { getStartModeIds, isScoreboardModes, resolveScoreboardModes } from './scoreboardModes';
 
-const [harmonies, parking, agricola, akropolis, trail, cats] = drafts.map((entry, i) =>
+const [harmonies, parking, agricola, akropolis, trail, cats, arnak, trickerion] = drafts.map((entry, i) =>
     migrateTemplate({ ...entry, id: String(i), createdAt: 1 }));
 const active = (board: GameTemplate, ids = getStartModeIds(board.scoreboardModes)) =>
     resolveScoreboardModes(board, ids).template;
@@ -23,7 +23,7 @@ function scores(board: GameTemplate, inputs: Record<string, number[]>[]) {
 }
 
 describe('Traditional Chinese grouped scoreboards', () => {
-    it.each([harmonies, parking, agricola, akropolis, trail, cats])('resolves all module combinations in $name', board => {
+    it.each([harmonies, parking, agricola, akropolis, trail, cats, arnak, trickerion])('resolves all module combinations in $name', board => {
         const config = board.scoreboardModes!;
         expect(isScoreboardModes(config, board.columns)).toBe(true);
         for (let mask = 0; mask < 2 ** config.options.length; mask++) {
@@ -102,5 +102,38 @@ describe('Traditional Chinese grouped scoreboards', () => {
             個人課題卡: [n], '第 1 色': [1], '第 2 色': [2], '第 3 色': [3],
             '第 4 色': [4], '第 5 色': [5], 妹妹課題: [2],
         })))).toEqual([-1, 0, 1]);
+    });
+
+    it('uses the selected temple values and scores research tokens and idols once', () => {
+        const base = active(arnak);
+        const owl = active(arnak, ['owl']);
+        for (const [board, values] of [[base, [2, 6, 11]], [owl, [1, 5, 10]]] as const) {
+            expect(board.columns.find(c => c.name === '神廟板塊')?.quickActions?.map(q => q.value)).toEqual(values);
+        }
+        expect(scores(base, [{ 放大鏡: [11], 筆記本: [3], 神廟板塊: [6, 2], 神像: [4], 空神像槽: [2, 1], 守護者: [2] }])).toEqual([47]);
+        expect(scores(owl, [{ 提燈: [7], 神廟板塊: [5, 1] }])).toEqual([13]);
+        expect(scores(active(arnak, ['spider']), [{ 祭壇黑石板: [3], 每片扣分: [2], 祭壇獎勵: [4, 3] }])).toEqual([1]);
+    });
+
+    it('switches crew, assignment and shard scoring and caps each resource independently', () => {
+        expect(scores(active(trickerion), [{ 目前聲望: [42], 學徒: [2], 專家: [1], 剩餘金幣: [8], 碎片: [3] }])).toEqual([54]);
+        const dark = active(trickerion, ['dark']);
+        expect(dark.columns.some(c => ['學徒', '專家'].includes(c.name))).toBe(false);
+        expect(scores(dark, [{ 剩餘金幣: [63], 碎片: [22], 剩餘特殊指派卡: [11], 三級魔術獎勵: [14, 12] }])).toEqual([86]);
+        for (const id of ['power', 'both']) {
+            expect(active(trickerion, [id]).columns.some(c => c.name === '碎片')).toBe(false);
+        }
+    });
+
+    it('awards the lowest tied Academy rank for two through four players', () => {
+        for (const id of ['academy', 'both']) {
+            const board = active(trickerion, [id]);
+            const flags = (...counts: number[]) => scores(board, counts.map(n => ({ 學院旗幟: [n] })));
+            expect(flags(1, 0)).toEqual([8, 0]);
+            expect(flags(2, 2)).toEqual([0, 0]);
+            expect(flags(3, 2, 0)).toEqual([12, 6, 0]);
+            expect(flags(3, 3, 2, 1)).toEqual([10, 10, 5, 0]);
+            expect(flags(1, 0, 0, 0)).toEqual([15, 0, 0, 0]);
+        }
     });
 });
