@@ -366,1174 +366,1038 @@
     }
   },
   {
-    "name": "多米諾王國",
-    "bggId": "204583",
-    "description": "中央城堡加 10 分，完全拼滿加 5 分。兩種變體可任選或並用。",
-    "defaultScoringRule": "HIGHEST_WINS",
+    "name": "農家樂",
+    "bggId": "31260",
+    "description": "泥沼農夫按一般與臥病人數分別點選。馬匹為零扣 1 分，森林與泥沼不算空地。",
     "columns": [
       {
-        "id": "a56e8aed-2558-4428-bfeb-e60e0a73f737",
-        "name": "麥田",
+        "id": "fields",
+        "name": "田地\n板塊",
+        "isScoring": true,
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 3,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 5,
+            "score": 4,
+            "isLinear": false
+          }
+        ],
+        "inputType": "keypad",
+        "unit": "塊",
+        "rounding": "none"
+      },
+      {
+        "id": "pastures",
+        "name": "牧場",
+        "isScoring": true,
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 3,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "score": 4,
+            "isLinear": false
+          }
+        ],
+        "inputType": "keypad",
+        "unit": "個",
+        "rounding": "none"
+      },
+      {
+        "id": "grain",
+        "name": "麥子",
         "color": "#facc15",
         "isScoring": true,
-        "formula": "(a1×a2)+next",
-        "inputType": "keypad",
-        "subUnits": [
-          "格",
-          "分"
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 6,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 8,
+            "score": 4,
+            "isLinear": false
+          }
         ],
-        "rounding": "none",
-        "showPartsInGrid": "parts_only",
-        "displayMode": "row",
-        "isAuto": false
+        "inputType": "keypad",
+        "unit": "份",
+        "rounding": "none"
       },
       {
-        "id": "2a6f894d-81ef-45d4-9596-4aea43cd6cc7",
-        "name": "草地",
-        "color": "#14b8a6",
+        "id": "veg",
+        "name": "蔬菜",
+        "color": "#ef4444",
         "isScoring": true,
-        "formula": "(a1×a2)+next",
-        "inputType": "keypad",
-        "subUnits": [
-          "格",
-          "分"
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 3,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "score": 4,
+            "isLinear": false
+          }
         ],
-        "rounding": "none",
-        "displayMode": "row",
-        "isAuto": false
+        "inputType": "keypad",
+        "unit": "份",
+        "rounding": "none"
       },
       {
-        "id": "95cbbc32-f5f5-42c0-b7a5-4da760d24ea0",
-        "name": "沼澤",
-        "color": "#fed7aa",
+        "id": "d2e9808f-4d08-4e31-8790-8c878951d3e9",
+        "name": "羊",
         "isScoring": true,
-        "formula": "(a1×a2)+next",
-        "inputType": "keypad",
-        "subUnits": [
-          "格",
-          "分"
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 6,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 8,
+            "score": 4,
+            "isLinear": false
+          }
         ],
-        "rounding": "none",
-        "displayMode": "row",
-        "isAuto": false
+        "inputType": "keypad",
+        "unit": "隻",
+        "rounding": "none"
       },
       {
-        "id": "cc0548b8-0238-4706-86f5-f3ac7cde2b3b",
-        "name": "海洋",
-        "color": "#3b82f6",
-        "isScoring": true,
-        "formula": "(a1×a2)+next",
-        "inputType": "keypad",
-        "subUnits": [
-          "格",
-          "分"
-        ],
-        "rounding": "none",
-        "displayMode": "row",
-        "isAuto": false
-      },
-      {
-        "id": "6fd129ab-7e59-4be9-943c-9779769508b7",
-        "name": "森林",
-        "color": "#10b981",
-        "isScoring": true,
-        "formula": "(a1×a2)+next",
-        "inputType": "keypad",
-        "subUnits": [
-          "格",
-          "分"
-        ],
-        "rounding": "none",
-        "displayMode": "row",
-        "isAuto": false
-      },
-      {
-        "id": "e6a73f3b-9a8f-4c0a-b4a2-39fd6afe29f2",
-        "name": "礦坑",
+        "id": "boar",
+        "name": "野豬",
         "color": "#1f2937",
         "isScoring": true,
-        "formula": "(a1×a2)+next",
-        "inputType": "keypad",
-        "subUnits": [
-          "格",
-          "分"
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 3,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 5,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 7,
+            "score": 4,
+            "isLinear": false
+          }
         ],
+        "inputType": "keypad",
+        "unit": "隻",
+        "rounding": "none"
+      },
+      {
+        "id": "cattle",
+        "name": "牛",
+        "color": "#a16207",
+        "isScoring": true,
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": -1,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 6,
+            "score": 4,
+            "isLinear": false
+          }
+        ],
+        "inputType": "keypad",
+        "unit": "隻",
+        "rounding": "none"
+      },
+      {
+        "id": "02e680ab-211d-437d-bc54-900535e8119f",
+        "name": "圈地內\n馬廄",
+        "isScoring": true,
+        "formula": "f1(a1)",
+        "f1": [
+          {
+            "min": 0,
+            "max": "next",
+            "score": 0,
+            "isLinear": false
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 3,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 4,
+            "score": 4,
+            "isLinear": false
+          }
+        ],
+        "inputType": "keypad",
+        "unit": "個",
+        "rounding": "none"
+      },
+      {
+        "id": "unused",
+        "name": "空地扣分",
+        "isScoring": true,
+        "formula": "a1×c1",
+        "constants": {
+          "c1": -1
+        },
+        "inputType": "keypad",
+        "unit": "格",
+        "rounding": "none"
+      },
+      {
+        "id": "house_clay",
+        "name": "磚屋",
+        "color": "#f59e0b",
+        "isScoring": true,
+        "formula": "a1",
+        "inputType": "keypad",
+        "unit": "間",
+        "rounding": "none"
+      },
+      {
+        "id": "house_stone",
+        "name": "石屋",
+        "color": "#6b7280",
+        "isScoring": true,
+        "formula": "a1×c1",
+        "constants": {
+          "c1": 2
+        },
+        "inputType": "keypad",
+        "unit": "間",
+        "rounding": "none"
+      },
+      {
+        "id": "dev_cards",
+        "name": "發展卡\n分數",
+        "color": "#ef4444",
+        "isScoring": true,
+        "formula": "a1+next",
+        "inputType": "keypad",
+        "unit": "分",
         "rounding": "none",
-        "displayMode": "row",
-        "isAuto": false
+        "showPartsInGrid": false
+      },
+      {
+        "id": "bonus_points",
+        "name": "紅利分數",
+        "color": "#f59e0b",
+        "isScoring": true,
+        "formula": "a1+next",
+        "inputType": "keypad",
+        "unit": "分",
+        "rounding": "none",
+        "showPartsInGrid": false
       }
     ],
     "scoreboardModes": {
       "options": [
         {
-          "id": "k-center",
-          "name": "中央城堡",
-          "group": "變體",
-          "groupPick": 2
+          "id": "ag-base",
+          "name": "基本版",
+          "group": "家庭成員",
+          "inBase": true
         },
         {
-          "id": "k-full",
-          "name": "完全拼滿",
-          "group": "變體",
-          "groupPick": 2
+          "id": "ag-moor",
+          "name": "泥沼農夫",
+          "group": "家庭成員"
         }
       ],
       "columns": [
         {
           "requiredModeIds": [
-            "k-center"
+            "ag-base"
           ],
           "column": {
-            "id": "8ee06f69-13ce-49d2-a6a6-ac6d3835b1c8",
-            "name": "中央\n城堡",
+            "id": "family",
+            "name": "家庭成員",
             "isScoring": true,
-            "formula": "a1",
-            "inputType": "clicker",
-            "quickActions": [
-              {
-                "id": "ad666063-0121-42bb-93f9-9fc919231a83",
-                "label": "符合",
-                "value": 10,
-                "isModifier": false
-              },
-              {
-                "id": "a3a68120-8ab5-45d6-a6e0-db0b5519950f",
-                "label": "未符合",
-                "value": 0,
-                "isModifier": false
-              }
-            ],
-            "rounding": "none",
-            "displayMode": "row"
+            "formula": "a1×c1",
+            "constants": {
+              "c1": 3
+            },
+            "inputType": "keypad",
+            "unit": "人",
+            "rounding": "none"
           }
         },
         {
           "requiredModeIds": [
-            "k-full"
+            "ag-moor"
           ],
           "column": {
-            "id": "7081b603-eb2d-4c0f-9850-08f993c3f0e6",
-            "name": "完全\n拼滿",
+            "id": "moorFamily",
+            "name": "家庭成員",
             "isScoring": true,
-            "formula": "a1",
+            "formula": "a1+next",
             "inputType": "clicker",
+            "unit": "分",
+            "rounding": "none",
+            "buttonGridColumns": 2,
             "quickActions": [
               {
-                "id": "ad666063-0121-42bb-93f9-9fc919231a83",
-                "label": "符合",
-                "value": 5,
-                "isModifier": false
+                "id": "healthy",
+                "label": "一般",
+                "value": 3,
+                "color": "#15803d"
               },
               {
-                "id": "a3a68120-8ab5-45d6-a6e0-db0b5519950f",
-                "label": "未符合",
-                "value": 0,
-                "isModifier": false
+                "id": "sick",
+                "label": "臥病",
+                "value": 1,
+                "color": "#d97706"
               }
-            ],
+            ]
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ag-moor"
+          ],
+          "column": {
+            "id": "horse",
+            "name": "馬",
+            "isScoring": true,
+            "inputType": "keypad",
+            "unit": "匹",
             "rounding": "none",
-            "displayMode": "row"
+            "formula": "f1(a1)",
+            "f1": [
+              {
+                "min": 0,
+                "max": "next",
+                "score": -1,
+                "isLinear": false
+              },
+              {
+                "min": 1,
+                "max": "next",
+                "score": 1,
+                "isLinear": false
+              },
+              {
+                "min": 2,
+                "score": 1,
+                "isLinear": true,
+                "unit": 1,
+                "unitScore": 1
+              }
+            ]
           }
         }
       ],
       "order": [
-        "a56e8aed-2558-4428-bfeb-e60e0a73f737",
-        "2a6f894d-81ef-45d4-9596-4aea43cd6cc7",
-        "95cbbc32-f5f5-42c0-b7a5-4da760d24ea0",
-        "cc0548b8-0238-4706-86f5-f3ac7cde2b3b",
-        "6fd129ab-7e59-4be9-943c-9779769508b7",
-        "e6a73f3b-9a8f-4c0a-b4a2-39fd6afe29f2",
-        "8ee06f69-13ce-49d2-a6a6-ac6d3835b1c8",
-        "7081b603-eb2d-4c0f-9850-08f993c3f0e6"
+        "fields",
+        "pastures",
+        "grain",
+        "veg",
+        "d2e9808f-4d08-4e31-8790-8c878951d3e9",
+        "boar",
+        "cattle",
+        "horse",
+        "02e680ab-211d-437d-bc54-900535e8119f",
+        "unused",
+        "family",
+        "moorFamily",
+        "house_clay",
+        "house_stone",
+        "dev_cards",
+        "bonus_points"
       ]
     }
   },
   {
-    "name": "展翅翱翔",
-    "bggId": "266192",
-    "description": "逐輪填達成數量，綠面依名次平分，藍面每輪最多 5 分。取消選面可直接填總分。花蜜填各棲地已花用的數量。",
+    "name": "雅典衛城",
+    "bggId": "357563",
+    "description": "選用變體時，總值填可計分街區的樓層值總和，另填其中符合加倍條件的值。住宅滿 10 自動加倍。",
     "columns": [
       {
-        "id": "02af08ae-718f-4d6e-9d87-95024d51fa20",
-        "name": "鳥類卡",
+        "id": "c12b9dfa-cbcc-4fac-ba63-aa24f077f23b",
+        "name": "住宅",
         "color": "#3b82f6",
         "isScoring": true,
-        "formula": "a1+next",
+        "formula": "a1×a2",
         "inputType": "keypad",
-        "rounding": "none",
-        "showPartsInGrid": false
+        "unit": "",
+        "subUnits": [
+          "星",
+          "樓層值"
+        ],
+        "rounding": "none"
       },
       {
-        "id": "8a432bf5-6819-4024-8a2f-511f708029b0",
-        "name": "獎勵卡",
+        "id": "143af403-bae9-44e5-8ae3-6662fca13451",
+        "name": "市場",
+        "color": "#facc15",
+        "isScoring": true,
+        "formula": "a1×a2",
+        "inputType": "keypad",
+        "unit": "",
+        "subUnits": [
+          "星",
+          "樓層值"
+        ],
+        "rounding": "none"
+      },
+      {
+        "id": "1b18b027-2467-49c2-92b9-6ec4dba477c8",
+        "name": "軍營",
+        "color": "#ef4444",
+        "isScoring": true,
+        "formula": "a1×a2",
+        "inputType": "keypad",
+        "unit": "",
+        "subUnits": [
+          "星",
+          "樓層值"
+        ],
+        "rounding": "none"
+      },
+      {
+        "id": "a9965d72-0b8c-42e5-899b-d6df5978a749",
+        "name": "寺廟",
+        "color": "#8b5cf6",
+        "isScoring": true,
+        "formula": "a1×a2",
+        "inputType": "keypad",
+        "unit": "",
+        "subUnits": [
+          "星",
+          "樓層值"
+        ],
+        "rounding": "none"
+      },
+      {
+        "id": "98cb3d74-1c47-4871-b7d9-3ffaaf68a43b",
+        "name": "花園",
         "color": "#10b981",
         "isScoring": true,
-        "formula": "a1+next",
+        "formula": "a1×a2",
         "inputType": "keypad",
+        "unit": "",
+        "subUnits": [
+          "星",
+          "樓層值"
+        ],
         "rounding": "none"
       },
       {
-        "id": "ea2fdc3b-6dfc-4ba0-9bb2-a274171f891c",
-        "name": "輪末目標",
+        "id": "c06c7067-4109-4167-9083-691d3c06bc64",
+        "name": "剩餘石頭",
         "isScoring": true,
-        "formula": "a1+next",
+        "formula": "a1",
         "inputType": "keypad",
+        "unit": "個",
         "rounding": "none"
-      },
-      {
-        "id": "4f6e1a12-62cd-4e3e-9196-76470ae1bc3b",
-        "name": "鳥蛋",
-        "color": "#ffffff",
-        "isScoring": true,
-        "formula": "a1+next",
-        "inputType": "keypad",
-        "rounding": "none",
-        "showPartsInGrid": false
-      },
-      {
-        "id": "904d4e6c-55e9-41ee-a0d8-10586beca2c0",
-        "name": "儲存的食物",
-        "isScoring": true,
-        "formula": "a1+next",
-        "inputType": "keypad",
-        "rounding": "none",
-        "showPartsInGrid": false
-      },
-      {
-        "id": "295628e4-f5f4-4ea1-8184-40697a65c36e",
-        "name": "塞入的卡片",
-        "color": "#3b82f6",
-        "isScoring": true,
-        "formula": "a1+next",
-        "inputType": "keypad",
-        "rounding": "none",
-        "showPartsInGrid": false
       }
     ],
     "scoreboardModes": {
       "options": [
         {
-          "id": "w-green",
-          "name": "綠面排名",
-          "group": "輪末目標",
-          "inBase": true
+          "id": "ak0",
+          "name": "住宅加倍",
+          "group": "街區變體",
+          "groupPick": 5
         },
         {
-          "id": "w-blue",
-          "name": "藍面計數",
-          "group": "輪末目標"
+          "id": "ak1",
+          "name": "市場加倍",
+          "group": "街區變體",
+          "groupPick": 5
         },
         {
-          "id": "w-nectar",
-          "name": "大洋洲花蜜"
+          "id": "ak2",
+          "name": "軍營加倍",
+          "group": "街區變體",
+          "groupPick": 5
+        },
+        {
+          "id": "ak3",
+          "name": "寺廟加倍",
+          "group": "街區變體",
+          "groupPick": 5
+        },
+        {
+          "id": "ak4",
+          "name": "花園加倍",
+          "group": "街區變體",
+          "groupPick": 5
         }
       ],
       "columns": [
         {
           "requiredModeIds": [
-            "w-green"
+            "ak0"
           ],
           "column": {
-            "id": "w-green0",
-            "name": "第 1 輪",
-            "color": "#15803d",
+            "id": "ak0v0",
+            "name": "住宅\n星數",
+            "color": "#3b82f6",
             "isScoring": false,
             "formula": "a1",
             "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
+            "unit": "星",
+            "rounding": "none"
           }
         },
         {
           "requiredModeIds": [
-            "w-green"
+            "ak0"
           ],
           "column": {
-            "id": "w-green1",
-            "name": "第 2 輪",
-            "color": "#15803d",
+            "id": "ak0v1",
+            "name": "住宅\n總值",
+            "color": "#3b82f6",
             "isScoring": false,
             "formula": "a1",
             "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
+            "unit": "值",
+            "rounding": "none"
           }
         },
         {
           "requiredModeIds": [
-            "w-green"
+            "ak0"
           ],
           "column": {
-            "id": "w-green2",
-            "name": "第 3 輪",
-            "color": "#15803d",
-            "isScoring": false,
-            "formula": "a1",
-            "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
-          }
-        },
-        {
-          "requiredModeIds": [
-            "w-green"
-          ],
-          "column": {
-            "id": "w-green3",
-            "name": "第 4 輪",
-            "color": "#15803d",
-            "isScoring": false,
-            "formula": "a1",
-            "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
-          }
-        },
-        {
-          "requiredModeIds": [
-            "w-blue"
-          ],
-          "column": {
-            "id": "w-blue0",
-            "name": "第 1 輪",
-            "color": "#0369a1",
-            "isScoring": false,
-            "formula": "a1",
-            "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
-          }
-        },
-        {
-          "requiredModeIds": [
-            "w-blue"
-          ],
-          "column": {
-            "id": "w-blue1",
-            "name": "第 2 輪",
-            "color": "#0369a1",
-            "isScoring": false,
-            "formula": "a1",
-            "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
-          }
-        },
-        {
-          "requiredModeIds": [
-            "w-blue"
-          ],
-          "column": {
-            "id": "w-blue2",
-            "name": "第 3 輪",
-            "color": "#0369a1",
-            "isScoring": false,
-            "formula": "a1",
-            "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
-          }
-        },
-        {
-          "requiredModeIds": [
-            "w-blue"
-          ],
-          "column": {
-            "id": "w-blue3",
-            "name": "第 4 輪",
-            "color": "#0369a1",
-            "isScoring": false,
-            "formula": "a1",
-            "inputType": "keypad",
-            "unit": "個",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
-          }
-        },
-        {
-          "requiredModeIds": [
-            "w-green"
-          ],
-          "column": {
-            "id": "wGreen",
-            "name": "輪末目標",
-            "color": "#15803d",
+            "id": "ak0Score",
+            "name": "住宅",
+            "color": "#3b82f6",
             "isScoring": true,
-            "formula": "f1(x1×10+x2)×f5(x3)+f2(x4×10+x5)×f5(x6)+f3(x7×10+x8)×f5(x9)+f4(x10×10+x11)×f5(x12)",
+            "isAuto": true,
             "inputType": "auto",
             "unit": "分",
             "rounding": "none",
-            "displayMode": "row",
-            "isAuto": true,
             "variableMap": {
               "x1": {
-                "name": "第 1 輪",
-                "id": "w-green0",
-                "mode": "rank_player"
+                "name": "住宅\n星數",
+                "id": "ak0v0",
+                "mode": "value"
               },
               "x2": {
-                "name": "第 1 輪",
-                "id": "w-green0",
-                "mode": "tie_count"
-              },
-              "x3": {
-                "name": "第 1 輪",
-                "id": "w-green0",
-                "mode": "value"
-              },
-              "x4": {
-                "name": "第 2 輪",
-                "id": "w-green1",
-                "mode": "rank_player"
-              },
-              "x5": {
-                "name": "第 2 輪",
-                "id": "w-green1",
-                "mode": "tie_count"
-              },
-              "x6": {
-                "name": "第 2 輪",
-                "id": "w-green1",
-                "mode": "value"
-              },
-              "x7": {
-                "name": "第 3 輪",
-                "id": "w-green2",
-                "mode": "rank_player"
-              },
-              "x8": {
-                "name": "第 3 輪",
-                "id": "w-green2",
-                "mode": "tie_count"
-              },
-              "x9": {
-                "name": "第 3 輪",
-                "id": "w-green2",
-                "mode": "value"
-              },
-              "x10": {
-                "name": "第 4 輪",
-                "id": "w-green3",
-                "mode": "rank_player"
-              },
-              "x11": {
-                "name": "第 4 輪",
-                "id": "w-green3",
-                "mode": "tie_count"
-              },
-              "x12": {
-                "name": "第 4 輪",
-                "id": "w-green3",
+                "name": "住宅\n總值",
+                "id": "ak0v1",
                 "mode": "value"
               }
             },
-            "functions": {
-              "f1": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 4,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 16,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ],
-              "f5": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 1,
-                  "score": 1,
-                  "isLinear": false
-                }
-              ],
-              "f2": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 5,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 15,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 19,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 24,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 31,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 32,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ],
-              "f3": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 6,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 4,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 14,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 16,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 23,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 26,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 31,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 32,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 33,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ],
-              "f4": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 7,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 5,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 4,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 14,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 15,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 18,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 4,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 23,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 24,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 28,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 31,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 32,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 34,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ]
-            }
+            "formula": "x1×x2×f1(x2)",
+            "f1": [
+              {
+                "min": 0,
+                "max": "next",
+                "score": 1,
+                "isLinear": false
+              },
+              {
+                "min": 10,
+                "score": 2,
+                "isLinear": false
+              }
+            ]
           }
         },
         {
           "requiredModeIds": [
-            "w-blue"
+            "ak1"
           ],
           "column": {
-            "id": "wBlue",
-            "name": "輪末目標",
-            "color": "#0369a1",
+            "id": "ak1v0",
+            "name": "市場\n星數",
+            "color": "#facc15",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "星",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak1"
+          ],
+          "column": {
+            "id": "ak1v1",
+            "name": "市場\n總值",
+            "color": "#facc15",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "值",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak1"
+          ],
+          "column": {
+            "id": "ak1v2",
+            "name": "市場\n鄰市場廣場",
+            "color": "#facc15",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "值",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak1"
+          ],
+          "column": {
+            "id": "ak1Score",
+            "name": "市場",
+            "color": "#facc15",
             "isScoring": true,
-            "formula": "f1(x1)+f1(x2)+f1(x3)+f1(x4)",
+            "isAuto": true,
             "inputType": "auto",
             "unit": "分",
             "rounding": "none",
-            "displayMode": "row",
-            "isAuto": true,
             "variableMap": {
               "x1": {
-                "name": "第 1 輪",
-                "id": "w-blue0",
+                "name": "市場\n星數",
+                "id": "ak1v0",
                 "mode": "value"
               },
               "x2": {
-                "name": "第 2 輪",
-                "id": "w-blue1",
+                "name": "市場\n總值",
+                "id": "ak1v1",
                 "mode": "value"
               },
               "x3": {
-                "name": "第 3 輪",
-                "id": "w-blue2",
-                "mode": "value"
-              },
-              "x4": {
-                "name": "第 4 輪",
-                "id": "w-blue3",
+                "name": "市場\n鄰市場廣場",
+                "id": "ak1v2",
                 "mode": "value"
               }
             },
-            "functions": {
-              "f1": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 1,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 2,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 3,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 4,
-                  "score": 4,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 5,
-                  "score": 5,
-                  "isLinear": false
-                }
-              ]
-            }
+            "formula": "x1×(x2+x3)"
           }
         },
         {
           "requiredModeIds": [
-            "w-nectar"
+            "ak2"
           ],
           "column": {
-            "id": "w-nectar0",
-            "name": "森林花蜜",
-            "color": "#be185d",
+            "id": "ak2v0",
+            "name": "軍營\n星數",
+            "color": "#ef4444",
             "isScoring": false,
             "formula": "a1",
             "inputType": "keypad",
-            "unit": "枚",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
+            "unit": "星",
+            "rounding": "none"
           }
         },
         {
           "requiredModeIds": [
-            "w-nectar"
+            "ak2"
           ],
           "column": {
-            "id": "w-nectar1",
-            "name": "草原花蜜",
-            "color": "#be185d",
+            "id": "ak2v1",
+            "name": "軍營\n總值",
+            "color": "#ef4444",
             "isScoring": false,
             "formula": "a1",
             "inputType": "keypad",
-            "unit": "枚",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
+            "unit": "值",
+            "rounding": "none"
           }
         },
         {
           "requiredModeIds": [
-            "w-nectar"
+            "ak2"
           ],
           "column": {
-            "id": "w-nectar2",
-            "name": "濕地花蜜",
-            "color": "#be185d",
+            "id": "ak2v2",
+            "name": "軍營\n鄰三四空格",
+            "color": "#ef4444",
             "isScoring": false,
             "formula": "a1",
             "inputType": "keypad",
-            "unit": "枚",
-            "rounding": "none",
-            "displayMode": "row",
-            "showInPhoto": false
+            "unit": "值",
+            "rounding": "none"
           }
         },
         {
           "requiredModeIds": [
-            "w-nectar"
+            "ak2"
           ],
           "column": {
-            "id": "wNectar",
-            "name": "花蜜得分",
-            "color": "#be185d",
+            "id": "ak2Score",
+            "name": "軍營",
+            "color": "#ef4444",
             "isScoring": true,
-            "formula": "f1(x1×10+x2)×f5(x3)+f2(x4×10+x5)×f5(x6)+f3(x7×10+x8)×f5(x9)",
+            "isAuto": true,
             "inputType": "auto",
             "unit": "分",
             "rounding": "none",
-            "displayMode": "row",
-            "isAuto": true,
             "variableMap": {
               "x1": {
-                "name": "森林花蜜",
-                "id": "w-nectar0",
-                "mode": "rank_player"
+                "name": "軍營\n星數",
+                "id": "ak2v0",
+                "mode": "value"
               },
               "x2": {
-                "name": "森林花蜜",
-                "id": "w-nectar0",
-                "mode": "tie_count"
+                "name": "軍營\n總值",
+                "id": "ak2v1",
+                "mode": "value"
               },
               "x3": {
-                "name": "森林花蜜",
-                "id": "w-nectar0",
-                "mode": "value"
-              },
-              "x4": {
-                "name": "草原花蜜",
-                "id": "w-nectar1",
-                "mode": "rank_player"
-              },
-              "x5": {
-                "name": "草原花蜜",
-                "id": "w-nectar1",
-                "mode": "tie_count"
-              },
-              "x6": {
-                "name": "草原花蜜",
-                "id": "w-nectar1",
-                "mode": "value"
-              },
-              "x7": {
-                "name": "濕地花蜜",
-                "id": "w-nectar2",
-                "mode": "rank_player"
-              },
-              "x8": {
-                "name": "濕地花蜜",
-                "id": "w-nectar2",
-                "mode": "tie_count"
-              },
-              "x9": {
-                "name": "濕地花蜜",
-                "id": "w-nectar2",
+                "name": "軍營\n鄰三四空格",
+                "id": "ak2v2",
                 "mode": "value"
               }
             },
-            "functions": {
-              "f1": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 5,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 14,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 18,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 23,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ],
-              "f5": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 1,
-                  "score": 1,
-                  "isLinear": false
-                }
-              ],
-              "f2": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 5,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 14,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 18,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 23,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ],
-              "f3": [
-                {
-                  "min": 0,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 11,
-                  "score": 5,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 12,
-                  "score": 3,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 13,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 14,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 18,
-                  "score": 0,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 21,
-                  "score": 2,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 22,
-                  "score": 1,
-                  "isLinear": false,
-                  "max": "next"
-                },
-                {
-                  "min": 23,
-                  "score": 0,
-                  "isLinear": false
-                }
-              ]
-            }
+            "formula": "x1×(x2+x3)"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak3"
+          ],
+          "column": {
+            "id": "ak3v0",
+            "name": "寺廟\n星數",
+            "color": "#8b5cf6",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "星",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak3"
+          ],
+          "column": {
+            "id": "ak3v1",
+            "name": "寺廟\n總值",
+            "color": "#8b5cf6",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "值",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak3"
+          ],
+          "column": {
+            "id": "ak3v2",
+            "name": "寺廟\n二樓以上",
+            "color": "#8b5cf6",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "值",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak3"
+          ],
+          "column": {
+            "id": "ak3Score",
+            "name": "寺廟",
+            "color": "#8b5cf6",
+            "isScoring": true,
+            "isAuto": true,
+            "inputType": "auto",
+            "unit": "分",
+            "rounding": "none",
+            "variableMap": {
+              "x1": {
+                "name": "寺廟\n星數",
+                "id": "ak3v0",
+                "mode": "value"
+              },
+              "x2": {
+                "name": "寺廟\n總值",
+                "id": "ak3v1",
+                "mode": "value"
+              },
+              "x3": {
+                "name": "寺廟\n二樓以上",
+                "id": "ak3v2",
+                "mode": "value"
+              }
+            },
+            "formula": "x1×(x2+x3)"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak4"
+          ],
+          "column": {
+            "id": "ak4v0",
+            "name": "花園\n星數",
+            "color": "#10b981",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "星",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak4"
+          ],
+          "column": {
+            "id": "ak4v1",
+            "name": "花園\n總值",
+            "color": "#10b981",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "值",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak4"
+          ],
+          "column": {
+            "id": "ak4v2",
+            "name": "花園\n鄰湖",
+            "color": "#10b981",
+            "isScoring": false,
+            "formula": "a1",
+            "inputType": "keypad",
+            "unit": "值",
+            "rounding": "none"
+          }
+        },
+        {
+          "requiredModeIds": [
+            "ak4"
+          ],
+          "column": {
+            "id": "ak4Score",
+            "name": "花園",
+            "color": "#10b981",
+            "isScoring": true,
+            "isAuto": true,
+            "inputType": "auto",
+            "unit": "分",
+            "rounding": "none",
+            "variableMap": {
+              "x1": {
+                "name": "花園\n星數",
+                "id": "ak4v0",
+                "mode": "value"
+              },
+              "x2": {
+                "name": "花園\n總值",
+                "id": "ak4v1",
+                "mode": "value"
+              },
+              "x3": {
+                "name": "花園\n鄰湖",
+                "id": "ak4v2",
+                "mode": "value"
+              }
+            },
+            "formula": "x1×(x2+x3)"
           }
         }
       ],
       "order": [
-        "02af08ae-718f-4d6e-9d87-95024d51fa20",
-        "8a432bf5-6819-4024-8a2f-511f708029b0",
-        "w-green0",
-        "w-green1",
-        "w-green2",
-        "w-green3",
-        "w-blue0",
-        "w-blue1",
-        "w-blue2",
-        "w-blue3",
-        "ea2fdc3b-6dfc-4ba0-9bb2-a274171f891c",
-        "wGreen",
-        "wBlue",
-        "4f6e1a12-62cd-4e3e-9196-76470ae1bc3b",
-        "904d4e6c-55e9-41ee-a0d8-10586beca2c0",
-        "295628e4-f5f4-4ea1-8184-40697a65c36e",
-        "w-nectar0",
-        "w-nectar1",
-        "w-nectar2",
-        "wNectar"
+        "ak0v0",
+        "ak0v1",
+        "c12b9dfa-cbcc-4fac-ba63-aa24f077f23b",
+        "ak0Score",
+        "ak1v0",
+        "ak1v1",
+        "ak1v2",
+        "143af403-bae9-44e5-8ae3-6662fca13451",
+        "ak1Score",
+        "ak2v0",
+        "ak2v1",
+        "ak2v2",
+        "1b18b027-2467-49c2-92b9-6ec4dba477c8",
+        "ak2Score",
+        "ak3v0",
+        "ak3v1",
+        "ak3v2",
+        "a9965d72-0b8c-42e5-899b-d6df5978a749",
+        "ak3Score",
+        "ak4v0",
+        "ak4v1",
+        "ak4v2",
+        "98cb3d74-1c47-4871-b7d9-3ffaaf68a43b",
+        "ak4Score",
+        "c06c7067-4109-4167-9083-691d3c06bc64"
       ]
     }
   }

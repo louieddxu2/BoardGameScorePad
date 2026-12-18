@@ -5,7 +5,7 @@ import { migrateTemplate } from './dataMigration';
 import { calculatePlayerTotal, getAutoColumnError } from './scoring';
 import { getStartModeIds, isScoreboardModes, resolveScoreboardModes } from './scoreboardModes';
 
-const [harmonies, parking, kingdomino, wingspan] = drafts.map((entry, i) =>
+const [harmonies, parking, agricola, akropolis] = drafts.map((entry, i) =>
     migrateTemplate({ ...entry, id: String(i), createdAt: 1 }));
 const active = (board: GameTemplate, ids = getStartModeIds(board.scoreboardModes)) =>
     resolveScoreboardModes(board, ids).template;
@@ -22,7 +22,7 @@ function scores(board: GameTemplate, inputs: Record<string, number[]>[]) {
 }
 
 describe('Traditional Chinese grouped scoreboards', () => {
-    it.each([harmonies, parking, kingdomino, wingspan])('resolves all module combinations in $name', board => {
+    it.each([harmonies, parking, agricola, akropolis])('resolves all module combinations in $name', board => {
         const config = board.scoreboardModes!;
         expect(isScoreboardModes(config, board.columns)).toBe(true);
         for (let mask = 0; mask < 2 ** config.options.length; mask++) {
@@ -48,39 +48,24 @@ describe('Traditional Chinese grouped scoreboards', () => {
         expect(scores(active(parking, ['o-advanced']), [{ '貨車\n(進階)': [3, 4] }])).toEqual([7]);
     });
 
-    it('keeps both Kingdomino bonuses optional and stackable', () => {
-        expect(active(kingdomino).columns).toHaveLength(6);
-        expect(scores(active(kingdomino, ['k-center', 'k-full']), [{ '中央\n城堡': [10], '完全\n拼滿': [5] }])).toEqual([15]);
+    it('replaces family scoring and adds uncapped horses only in Farmers of the Moor', () => {
+        const base = active(agricola);
+        const moor = active(agricola, ['ag-moor']);
+        expect(base.columns.some(c => c.name === '馬')).toBe(false);
+        expect(moor.columns.filter(c => c.name === '家庭成員')).toHaveLength(1);
+        const other = scores(base, [{}])[0];
+        expect(scores(base, [{ 家庭成員: [3] }])[0] - other).toBe(9);
+        expect(scores(moor, [0, 1, 6].map(n => ({ 家庭成員: [3, 3, 1], 馬: [n] })))
+            .map(v => v - other)).toEqual([6, 8, 13]);
     });
 
-    it('scores green ties by round, blue caps, and manual totals separately', () => {
-        const input = [7, 7, 2, 0].map(n => ({ '第 1 輪': [n], '第 2 輪': [n], '第 3 輪': [n], '第 4 輪': [n] }));
-        expect(scores(active(wingspan), input)).toEqual([2 + 3 + 4 + 5, 14, 6, 0]);
-        expect(scores(active(wingspan, ['w-blue']), input)).toEqual([20, 20, 8, 0]);
-        expect(scores(active(wingspan, []), [{ 輪末目標: [11] }])).toEqual([11]);
-    });
-
-    it('handles every green rank and tie size for up to five players', () => {
-        const board = active(wingspan);
-        const awards = [[4, 1], [5, 2, 1], [6, 3, 2], [7, 4, 3]];
-        for (const [i, points] of awards.entries()) {
-            for (let ahead = 0; ahead < 5; ahead++) {
-                for (let tied = 1; tied <= 5 - ahead; tied++) {
-                    const inputs = Array.from({ length: ahead + tied }, (_, j) => ({
-                        ['第 ' + (i + 1) + ' 輪']: [j < ahead ? 2 : 1],
-                    }));
-                    const share = points.slice(ahead, ahead + tied).reduce((a, b) => a + b, 0) / tied;
-                    expect(scores(board, inputs)[ahead]).toBe(Math.floor(share));
-                }
-            }
-        }
-    });
-
-    it('shares spent nectar points within each habitat and ignores zeroes', () => {
-        expect(scores(active(wingspan, ['w-green', 'w-nectar']), [
-            { 森林花蜜: [3], 草原花蜜: [5], 濕地花蜜: [1] },
-            { 森林花蜜: [3], 草原花蜜: [2], 濕地花蜜: [0] },
-            { 森林花蜜: [1], 草原花蜜: [2], 濕地花蜜: [0] },
-        ])).toEqual([13, 4, 1]);
+    it('doubles houses at ten and only eligible values in other districts', () => {
+        expect(scores(active(akropolis), [{ 住宅: [3, 10] }])).toEqual([30]);
+        const board = active(akropolis, ['ak0', 'ak1']);
+        expect(scores(board, [9, 10].map(n => ({
+            '住宅\n星數': [3], '住宅\n總值': [n],
+            '市場\n星數': [2], '市場\n總值': [5], '市場\n鄰市場廣場': [2],
+            花園: [2, 3], 剩餘石頭: [1],
+        })))).toEqual([48, 81]);
     });
 });
