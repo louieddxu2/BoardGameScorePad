@@ -116,8 +116,9 @@ describe('Traditional Chinese grouped scoreboards', () => {
     });
 
     it('switches crew, assignment and shard scoring and caps each resource independently', () => {
-        expect(scores(active(trickerion), [{ 目前聲望: [42], 學徒: [2], 專家: [1], 剩餘金幣: [8], 碎片: [3] }])).toEqual([54]);
-        const dark = active(trickerion, ['dark']);
+        expect(scores(active(trickerion, ['basic']), [{ 目前聲望: [42], 學徒: [2], 專家: [1], 剩餘金幣: [8], 碎片: [3] }])).toEqual([54]);
+        expect(getStartModeIds(trickerion.scoreboardModes)).toEqual(['dark']);
+        const dark = active(trickerion);
         expect(dark.columns.some(c => ['學徒', '專家'].includes(c.name))).toBe(false);
         expect(scores(dark, [{ 剩餘金幣: [63], 碎片: [22], 剩餘特殊指派卡: [11], 三級魔術獎勵: [14, 12] }])).toEqual([86]);
         for (const id of ['power', 'both']) {
@@ -125,8 +126,19 @@ describe('Traditional Chinese grouped scoreboards', () => {
         }
     });
 
+    it('rounds the total Dawn of Technology shard award up and caps it at 20', () => {
+        for (const id of ['tech', 'academyTech']) {
+            const board = active(trickerion, [id]);
+            expect(board.columns.filter(c => c.name === '碎片')).toHaveLength(1);
+            for (let n = 0; n <= 33; n++) {
+                expect(scores(board, [{ 碎片: [n], 剩餘特殊指派卡: [1] }]))
+                    .toEqual([Math.min(20, Math.ceil(n * 2 / 3)) + 2]);
+            }
+        }
+    });
+
     it('awards the lowest tied Academy rank for two through four players', () => {
-        for (const id of ['academy', 'both']) {
+        for (const id of ['academy', 'both', 'academyTech']) {
             const board = active(trickerion, [id]);
             const flags = (...counts: number[]) => scores(board, counts.map(n => ({ 學院旗幟: [n] })));
             expect(flags(1, 0)).toEqual([8, 0]);
