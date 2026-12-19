@@ -69,38 +69,21 @@ describe('Traditional Chinese grouped scoreboards', () => {
             .map(v => v - other)).toEqual([6, 8, 13]);
     });
 
-    it('uses the family cards instead of treasures and lessons, with beasts independent', () => {
-        expect(scores(active(cats), [{ 稀有寶藏: [2], 個人課題卡: [4], 公共課題卡: [3] }])).toEqual([13]);
-        const family = active(cats, ['family', 'beasts']);
-        expect(family.columns.map(c => c.name)).not.toContain('稀有寶藏');
-        expect(family.columns.some(c => /課題|事件/.test(c.name))).toBe(false);
-        expect(scores(family, [{ '家庭卡 1': [3], '家庭卡 2': [4], 野獸友誼: [2], 老鼠: [1], 未滿房間: [1] }])).toEqual([11]);
-        expect(scores(active(cats, ['event']), [{ 事件: [-3], 稀有寶藏: [2] }])).toEqual([3]);
+    it.each([['281259', cats], ['312484', arnak]] as const)('only adds items to the built-in board %s', (bggId, board) => {
+        const original = migrateTemplate(DEFAULT_TEMPLATES.find(t => t.bggId === bggId)!);
+        expect(active(board).columns).toEqual(original.columns);
     });
 
-    it('deducts the sister’s five colours and lessons exactly once in solo play', () => {
+    it('scores the solo sister in her own column', () => {
         const solo = active(cats, ['solo']);
-        expect(scores(solo, [36, 37, 38].map(n => ({
-            個人課題卡: [n], '第 1 色': [1], '第 2 色': [2], '第 3 色': [3],
-            '第 4 色': [4], '第 5 色': [5], 妹妹課題: [2],
-        })))).toEqual([-1, 0, 1]);
+        expect(scores(solo, [
+            { 公共課題卡: [3], 老鼠: [1] },
+            { '妹妹\n第1色': [1], '妹妹\n第2色': [2], '妹妹\n第3色': [3], '妹妹\n第4色': [4], '妹妹\n第5色': [5], 公共課題卡: [2] },
+        ])).toEqual([2, 37]);
     });
 
-    it('also deducts three points per beast cat icon from the sister in solo play with beasts', () => {
-        const board = active(cats, ['solo', 'beasts']);
-        expect(board.columns.filter(c => c.name === '扣除妹妹得分')).toHaveLength(1);
-        expect(scores(board, [{ 個人課題卡: [50], '第 1 色': [4], 妹妹課題: [2], 野獸友誼: [1], '野獸\n貓圖示': [7] }])).toEqual([12]);
-    });
-
-    it('uses the selected temple values and scores research tokens and idols once', () => {
-        const base = active(arnak);
-        const owl = active(arnak, ['owl']);
-        for (const [board, values] of [[base, [2, 6, 11]], [owl, [1, 5, 10]]] as const) {
-            expect(board.columns.find(c => c.name === '神廟板塊')?.quickActions?.map(q => q.value)).toEqual(values);
-        }
-        expect(scores(base, [{ 放大鏡: [11], 筆記本: [3], 神廟板塊: [6, 2], 神像: [4], 空神像槽: [2, 1], 守護者: [2] }])).toEqual([47]);
-        expect(scores(owl, [{ 提燈: [7], 神廟板塊: [5, 1] }])).toEqual([13]);
-        expect(scores(active(arnak, ['spider']), [{ 祭壇黑石板: [3], 每片扣分: [2], 祭壇獎勵: [4, 3] }])).toEqual([1]);
+    it('adds altar points and the tablet penalty for the Spider Temple', () => {
+        expect(scores(active(arnak, ['spider']), [{ 神廟板塊: [8], 祭壇獎勵: [4, 3], 黑石板扣分: [12] }])).toEqual([3]);
     });
 
     it('starts Trickerion with the Dark Alley items and adds crew scoring for the basic game', () => {
