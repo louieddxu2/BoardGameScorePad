@@ -16,6 +16,7 @@ import {
 import { useSessionTranslation } from '../../../i18n/session';
 import { injectSoftHyphens } from '../../../utils/text';
 import { useTouchAction } from '../../shared/useTouchAction';
+import { isCompactAutoRow } from './groupScoreColumns';
 
 interface ScoreCellProps {
     player: Player;
@@ -373,7 +374,7 @@ const ScoreCell: React.FC<ScoreCellProps> = (props) => {
     const hasLayout = !!column.contentLayout;
 
     // --- Visuals ---
-    const minHeightClass = screenshotMode ? '' : (baseImage ? 'min-h-[3rem]' : 'min-h-[4rem]');
+    const minHeightClass = screenshotMode ? '' : (baseImage ? 'min-h-[3rem]' : isCompactAutoRow(column) ? 'min-h-[2.5rem]' : 'min-h-[4rem]');
     const borderStructureClasses = baseImage ? '' : 'border-r border-b';
     const cursorClass = hasLayout || isReadOnly ? 'cursor-default' : 'cursor-pointer';
     const pointerEventsClass = hasLayout ? 'pointer-events-none' : '';

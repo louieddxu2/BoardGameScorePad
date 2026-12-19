@@ -12,7 +12,7 @@ import TexturedScreenshotView from './TexturedScreenshotView';
 import { calculateWinners } from '../../../utils/templateUtils'; // [Refactor]
 import { useSessionTranslation } from '../../../i18n/session';
 import { injectSoftHyphens } from '../../../utils/text';
-import { groupScoreColumns } from './groupScoreColumns';
+import { groupScoreColumns, isCompactAutoRow } from './groupScoreColumns';
 import { getPerCount } from '../../../utils/scoreColumnFormula';
 import LookupRateLabel from './LookupRateLabel';
 import { getScoringKindIcon } from './ScoringKindIcon';
@@ -55,7 +55,7 @@ const ScreenshotHeaderCell: React.FC<{ col: any; baseImage?: string; children?: 
                 >
                     {injectSoftHyphens(props.col.name)}
                 </ContrastText>
-                {props.col.isScoring && (
+                {props.col.isScoring && !props.col.isAuto && (
                     <div className="text-xs text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
                         {(() => {
                             if (props.col.formula.includes('a1×a2') && props.col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="">{props.col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="">{props.col.subUnits[1]}</span></div>;
@@ -232,7 +232,7 @@ const ScreenshotView: React.FC<ScreenshotViewProps> = (props) => {
                     // [Fix] In simple mode without background, use standard min-height (4rem)
                     // This component block is only rendered if !baseImage.
                     const applyHeight = mode !== 'simple';
-                    const rowClass = mode === 'simple' ? 'min-h-[4rem]' : '';
+                    const rowClass = mode === 'simple' ? (isCompactAutoRow(col) ? 'min-h-[2.5rem]' : 'min-h-[4rem]') : '';
 
                     return (
                         <div
@@ -243,14 +243,14 @@ const ScreenshotView: React.FC<ScreenshotViewProps> = (props) => {
                         >
                             <ScreenshotHeaderCell
                                 col={col}
-                                className={`${borderRight2Class} ${borderBottomClass} ${rowBorderClass} p-2 text-center flex flex-col justify-center ${headerBgClass}`}
+                                className={`${borderRight2Class} ${borderBottomClass} ${rowBorderClass} ${isCompactAutoRow(col) ? 'px-2 py-1' : 'p-2'} text-center flex flex-col justify-center ${headerBgClass}`}
                                 style={{ ...itemColStyle, borderRightColor: getColumnBorderRight(col.color) }}
                             >
                             </ScreenshotHeaderCell>
 
                             {col.isShared && session.players.length > 0 ? (
                                 <div
-                                    className="relative flex items-center justify-center p-2"
+                                    className={`relative flex items-center justify-center ${isCompactAutoRow(col) ? 'px-2 py-1' : 'p-2'}`}
                                     style={{
                                         // 優先使用 layout 來計算精確的玩家總寬度，若無則使用簡單估算 fallback
                                         ...(layout ? { width: `${session.players.reduce((sum, p) => sum + (layout.playerWidths[p.id] || 0), 0)}px` } : { flex: '1 1 0%', width: `${session.players.length * itemColWidth}px` }),

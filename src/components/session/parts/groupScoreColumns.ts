@@ -5,6 +5,13 @@ export type ScoreGridColumn = ScoreColumn & {
   overlayColumns: ScoreColumn[];
 };
 
+/**
+ * An auto-scored row only shows its result, so it can be lower than a row that is filled in.
+ * Rows that hold positioned content keep the full height that content was laid out for.
+ */
+export const isCompactAutoRow = (column: ScoreColumn & { overlayColumns?: ScoreColumn[] }) =>
+  !!column.isAuto && !column.contentLayout && !column.overlayColumns?.length;
+
 const getDisplayMode = (column: ScoreColumn) => column.displayMode || 'row';
 
 export function findPreviousScoreRow(columns: readonly ScoreColumn[], columnId: string): ScoreColumn | undefined {

@@ -187,7 +187,10 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   };
 
   const renderIndicators = (col: ScoreColumn, isHidden: boolean, isOverlay: boolean) => {
-    if (!isEditMode) return null;
+    const autoBadge = col.isAuto && (
+      <div className="absolute bottom-0.5 right-0.5 z-20 bg-modal-backdrop/60 rounded p-0.5 text-brand-secondary backdrop-blur-sm border border-brand-secondary/30" title={t('input_auto_calc')}><Sparkles size={10} /></div>
+    );
+    if (!isEditMode) return isTextureMode ? null : autoBadge;
     return (
       <>
         <div className="absolute top-0.5 right-0.5 flex gap-0.5 z-20">
@@ -195,7 +198,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
           {isOverlay && <div className="bg-modal-backdrop/60 rounded p-0.5 text-status-info backdrop-blur-sm border border-status-info/30" title={t('grid_overlay')}><Layers size={10} /></div>}
         </div>
         {!col.isScoring && <div className="absolute bottom-0.5 left-0.5 z-20 bg-modal-backdrop/60 rounded p-0.5 backdrop-blur-sm border border-status-warning/30" title={t('input_not_scored')}><div className="relative w-2.5 h-2.5 flex items-center justify-center"><Sigma size={10} className="text-txt-muted opacity-50" /><X size={8} className="absolute -bottom-0.5 -right-0.5 text-status-warning" strokeWidth={3} /></div></div>}
-        <div className="absolute bottom-0.5 right-0.5 z-20 flex gap-0.5">{col.isAuto && <div className="bg-modal-backdrop/60 rounded p-0.5 text-brand-secondary backdrop-blur-sm border border-brand-secondary/30" title={t('input_auto_calc')}><Sparkles size={10} /></div>}</div>
+        {autoBadge}
       </>
     );
   };
