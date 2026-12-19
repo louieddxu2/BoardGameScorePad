@@ -55,7 +55,7 @@ const ScreenshotHeaderCell: React.FC<{ col: any; baseImage?: string; children?: 
                 >
                     {injectSoftHyphens(props.col.name)}
                 </ContrastText>
-                {props.col.isScoring && !props.col.isAuto && (
+                {(props.col.isScoring || props.col.unit) && !props.col.isAuto && (
                     <div className="text-xs text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
                         {(() => {
                             if (props.col.formula.includes('a1×a2') && props.col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="">{props.col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="">{props.col.subUnits[1]}</span></div>;

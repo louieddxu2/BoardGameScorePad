@@ -2,6 +2,11 @@ export function isSumPartsFormula(formula: string | null | undefined): boolean {
     return (formula || '').includes('+next');
 }
 
+/** The entered amount is the result: no multiplier, lookup or grouping in between. */
+export function isPlainAmount(column: { formula?: string; constants?: { c1?: number } }): boolean {
+    return column.formula === 'a1' || (column.formula === 'a1×c1' && Number(column.constants?.c1 ?? 1) === 1);
+}
+
 /** Matches both standalone products and products within a sum of parts. */
 export function hasSecondFactor(formula: string): boolean {
     return formula.includes('×a2');

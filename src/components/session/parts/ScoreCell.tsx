@@ -13,6 +13,7 @@ import {
     getProductInputStrings,
     getGhostPreview
 } from '../../../utils/scoreDisplay';
+import { isPlainAmount } from '../../../utils/scoreColumnFormula';
 import { useSessionTranslation } from '../../../i18n/session';
 import { injectSoftHyphens } from '../../../utils/text';
 import { useTouchAction } from '../../shared/useTouchAction';
@@ -313,6 +314,9 @@ const CellContentStandard: React.FC<CellContentProps> = ({ parts, displayScore, 
         (!isTyping && hasInput && (showRawValHint || hasUnit))
     );
 
+    // An amount entered as is already stands in the center, so only its unit is left to show.
+    const repeatsCenter = isPlainAmount(column) && displayRawStr === (isTyping ? activeComputedStr : computedStr);
+
     return (
         <>
             <span className={`text-xl font-bold tracking-tight w-full text-center truncate px-1 ${forceHeight ? 'leading-none' : ''}`} style={textStyle}>
@@ -321,7 +325,7 @@ const CellContentStandard: React.FC<CellContentProps> = ({ parts, displayScore, 
 
             {shouldShowBottomRight && (
                 <span className="absolute bottom-1 right-1 text-sm font-mono flex items-baseline max-w-full px-1">
-                    <span className="text-brand-primary font-bold truncate">{displayRawStr}</span>
+                    {!repeatsCenter && <span className="text-brand-primary font-bold truncate">{displayRawStr}</span>}
                     {hasUnit && <span className="text-brand-primary/80 text-xs ml-0.5 truncate">{column.unit}</span>}
                 </span>
             )}

@@ -121,7 +121,7 @@ export function buildScoreGridRows({
                   {modeLabel.notScored}
                 </span>
               )}
-              {col.isScoring && !col.isAuto && (
+              {(col.isScoring || col.unit) && !col.isAuto && (
                 <div className="text-[10px] text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
                   {(() => {
                     if (col.formula.includes('a1×a2') && col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span>{col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span>{col.subUnits[1]}</span></div>;

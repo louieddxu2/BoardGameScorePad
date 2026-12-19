@@ -33,3 +33,29 @@ describe('label-only score cell layout', () => {
     }
   });
 });
+
+describe('unit in the corner of a score cell', () => {
+  afterEach(() => cleanup());
+
+  const cellText = (changes: Partial<ScoreColumn>, value?: number, active = false) => {
+    const item: ScoreColumn = { id: 'n', name: 'Tokens', formula: 'a1', inputType: 'keypad', isScoring: true, unit: 'pt', ...changes };
+    const owner: Player = { ...player, scores: value === undefined ? {} : { n: { parts: [value] } } };
+    return render(<LanguageProvider><ScoreCell player={owner} playerIndex={0} column={item}
+      allColumns={[item]} allPlayers={[owner]} isActive={active} previewValue={active ? { value } : undefined}
+      onClick={vi.fn()} /></LanguageProvider>).container.textContent;
+  };
+
+  it('shows only the unit when the amount is the score', () => {
+    expect(cellText({}, 3)).toBe('3pt');
+    expect(cellText({ formula: 'a1×c1', constants: { c1: 1 } }, 3)).toBe('3pt');
+    expect(cellText({}, 3, true)).toBe('3pt');
+    expect(cellText({})).toBe('');
+    expect(cellText({ unit: undefined }, 3)).toBe('3');
+  });
+
+  it('keeps the entered amount next to the unit when a rule turns it into points', () => {
+    expect(cellText({ formula: 'a1×c1', constants: { c1: 2 } }, 3)).toBe('63pt');
+    expect(cellText({ formula: 'f1(a1)', f1: [{ min: 0, score: 3 }] }, 3)).toBe('33pt');
+    expect(cellText({ rounding: 'floor' }, 2.5)).toBe('22.5pt');
+  });
+});
