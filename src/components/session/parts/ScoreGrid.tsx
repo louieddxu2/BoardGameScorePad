@@ -190,7 +190,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
     const autoBadge = col.isAuto && (
       <div className="absolute bottom-0.5 right-0.5 z-20 bg-modal-backdrop/60 rounded p-0.5 text-brand-secondary backdrop-blur-sm border border-brand-secondary/30" title={t('input_auto_calc')}><Sparkles size={10} /></div>
     );
-    if (!isEditMode) return isTextureMode ? null : autoBadge;
+    if (!isEditMode) return null;
     return (
       <>
         <div className="absolute top-0.5 right-0.5 flex gap-0.5 z-20">
