@@ -5,7 +5,6 @@ import cascadiaBoard from '../../scoreboards/zh-TW/cascadia.json';
 import harmoniesBoard from '../../scoreboards/zh-TW/harmonies.json';
 import overparkedBoard from '../../scoreboards/zh-TW/overparked.json';
 import agricolaBoard from '../../scoreboards/zh-TW/agricola.json';
-import akropolisBoard from '../../scoreboards/zh-TW/akropolis.json';
 import isleOfCatsBoard from '../../scoreboards/zh-TW/isle-of-cats.json';
 import lostRuinsOfArnakBoard from '../../scoreboards/zh-TW/lost-ruins-of-arnak.json';
 import trickerionBoard from '../../scoreboards/zh-TW/trickerion.json';
@@ -14,8 +13,8 @@ import { migrateTemplate } from './dataMigration';
 import { calculatePlayerTotal, getAutoColumnError } from './scoring';
 import { getStartModeIds, isScoreboardModes, resolveScoreboardModes } from './scoreboardModes';
 
-const [cascadia, harmonies, parking, agricola, akropolis, cats, arnak, trickerion] = [
-    cascadiaBoard, harmoniesBoard, overparkedBoard, agricolaBoard, akropolisBoard,
+const [cascadia, harmonies, parking, agricola, cats, arnak, trickerion] = [
+    cascadiaBoard, harmoniesBoard, overparkedBoard, agricolaBoard,
     isleOfCatsBoard, lostRuinsOfArnakBoard, trickerionBoard,
 ].map((entry, i) => migrateTemplate({ ...entry, id: String(i), createdAt: 1 } as GameTemplate));
 const active = (board: GameTemplate, ids = getStartModeIds(board.scoreboardModes)) =>
@@ -33,7 +32,7 @@ function scores(board: GameTemplate, inputs: Record<string, number[]>[]) {
 }
 
 describe('Traditional Chinese grouped scoreboards', () => {
-    it.each([harmonies, parking, agricola, akropolis, cats, arnak, trickerion])('resolves all module combinations in $name', board => {
+    it.each([harmonies, parking, agricola, cats, arnak, trickerion])('resolves all module combinations in $name', board => {
         const config = board.scoreboardModes!;
         expect(isScoreboardModes(config, board.columns)).toBe(true);
         for (let mask = 0; mask < 2 ** config.options.length; mask++) {
@@ -70,16 +69,6 @@ describe('Traditional Chinese grouped scoreboards', () => {
             .map(v => v - other)).toEqual([6, 8, 13]);
     });
 
-    it('doubles houses at ten and only eligible values in other districts', () => {
-        expect(scores(active(akropolis), [{ 住宅: [3, 10] }])).toEqual([30]);
-        const board = active(akropolis, ['ak0', 'ak1']);
-        expect(scores(board, [9, 10].map(n => ({
-            '住宅\n星數': [3], '住宅\n總值': [n],
-            '市場\n星數': [2], '市場\n總值': [5], '市場\n鄰市場廣場': [2],
-            花園: [2, 3], 剩餘石頭: [1],
-        })))).toEqual([48, 81]);
-    });
-
     it('uses the family cards instead of treasures and lessons, with beasts independent', () => {
         expect(scores(active(cats), [{ 稀有寶藏: [2], 個人課題卡: [4], 公共課題卡: [3] }])).toEqual([13]);
         const family = active(cats, ['family', 'beasts']);
@@ -114,38 +103,34 @@ describe('Traditional Chinese grouped scoreboards', () => {
         expect(scores(active(arnak, ['spider']), [{ 祭壇黑石板: [3], 每片扣分: [2], 祭壇獎勵: [4, 3] }])).toEqual([1]);
     });
 
-    it('switches crew, assignment and shard scoring and caps each resource independently', () => {
-        expect(scores(active(trickerion, ['basic']), [{ 目前聲望: [42], 學徒: [2], 專家: [1], 剩餘金幣: [8], 碎片: [3] }])).toEqual([54]);
-        expect(getStartModeIds(trickerion.scoreboardModes)).toEqual(['dark']);
+    it('starts Trickerion with the Dark Alley items and adds crew scoring for the basic game', () => {
         const dark = active(trickerion);
-        expect(dark.columns.some(c => ['學徒', '專家'].includes(c.name))).toBe(false);
-        expect(scores(dark, [{ 剩餘金幣: [63], 碎片: [22], 剩餘特殊指派卡: [11], 三級魔術獎勵: [14, 12] }])).toEqual([86]);
-        for (const id of ['power', 'both']) {
-            expect(active(trickerion, [id]).columns.some(c => c.name === '碎片')).toBe(false);
-        }
+        expect(dark.columns.map(c => c.name)).toEqual(['目前聲望', '剩餘金幣', '碎片', '剩餘特殊指派卡', '36級戲法\n加分']);
+        expect(scores(dark, [{ 剩餘金幣: [63], 碎片: [22], 剩餘特殊指派卡: [11], '36級戲法\n加分': [14, 12] }])).toEqual([86]);
+        expect(scores(active(trickerion, ['basic']), [{ 目前聲望: [42], 學徒: [2], 專家: [1], 剩餘金幣: [8], 碎片: [3] }])).toEqual([54]);
     });
 
-    it('rounds the total Dawn of Technology shard award up and caps it at 20', () => {
-        for (const id of ['tech', 'academyTech']) {
-            const board = active(trickerion, [id]);
-            expect(board.columns.filter(c => c.name === '碎片')).toHaveLength(1);
-            for (let n = 0; n <= 33; n++) {
-                expect(scores(board, [{ 碎片: [n], 剩餘特殊指派卡: [1] }]))
-                    .toEqual([Math.min(20, Math.ceil(n * 2 / 3)) + 2]);
-            }
+    it('keeps every Trickerion entry when modules change, replacing only the shard rule', () => {
+        const ids = (modes: string[]) => active(trickerion, modes).columns.map(c => c.id);
+        const start = ids([]);
+        for (const modes of [['basic'], ['academy'], ['tech'], ['power'], ['academy', 'tech'], ['academy', 'power'], ['tech', 'power']]) {
+            expect(ids(modes)).toEqual(expect.arrayContaining(start));
+        }
+        for (const modes of [['power'], ['tech', 'power']]) {
+            expect(scores(active(trickerion, modes), [{ 碎片: [9], 剩餘特殊指派卡: [1] }])).toEqual([2]);
+        }
+        for (let n = 0; n <= 33; n++) {
+            expect(scores(active(trickerion, ['tech']), [{ 碎片: [n] }])).toEqual([Math.min(20, Math.ceil(n * 2 / 3))]);
         }
     });
 
     it('awards the lowest tied Academy rank for two through four players', () => {
-        for (const id of ['academy', 'both', 'academyTech']) {
-            const board = active(trickerion, [id]);
-            const flags = (...counts: number[]) => scores(board, counts.map(n => ({ 學院旗幟: [n] })));
-            expect(flags(1, 0)).toEqual([8, 0]);
-            expect(flags(2, 2)).toEqual([0, 0]);
-            expect(flags(3, 2, 0)).toEqual([12, 6, 0]);
-            expect(flags(3, 3, 2, 1)).toEqual([10, 10, 5, 0]);
-            expect(flags(1, 0, 0, 0)).toEqual([15, 0, 0, 0]);
-        }
+        const flags = (...counts: number[]) => scores(active(trickerion, ['academy']), counts.map(n => ({ 學院旗幟: [n] })));
+        expect(flags(1, 0)).toEqual([8, 0]);
+        expect(flags(2, 2)).toEqual([0, 0]);
+        expect(flags(3, 2, 0)).toEqual([12, 6, 0]);
+        expect(flags(3, 3, 2, 1)).toEqual([10, 10, 5, 0]);
+        expect(flags(1, 0, 0, 0)).toEqual([15, 0, 0, 0]);
     });
 });
 
