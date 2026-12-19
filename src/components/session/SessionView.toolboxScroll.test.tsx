@@ -782,7 +782,7 @@ describe('SessionView toolbox scroll behavior', () => {
     localStorage.setItem('app_edit_mode', 'false');
     renderSession({ template, session, multiplayerRoomId: 'room-1', multiplayerManager: manager, onUpdateTemplate, onUpdateSession });
 
-    fireEvent.click(screen.getByTitle('Unlock Edit (Switch to Edit Mode)'));
+    fireEvent.click(screen.getByTitle('Unlock Scoreboard'));
     fireEvent.click(screen.getByText(template.name));
     const titleInput = screen.getByDisplayValue(template.name);
     fireEvent.change(titleInput, { target: { value: 'Changed board' } });
@@ -1049,7 +1049,7 @@ describe('SessionView toolbox scroll behavior', () => {
     const hint = screen.getByText('Tap to enter totals directly').closest('.absolute') as HTMLElement;
     expect(hint.className).toContain('opacity-100');
 
-    fireEvent.click(screen.getByTitle('Unlock Edit (Switch to Edit Mode)'));
+    fireEvent.click(screen.getByTitle('Unlock Scoreboard'));
     fireEvent.click(screen.getByText('Scroll Test'));
     const titleInput = screen.getByDisplayValue('Scroll Test');
     expect(hint.className).toContain('opacity-0');

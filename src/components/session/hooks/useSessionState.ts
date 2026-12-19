@@ -65,6 +65,7 @@ export interface UIState {
   overwriteMode: boolean;
   isInputFocused: boolean;
   tempPlayerName: string;
+  /** Unlocked, which is the normal state while scoring. False only when the owner locks the board. */
   isEditMode: boolean;
   previewValue: any;
 }

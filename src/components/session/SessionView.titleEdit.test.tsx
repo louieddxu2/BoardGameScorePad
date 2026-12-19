@@ -171,7 +171,7 @@ describe('SessionView title editing history (UX-006)', () => {
     await settle();
 
     const input = await startRename('Renamed Board');
-    const lock = screen.getByTitle('Lock Edit (Switch to Play Mode)');
+    const lock = screen.getByTitle('Lock Scoreboard');
     // The header keeps focus on inputs, so pressing it must not rely on blur.
     expect(fireEvent.mouseDown(lock)).toBe(false);
     fireEvent.click(lock);
@@ -180,7 +180,7 @@ describe('SessionView title editing history (UX-006)', () => {
     expect(onUpdateTemplate.mock.calls[0][0].name).toBe('Renamed Board');
     await settle();
 
-    expect(screen.getByTitle('Unlock Edit (Switch to Edit Mode)')).toBeInTheDocument();
+    expect(screen.getByTitle('Unlock Scoreboard')).toBeInTheDocument();
     expect(window.history.state).toEqual({ page: 'score-sheet' });
     expect(modalStack()).toEqual([]);
   });
