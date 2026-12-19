@@ -83,7 +83,7 @@ describe('Traditional Chinese grouped scoreboards', () => {
     });
 
     it('adds altar points and the tablet penalty for the Spider Temple', () => {
-        expect(scores(active(arnak, ['spider']), [{ 神廟板塊: [8], 祭壇獎勵: [4, 3], 黑石板扣分: [12] }])).toEqual([3]);
+        expect(scores(active(arnak, ['spider']), [{ 神廟板塊: [8], 祭壇獎勵: [4, 3], 黑石板扣分: [4, -3] }])).toEqual([3]);
     });
 
     it('starts Trickerion with the Dark Alley items and adds crew scoring for the basic game', () => {
