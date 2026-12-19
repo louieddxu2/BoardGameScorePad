@@ -1,0 +1,328 @@
+{
+  "name": "失落的阿納克遺跡",
+  "bggId": "312484",
+  "description": "依神廟選擇板塊。研究標記填軌道分數，神像包含已放入槽中的神像。蜘蛛神廟每片扣分填正數，祭壇獎勵按圖板判定。",
+  "columns": [
+    {
+      "id": "glass",
+      "name": "放大鏡",
+      "unit": "分",
+      "formula": "a1",
+      "inputType": "keypad",
+      "isScoring": true,
+      "rounding": "none"
+    },
+    {
+      "id": "book",
+      "name": "筆記本",
+      "unit": "分",
+      "formula": "a1",
+      "inputType": "keypad",
+      "isScoring": true,
+      "rounding": "none"
+    },
+    {
+      "id": "idolCount",
+      "name": "神像",
+      "unit": "個",
+      "formula": "a1×c1",
+      "inputType": "keypad",
+      "isScoring": true,
+      "rounding": "none",
+      "constants": {
+        "c1": 3
+      }
+    },
+    {
+      "id": "slot",
+      "name": "空神像槽",
+      "unit": "分",
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "isScoring": true,
+      "rounding": "none"
+    },
+    {
+      "id": "guardians",
+      "name": "守護者",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 5
+      },
+      "inputType": "keypad",
+      "unit": "隻",
+      "rounding": "none"
+    },
+    {
+      "id": "cards",
+      "name": "卡片",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "showPartsInGrid": false
+    },
+    {
+      "id": "fear",
+      "name": "恐懼卡",
+      "color": "#1f2937",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -1
+      },
+      "inputType": "keypad",
+      "unit": "張",
+      "rounding": "none"
+    },
+    {
+      "id": "7933a25f-52d5-4afa-a420-8358474c83d6",
+      "name": "恐懼板塊",
+      "color": "#1f2937",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -2
+      },
+      "inputType": "keypad",
+      "unit": "個",
+      "rounding": "none"
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "regular",
+        "name": "一般神廟",
+        "group": "神廟",
+        "inBase": true
+      },
+      {
+        "id": "owl",
+        "name": "貓頭鷹神廟",
+        "group": "神廟",
+        "bggIds": [
+          "439816"
+        ]
+      },
+      {
+        "id": "spider",
+        "name": "蜘蛛神廟",
+        "group": "神廟",
+        "bggIds": [
+          "439816"
+        ]
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "owl"
+        ],
+        "column": {
+          "id": "lamp",
+          "name": "提燈",
+          "unit": "分",
+          "formula": "a1",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "regular"
+        ],
+        "column": {
+          "id": "regularTile",
+          "name": "神廟板塊",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "isScoring": true,
+          "rounding": "none",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "regularq2",
+              "value": 2,
+              "label": "2 分",
+              "isModifier": false
+            },
+            {
+              "id": "regularq6",
+              "value": 6,
+              "label": "6 分",
+              "isModifier": false
+            },
+            {
+              "id": "regularq11",
+              "value": 11,
+              "label": "11 分",
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "owl"
+        ],
+        "column": {
+          "id": "owlTile",
+          "name": "神廟板塊",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "isScoring": true,
+          "rounding": "none",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "owlq1",
+              "value": 1,
+              "label": "1 分",
+              "isModifier": false
+            },
+            {
+              "id": "owlq5",
+              "value": 5,
+              "label": "5 分",
+              "isModifier": false
+            },
+            {
+              "id": "owlq10",
+              "value": 10,
+              "label": "10 分",
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "spider"
+        ],
+        "column": {
+          "id": "spiderTile",
+          "name": "神廟板塊",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "isScoring": true,
+          "rounding": "none",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "spiderq2",
+              "value": 2,
+              "label": "2 分",
+              "isModifier": false
+            },
+            {
+              "id": "spiderq6",
+              "value": 6,
+              "label": "6 分",
+              "isModifier": false
+            },
+            {
+              "id": "spiderq11",
+              "value": 11,
+              "label": "11 分",
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "spider"
+        ],
+        "column": {
+          "id": "altar",
+          "name": "祭壇獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "spider"
+        ],
+        "column": {
+          "id": "used",
+          "name": "祭壇黑石板",
+          "unit": "片",
+          "formula": "a1",
+          "inputType": "keypad",
+          "isScoring": false,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "spider"
+        ],
+        "column": {
+          "id": "cost",
+          "name": "每片扣分",
+          "unit": "分",
+          "formula": "a1",
+          "inputType": "keypad",
+          "isScoring": false,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "spider"
+        ],
+        "column": {
+          "id": "deduct",
+          "name": "黑石板扣分",
+          "unit": "分",
+          "formula": "0-x1×x2",
+          "inputType": "auto",
+          "isScoring": true,
+          "rounding": "none",
+          "isAuto": true,
+          "variableMap": {
+            "x1": {
+              "id": "used",
+              "name": "祭壇黑石板",
+              "mode": "value"
+            },
+            "x2": {
+              "id": "cost",
+              "name": "每片扣分",
+              "mode": "value"
+            }
+          }
+        }
+      }
+    ],
+    "order": [
+      "glass",
+      "book",
+      "lamp",
+      "regularTile",
+      "owlTile",
+      "spiderTile",
+      "idolCount",
+      "slot",
+      "guardians",
+      "cards",
+      "fear",
+      "7933a25f-52d5-4afa-a420-8358474c83d6",
+      "altar",
+      "used",
+      "cost",
+      "deduct"
+    ]
+  }
+}

@@ -1,0 +1,773 @@
+{
+  "name": "貓島奇緣",
+  "description": "單人局只建一位玩家。依翻牌順序填各色貓數和妹妹的課題分，加野獸時另填船上野獸的貓圖示總數。總分為領先分差，須大於零才獲勝。單人局不支援事件。",
+  "columns": [
+    {
+      "id": "681381b1-b932-4713-9a78-c62566d5b973",
+      "name": "藍貓家族",
+      "color": "#3b82f6",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "quickActions": [
+        {
+          "id": "4fdda239-1718-4298-b289-a215e86801ab",
+          "label": "3隻",
+          "value": 8,
+          "color": "#3b82f6",
+          "isModifier": false
+        },
+        {
+          "id": "4c351f8b-82ce-434e-9231-95aeb9a8f69a",
+          "label": "4隻",
+          "value": 11,
+          "color": "#3b82f6",
+          "isModifier": false
+        },
+        {
+          "id": "ec060bda-ff34-4d5c-bc40-d287699fcc7b",
+          "label": "5隻",
+          "value": 15,
+          "color": "#3b82f6",
+          "isModifier": false
+        },
+        {
+          "id": "1cc4011c-e75b-447f-afb4-89d4153087b6",
+          "label": "6隻",
+          "value": 20,
+          "color": "#3b82f6",
+          "isModifier": false
+        },
+        {
+          "id": "6568092b-e87f-41cc-a17d-3286e5759c3d",
+          "label": "7隻",
+          "value": 25,
+          "color": "#3b82f6",
+          "isModifier": false
+        },
+        {
+          "id": "409dcd50-b83d-4654-b60d-c4e286f11e34",
+          "label": "7隻+？",
+          "value": 5,
+          "color": "#3b82f6",
+          "isModifier": true
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "buttonGridColumns": 2
+    },
+    {
+      "id": "e4746736-8676-415f-83f0-28c345c5916c",
+      "name": "綠貓家族",
+      "color": "#10b981",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "quickActions": [
+        {
+          "id": "4fdda239-1718-4298-b289-a215e86801ab",
+          "label": "3隻",
+          "value": 8,
+          "color": "#10b981",
+          "isModifier": false
+        },
+        {
+          "id": "4c351f8b-82ce-434e-9231-95aeb9a8f69a",
+          "label": "4隻",
+          "value": 11,
+          "color": "#10b981",
+          "isModifier": false
+        },
+        {
+          "id": "ec060bda-ff34-4d5c-bc40-d287699fcc7b",
+          "label": "5隻",
+          "value": 15,
+          "color": "#10b981",
+          "isModifier": false
+        },
+        {
+          "id": "1cc4011c-e75b-447f-afb4-89d4153087b6",
+          "label": "6隻",
+          "value": 20,
+          "color": "#10b981",
+          "isModifier": false
+        },
+        {
+          "id": "6568092b-e87f-41cc-a17d-3286e5759c3d",
+          "label": "7隻",
+          "value": 25,
+          "color": "#10b981",
+          "isModifier": false
+        },
+        {
+          "id": "409dcd50-b83d-4654-b60d-c4e286f11e34",
+          "label": "7隻+？",
+          "value": 5,
+          "color": "#10b981",
+          "isModifier": true
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "buttonGridColumns": 2
+    },
+    {
+      "id": "06590d32-0f22-4c8d-98d6-70858396ab21",
+      "name": "橘貓家族",
+      "color": "#f59e0b",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "quickActions": [
+        {
+          "id": "4fdda239-1718-4298-b289-a215e86801ab",
+          "label": "3隻",
+          "value": 8,
+          "color": "#f59e0b",
+          "isModifier": false
+        },
+        {
+          "id": "4c351f8b-82ce-434e-9231-95aeb9a8f69a",
+          "label": "4隻",
+          "value": 11,
+          "color": "#f59e0b",
+          "isModifier": false
+        },
+        {
+          "id": "ec060bda-ff34-4d5c-bc40-d287699fcc7b",
+          "label": "5隻",
+          "value": 15,
+          "color": "#f59e0b",
+          "isModifier": false
+        },
+        {
+          "id": "1cc4011c-e75b-447f-afb4-89d4153087b6",
+          "label": "6隻",
+          "value": 20,
+          "color": "#f59e0b",
+          "isModifier": false
+        },
+        {
+          "id": "6568092b-e87f-41cc-a17d-3286e5759c3d",
+          "label": "7隻",
+          "value": 25,
+          "color": "#f59e0b",
+          "isModifier": false
+        },
+        {
+          "id": "409dcd50-b83d-4654-b60d-c4e286f11e34",
+          "label": "7隻+？",
+          "value": 5,
+          "color": "#f59e0b",
+          "isModifier": true
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "buttonGridColumns": 2
+    },
+    {
+      "id": "0878de6d-bac3-40c9-aae0-0862c3e68b93",
+      "name": "紫貓家族",
+      "color": "#8b5cf6",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "quickActions": [
+        {
+          "id": "4fdda239-1718-4298-b289-a215e86801ab",
+          "label": "3隻",
+          "value": 8,
+          "color": "#8b5cf6",
+          "isModifier": false
+        },
+        {
+          "id": "4c351f8b-82ce-434e-9231-95aeb9a8f69a",
+          "label": "4隻",
+          "value": 11,
+          "color": "#8b5cf6",
+          "isModifier": false
+        },
+        {
+          "id": "ec060bda-ff34-4d5c-bc40-d287699fcc7b",
+          "label": "5隻",
+          "value": 15,
+          "color": "#8b5cf6",
+          "isModifier": false
+        },
+        {
+          "id": "1cc4011c-e75b-447f-afb4-89d4153087b6",
+          "label": "6隻",
+          "value": 20,
+          "color": "#8b5cf6",
+          "isModifier": false
+        },
+        {
+          "id": "6568092b-e87f-41cc-a17d-3286e5759c3d",
+          "label": "7隻",
+          "value": 25,
+          "color": "#8b5cf6",
+          "isModifier": false
+        },
+        {
+          "id": "409dcd50-b83d-4654-b60d-c4e286f11e34",
+          "label": "7隻+？",
+          "value": 5,
+          "color": "#8b5cf6",
+          "isModifier": true
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "buttonGridColumns": 2
+    },
+    {
+      "id": "eceb94ed-5f35-4889-8c2d-601b57b52abb",
+      "name": "紅貓家族",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "quickActions": [
+        {
+          "id": "4fdda239-1718-4298-b289-a215e86801ab",
+          "label": "3隻",
+          "value": 8,
+          "color": "#ef4444",
+          "isModifier": false
+        },
+        {
+          "id": "4c351f8b-82ce-434e-9231-95aeb9a8f69a",
+          "label": "4隻",
+          "value": 11,
+          "color": "#ef4444",
+          "isModifier": false
+        },
+        {
+          "id": "ec060bda-ff34-4d5c-bc40-d287699fcc7b",
+          "label": "5隻",
+          "value": 15,
+          "color": "#ef4444",
+          "isModifier": false
+        },
+        {
+          "id": "1cc4011c-e75b-447f-afb4-89d4153087b6",
+          "label": "6隻",
+          "value": 20,
+          "color": "#ef4444",
+          "isModifier": false
+        },
+        {
+          "id": "6568092b-e87f-41cc-a17d-3286e5759c3d",
+          "label": "7隻",
+          "value": 25,
+          "color": "#ef4444",
+          "isModifier": false
+        },
+        {
+          "id": "409dcd50-b83d-4654-b60d-c4e286f11e34",
+          "label": "7隻+？",
+          "value": 5,
+          "color": "#ef4444",
+          "isModifier": true
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "buttonGridColumns": 2
+    },
+    {
+      "id": "2172826d-00b5-48f7-8931-dff0e2c78e25",
+      "name": "老鼠",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -1
+      },
+      "inputType": "keypad",
+      "unit": "隻",
+      "rounding": "none"
+    },
+    {
+      "id": "4145aa86-361d-4756-a1da-688fb69fd42c",
+      "name": "未滿房間",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -5
+      },
+      "inputType": "keypad",
+      "unit": "間",
+      "rounding": "none"
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "normal",
+        "name": "標準",
+        "group": "玩法",
+        "inBase": true
+      },
+      {
+        "id": "family",
+        "name": "家庭",
+        "group": "玩法"
+      },
+      {
+        "id": "event",
+        "name": "標準＋事件",
+        "group": "玩法",
+        "bggIds": [
+          "338020"
+        ]
+      },
+      {
+        "id": "solo",
+        "name": "單人分差",
+        "group": "玩法"
+      },
+      {
+        "id": "beasts",
+        "name": "野獸",
+        "bggIds": [
+          "338020"
+        ]
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "normal"
+        ],
+        "column": {
+          "id": "normal5",
+          "name": "稀有寶藏",
+          "color": "#facc15",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 3
+          },
+          "inputType": "keypad",
+          "unit": "片",
+          "rounding": "none",
+          "buttonGridColumns": 2
+        }
+      },
+      {
+        "requiredModeIds": [
+          "normal"
+        ],
+        "column": {
+          "id": "normal6",
+          "name": "個人課題卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "normal"
+        ],
+        "column": {
+          "id": "normal7",
+          "name": "公共課題卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "event"
+        ],
+        "column": {
+          "id": "event5",
+          "name": "稀有寶藏",
+          "color": "#facc15",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 3
+          },
+          "inputType": "keypad",
+          "unit": "片",
+          "rounding": "none",
+          "buttonGridColumns": 2
+        }
+      },
+      {
+        "requiredModeIds": [
+          "event"
+        ],
+        "column": {
+          "id": "event6",
+          "name": "個人課題卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "event"
+        ],
+        "column": {
+          "id": "event7",
+          "name": "公共課題卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "event"
+        ],
+        "column": {
+          "id": "e8d503fb-5b10-4249-bc43-b51cda0ed474",
+          "name": "事件",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "solo5",
+          "name": "稀有寶藏",
+          "color": "#facc15",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 3
+          },
+          "inputType": "keypad",
+          "unit": "片",
+          "rounding": "none",
+          "buttonGridColumns": 2
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "solo6",
+          "name": "個人課題卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "solo7",
+          "name": "公共課題卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "family"
+        ],
+        "column": {
+          "id": "familyCard1",
+          "name": "家庭卡 1",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "family"
+        ],
+        "column": {
+          "id": "familyCard2",
+          "name": "家庭卡 2",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "beasts"
+        ],
+        "column": {
+          "id": "49478095-cc88-4430-ac64-812bd6bcf8fe",
+          "name": "野獸友誼",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 5
+          },
+          "inputType": "keypad",
+          "unit": "組",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister1",
+          "name": "第 1 色",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "隻",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister2",
+          "name": "第 2 色",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "隻",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister3",
+          "name": "第 3 色",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "隻",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister4",
+          "name": "第 4 色",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "隻",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister5",
+          "name": "第 5 色",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "隻",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister6",
+          "name": "妹妹課題",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo"
+        ],
+        "column": {
+          "id": "sister",
+          "name": "扣除妹妹得分",
+          "isScoring": true,
+          "isAuto": true,
+          "inputType": "auto",
+          "unit": "分",
+          "rounding": "none",
+          "formula": "0-x1×5-x2×4-x3×3-x4×2-x5-x6",
+          "variableMap": {
+            "x1": {
+              "name": "第 1 色",
+              "id": "sister1",
+              "mode": "value"
+            },
+            "x2": {
+              "name": "第 2 色",
+              "id": "sister2",
+              "mode": "value"
+            },
+            "x3": {
+              "name": "第 3 色",
+              "id": "sister3",
+              "mode": "value"
+            },
+            "x4": {
+              "name": "第 4 色",
+              "id": "sister4",
+              "mode": "value"
+            },
+            "x5": {
+              "name": "第 5 色",
+              "id": "sister5",
+              "mode": "value"
+            },
+            "x6": {
+              "name": "妹妹課題",
+              "id": "sister6",
+              "mode": "value"
+            }
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo",
+          "beasts"
+        ],
+        "column": {
+          "id": "sister7",
+          "name": "野獸\n貓圖示",
+          "isScoring": false,
+          "inputType": "keypad",
+          "formula": "a1",
+          "unit": "個",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "solo",
+          "beasts"
+        ],
+        "column": {
+          "id": "sisterBeasts",
+          "name": "扣除妹妹得分",
+          "isScoring": true,
+          "isAuto": true,
+          "inputType": "auto",
+          "unit": "分",
+          "rounding": "none",
+          "formula": "0-x1×5-x2×4-x3×3-x4×2-x5-x6-x7×3",
+          "variableMap": {
+            "x1": {
+              "name": "第 1 色",
+              "id": "sister1",
+              "mode": "value"
+            },
+            "x2": {
+              "name": "第 2 色",
+              "id": "sister2",
+              "mode": "value"
+            },
+            "x3": {
+              "name": "第 3 色",
+              "id": "sister3",
+              "mode": "value"
+            },
+            "x4": {
+              "name": "第 4 色",
+              "id": "sister4",
+              "mode": "value"
+            },
+            "x5": {
+              "name": "第 5 色",
+              "id": "sister5",
+              "mode": "value"
+            },
+            "x6": {
+              "name": "妹妹課題",
+              "id": "sister6",
+              "mode": "value"
+            },
+            "x7": {
+              "name": "野獸\n貓圖示",
+              "id": "sister7",
+              "mode": "value"
+            }
+          }
+        }
+      }
+    ],
+    "order": [
+      "681381b1-b932-4713-9a78-c62566d5b973",
+      "e4746736-8676-415f-83f0-28c345c5916c",
+      "06590d32-0f22-4c8d-98d6-70858396ab21",
+      "0878de6d-bac3-40c9-aae0-0862c3e68b93",
+      "eceb94ed-5f35-4889-8c2d-601b57b52abb",
+      "normal5",
+      "normal6",
+      "normal7",
+      "event5",
+      "event6",
+      "event7",
+      "e8d503fb-5b10-4249-bc43-b51cda0ed474",
+      "solo5",
+      "solo6",
+      "solo7",
+      "familyCard1",
+      "familyCard2",
+      "49478095-cc88-4430-ac64-812bd6bcf8fe",
+      "2172826d-00b5-48f7-8931-dff0e2c78e25",
+      "4145aa86-361d-4756-a1da-688fb69fd42c",
+      "sister1",
+      "sister2",
+      "sister3",
+      "sister4",
+      "sister5",
+      "sister6",
+      "sister7",
+      "sister",
+      "sisterBeasts"
+    ]
+  },
+  "bggId": "281259"
+}

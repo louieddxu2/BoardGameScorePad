@@ -31,6 +31,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'In-app menus now handle the start time, the location and scoring rule in history, and auto-scoring variables.' },
       { kind: 'fixed', zh: '修改內建計分板後，新局會沿用原計分板上次使用的模組。',
         en: 'After you edit a built-in scoreboard, new games keep the modules last used on the original.' },
+      { kind: 'fixed', zh: '卡斯卡迪亞兩人局的第二名不再獲得棲地加分。',
+        en: 'In two-player Cascadia, second place no longer earns a habitat bonus.' },
+      { kind: 'fixed', zh: 'Coffee Traders 英文版計分板會正確計算合作社分數，不再一律是 0 分。',
+        en: 'The English Coffee Traders scoreboard now scores co-ops instead of always giving 0.' },
     ],
   },
   {

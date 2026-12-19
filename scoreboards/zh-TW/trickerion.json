@@ -1,0 +1,1866 @@
+{
+  "name": "魔幻傳奇",
+  "bggId": "163068",
+  "description": "學院包含暗巷。能力指魔術師能力。科技黎明的碎片包含裝置上的碎片，總數乘以 2/3 後無條件進位。三級魔術只填符合計分條件的獎勵，每張最多 20 分。學院旗幟並列取較低名次。",
+  "columns": [
+    {
+      "id": "fame",
+      "name": "目前聲望",
+      "unit": "分",
+      "formula": "a1",
+      "inputType": "keypad",
+      "isScoring": true,
+      "rounding": "none"
+    },
+    {
+      "id": "coins",
+      "name": "剩餘金幣",
+      "unit": "枚",
+      "formula": "f1(a1)",
+      "inputType": "keypad",
+      "isScoring": true,
+      "rounding": "none",
+      "f1": [
+        {
+          "min": 0,
+          "score": 0,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 3,
+          "score": 1,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 6,
+          "score": 2,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 9,
+          "score": 3,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 12,
+          "score": 4,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 15,
+          "score": 5,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 18,
+          "score": 6,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 21,
+          "score": 7,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 24,
+          "score": 8,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 27,
+          "score": 9,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 30,
+          "score": 10,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 33,
+          "score": 11,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 36,
+          "score": 12,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 39,
+          "score": 13,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 42,
+          "score": 14,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 45,
+          "score": 15,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 48,
+          "score": 16,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 51,
+          "score": 17,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 54,
+          "score": 18,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 57,
+          "score": 19,
+          "isLinear": false,
+          "max": "next"
+        },
+        {
+          "min": 60,
+          "score": 20,
+          "isLinear": false
+        }
+      ]
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "basic",
+        "name": "基本版",
+        "group": "玩法"
+      },
+      {
+        "id": "dark",
+        "name": "暗巷",
+        "group": "玩法",
+        "inBase": true
+      },
+      {
+        "id": "tech",
+        "name": "暗巷＋科技黎明",
+        "group": "玩法",
+        "bggIds": [
+          "255743"
+        ]
+      },
+      {
+        "id": "power",
+        "name": "暗巷＋能力",
+        "group": "玩法"
+      },
+      {
+        "id": "academy",
+        "name": "學院",
+        "group": "玩法",
+        "bggIds": [
+          "244358"
+        ]
+      },
+      {
+        "id": "academyTech",
+        "name": "學院＋科技黎明",
+        "group": "玩法",
+        "bggIds": [
+          "244358",
+          "255743"
+        ]
+      },
+      {
+        "id": "both",
+        "name": "學院＋能力",
+        "group": "玩法",
+        "bggIds": [
+          "244358"
+        ]
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "basic"
+        ],
+        "column": {
+          "id": "basicShard",
+          "name": "碎片",
+          "unit": "枚",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 1,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 3,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 7,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 9,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 11,
+              "score": 11,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 12,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 13,
+              "score": 13,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 14,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 15,
+              "score": 15,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 16,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 17,
+              "score": 17,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 18,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 19,
+              "score": 19,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 20,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "dark"
+        ],
+        "column": {
+          "id": "darkShard",
+          "name": "碎片",
+          "unit": "枚",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 1,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 3,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 7,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 9,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 11,
+              "score": 11,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 12,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 13,
+              "score": 13,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 14,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 15,
+              "score": 15,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 16,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 17,
+              "score": 17,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 18,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 19,
+              "score": 19,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 20,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "tech"
+        ],
+        "column": {
+          "id": "techShard",
+          "name": "碎片",
+          "unit": "枚",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "max": "next",
+              "score": 0,
+              "isLinear": false
+            },
+            {
+              "min": 1,
+              "max": "next",
+              "score": 1,
+              "isLinear": false
+            },
+            {
+              "min": 2,
+              "max": "next",
+              "score": 2,
+              "isLinear": false
+            },
+            {
+              "min": 4,
+              "max": "next",
+              "score": 3,
+              "isLinear": false
+            },
+            {
+              "min": 5,
+              "max": "next",
+              "score": 4,
+              "isLinear": false
+            },
+            {
+              "min": 7,
+              "max": "next",
+              "score": 5,
+              "isLinear": false
+            },
+            {
+              "min": 8,
+              "max": "next",
+              "score": 6,
+              "isLinear": false
+            },
+            {
+              "min": 10,
+              "max": "next",
+              "score": 7,
+              "isLinear": false
+            },
+            {
+              "min": 11,
+              "max": "next",
+              "score": 8,
+              "isLinear": false
+            },
+            {
+              "min": 13,
+              "max": "next",
+              "score": 9,
+              "isLinear": false
+            },
+            {
+              "min": 14,
+              "max": "next",
+              "score": 10,
+              "isLinear": false
+            },
+            {
+              "min": 16,
+              "max": "next",
+              "score": 11,
+              "isLinear": false
+            },
+            {
+              "min": 17,
+              "max": "next",
+              "score": 12,
+              "isLinear": false
+            },
+            {
+              "min": 19,
+              "max": "next",
+              "score": 13,
+              "isLinear": false
+            },
+            {
+              "min": 20,
+              "max": "next",
+              "score": 14,
+              "isLinear": false
+            },
+            {
+              "min": 22,
+              "max": "next",
+              "score": 15,
+              "isLinear": false
+            },
+            {
+              "min": 23,
+              "max": "next",
+              "score": 16,
+              "isLinear": false
+            },
+            {
+              "min": 25,
+              "max": "next",
+              "score": 17,
+              "isLinear": false
+            },
+            {
+              "min": 26,
+              "max": "next",
+              "score": 18,
+              "isLinear": false
+            },
+            {
+              "min": 28,
+              "max": "next",
+              "score": 19,
+              "isLinear": false
+            },
+            {
+              "min": 29,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academy"
+        ],
+        "column": {
+          "id": "academyShard",
+          "name": "碎片",
+          "unit": "枚",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 1,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 3,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 7,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 9,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 11,
+              "score": 11,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 12,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 13,
+              "score": 13,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 14,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 15,
+              "score": 15,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 16,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 17,
+              "score": 17,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 18,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 19,
+              "score": 19,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 20,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academyTech"
+        ],
+        "column": {
+          "id": "academyTechShard",
+          "name": "碎片",
+          "unit": "枚",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "max": "next",
+              "score": 0,
+              "isLinear": false
+            },
+            {
+              "min": 1,
+              "max": "next",
+              "score": 1,
+              "isLinear": false
+            },
+            {
+              "min": 2,
+              "max": "next",
+              "score": 2,
+              "isLinear": false
+            },
+            {
+              "min": 4,
+              "max": "next",
+              "score": 3,
+              "isLinear": false
+            },
+            {
+              "min": 5,
+              "max": "next",
+              "score": 4,
+              "isLinear": false
+            },
+            {
+              "min": 7,
+              "max": "next",
+              "score": 5,
+              "isLinear": false
+            },
+            {
+              "min": 8,
+              "max": "next",
+              "score": 6,
+              "isLinear": false
+            },
+            {
+              "min": 10,
+              "max": "next",
+              "score": 7,
+              "isLinear": false
+            },
+            {
+              "min": 11,
+              "max": "next",
+              "score": 8,
+              "isLinear": false
+            },
+            {
+              "min": 13,
+              "max": "next",
+              "score": 9,
+              "isLinear": false
+            },
+            {
+              "min": 14,
+              "max": "next",
+              "score": 10,
+              "isLinear": false
+            },
+            {
+              "min": 16,
+              "max": "next",
+              "score": 11,
+              "isLinear": false
+            },
+            {
+              "min": 17,
+              "max": "next",
+              "score": 12,
+              "isLinear": false
+            },
+            {
+              "min": 19,
+              "max": "next",
+              "score": 13,
+              "isLinear": false
+            },
+            {
+              "min": 20,
+              "max": "next",
+              "score": 14,
+              "isLinear": false
+            },
+            {
+              "min": 22,
+              "max": "next",
+              "score": 15,
+              "isLinear": false
+            },
+            {
+              "min": 23,
+              "max": "next",
+              "score": 16,
+              "isLinear": false
+            },
+            {
+              "min": 25,
+              "max": "next",
+              "score": 17,
+              "isLinear": false
+            },
+            {
+              "min": 26,
+              "max": "next",
+              "score": 18,
+              "isLinear": false
+            },
+            {
+              "min": 28,
+              "max": "next",
+              "score": 19,
+              "isLinear": false
+            },
+            {
+              "min": 29,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "basic"
+        ],
+        "column": {
+          "id": "app",
+          "name": "學徒",
+          "unit": "人",
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "constants": {
+            "c1": 2
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "basic"
+        ],
+        "column": {
+          "id": "spec",
+          "name": "專家",
+          "unit": "人",
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "constants": {
+            "c1": 3
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "dark"
+        ],
+        "column": {
+          "id": "darkCard",
+          "name": "剩餘特殊指派卡",
+          "unit": "張",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "tech"
+        ],
+        "column": {
+          "id": "techCard",
+          "name": "剩餘特殊指派卡",
+          "unit": "張",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "dark"
+        ],
+        "column": {
+          "id": "darkTrick",
+          "name": "三級魔術獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "tech"
+        ],
+        "column": {
+          "id": "techTrick",
+          "name": "三級魔術獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "power"
+        ],
+        "column": {
+          "id": "powerCard",
+          "name": "剩餘特殊指派卡",
+          "unit": "張",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "power"
+        ],
+        "column": {
+          "id": "powerTrick",
+          "name": "三級魔術獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academy"
+        ],
+        "column": {
+          "id": "academyCard",
+          "name": "剩餘特殊指派卡",
+          "unit": "張",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academyTech"
+        ],
+        "column": {
+          "id": "academyTechCard",
+          "name": "剩餘特殊指派卡",
+          "unit": "張",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academy"
+        ],
+        "column": {
+          "id": "academyTrick",
+          "name": "三級魔術獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academyTech"
+        ],
+        "column": {
+          "id": "academyTechTrick",
+          "name": "三級魔術獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academy"
+        ],
+        "column": {
+          "id": "academyCount",
+          "name": "學院旗幟",
+          "unit": "面",
+          "formula": "a1",
+          "inputType": "keypad",
+          "isScoring": false,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academyTech"
+        ],
+        "column": {
+          "id": "academyTechCount",
+          "name": "學院旗幟",
+          "unit": "面",
+          "formula": "a1",
+          "inputType": "keypad",
+          "isScoring": false,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academy"
+        ],
+        "column": {
+          "id": "academyAward",
+          "name": "旗幟聲望",
+          "unit": "分",
+          "formula": "f1(x1×10+x2+x3-1)",
+          "inputType": "auto",
+          "isScoring": true,
+          "rounding": "none",
+          "isAuto": true,
+          "variableMap": {
+            "x1": {
+              "id": "__PLAYER_COUNT__",
+              "name": "玩家人數",
+              "mode": "value"
+            },
+            "x2": {
+              "id": "academyCount",
+              "name": "學院旗幟",
+              "mode": "rank_player"
+            },
+            "x3": {
+              "id": "academyCount",
+              "name": "學院旗幟",
+              "mode": "tie_count"
+            }
+          },
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 21,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 22,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 31,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 32,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 33,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 41,
+              "score": 15,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 42,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 43,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 44,
+              "score": 0,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "academyTech"
+        ],
+        "column": {
+          "id": "academyTechAward",
+          "name": "旗幟聲望",
+          "unit": "分",
+          "formula": "f1(x1×10+x2+x3-1)",
+          "inputType": "auto",
+          "isScoring": true,
+          "rounding": "none",
+          "isAuto": true,
+          "variableMap": {
+            "x1": {
+              "id": "__PLAYER_COUNT__",
+              "name": "玩家人數",
+              "mode": "value"
+            },
+            "x2": {
+              "id": "academyTechCount",
+              "name": "學院旗幟",
+              "mode": "rank_player"
+            },
+            "x3": {
+              "id": "academyTechCount",
+              "name": "學院旗幟",
+              "mode": "tie_count"
+            }
+          },
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 21,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 22,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 31,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 32,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 33,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 41,
+              "score": 15,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 42,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 43,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 44,
+              "score": 0,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "both"
+        ],
+        "column": {
+          "id": "bothCard",
+          "name": "剩餘特殊指派卡",
+          "unit": "張",
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 10,
+              "score": 20,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "both"
+        ],
+        "column": {
+          "id": "bothTrick",
+          "name": "三級魔術獎勵",
+          "unit": "分",
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "isScoring": true,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "both"
+        ],
+        "column": {
+          "id": "bothCount",
+          "name": "學院旗幟",
+          "unit": "面",
+          "formula": "a1",
+          "inputType": "keypad",
+          "isScoring": false,
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "both"
+        ],
+        "column": {
+          "id": "bothAward",
+          "name": "旗幟聲望",
+          "unit": "分",
+          "formula": "f1(x1×10+x2+x3-1)",
+          "inputType": "auto",
+          "isScoring": true,
+          "rounding": "none",
+          "isAuto": true,
+          "variableMap": {
+            "x1": {
+              "id": "__PLAYER_COUNT__",
+              "name": "玩家人數",
+              "mode": "value"
+            },
+            "x2": {
+              "id": "bothCount",
+              "name": "學院旗幟",
+              "mode": "rank_player"
+            },
+            "x3": {
+              "id": "bothCount",
+              "name": "學院旗幟",
+              "mode": "tie_count"
+            }
+          },
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 21,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 22,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 31,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 32,
+              "score": 6,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 33,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 41,
+              "score": 15,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 42,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 43,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 44,
+              "score": 0,
+              "isLinear": false
+            }
+          ]
+        }
+      }
+    ],
+    "order": [
+      "fame",
+      "coins",
+      "basicShard",
+      "darkShard",
+      "techShard",
+      "academyShard",
+      "academyTechShard",
+      "app",
+      "spec",
+      "darkCard",
+      "techCard",
+      "darkTrick",
+      "techTrick",
+      "powerCard",
+      "powerTrick",
+      "academyCard",
+      "academyTechCard",
+      "academyTrick",
+      "academyTechTrick",
+      "academyCount",
+      "academyTechCount",
+      "academyAward",
+      "academyTechAward",
+      "bothCard",
+      "bothTrick",
+      "bothCount",
+      "bothAward"
+    ]
+  }
+}

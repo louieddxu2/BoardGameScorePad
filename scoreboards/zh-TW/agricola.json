@@ -1,0 +1,507 @@
+{
+  "name": "農家樂",
+  "bggId": "31260",
+  "description": "泥沼農夫按一般與臥病人數分別點選。馬匹為零扣 1 分，森林與泥沼不算空地。",
+  "columns": [
+    {
+      "id": "fields",
+      "name": "田地\n板塊",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 2,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 3,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 5,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "塊",
+      "rounding": "none"
+    },
+    {
+      "id": "pastures",
+      "name": "牧場",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 2,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 3,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "個",
+      "rounding": "none"
+    },
+    {
+      "id": "grain",
+      "name": "麥子",
+      "color": "#facc15",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 6,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 8,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "份",
+      "rounding": "none"
+    },
+    {
+      "id": "veg",
+      "name": "蔬菜",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 2,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 3,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "份",
+      "rounding": "none"
+    },
+    {
+      "id": "d2e9808f-4d08-4e31-8790-8c878951d3e9",
+      "name": "羊",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 6,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 8,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "隻",
+      "rounding": "none"
+    },
+    {
+      "id": "boar",
+      "name": "野豬",
+      "color": "#1f2937",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 3,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 5,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 7,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "隻",
+      "rounding": "none"
+    },
+    {
+      "id": "cattle",
+      "name": "牛",
+      "color": "#a16207",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": -1,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 2,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 6,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "隻",
+      "rounding": "none"
+    },
+    {
+      "id": "02e680ab-211d-437d-bc54-900535e8119f",
+      "name": "圈地內\n馬廄",
+      "isScoring": true,
+      "formula": "f1(a1)",
+      "f1": [
+        {
+          "min": 0,
+          "max": "next",
+          "score": 0,
+          "isLinear": false
+        },
+        {
+          "min": 1,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 2,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 3,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 4,
+          "score": 4,
+          "isLinear": false
+        }
+      ],
+      "inputType": "keypad",
+      "unit": "個",
+      "rounding": "none"
+    },
+    {
+      "id": "unused",
+      "name": "空地扣分",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -1
+      },
+      "inputType": "keypad",
+      "unit": "格",
+      "rounding": "none"
+    },
+    {
+      "id": "house_clay",
+      "name": "磚屋",
+      "color": "#f59e0b",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "間",
+      "rounding": "none"
+    },
+    {
+      "id": "house_stone",
+      "name": "石屋",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 2
+      },
+      "inputType": "keypad",
+      "unit": "間",
+      "rounding": "none"
+    },
+    {
+      "id": "dev_cards",
+      "name": "發展卡\n分數",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "showPartsInGrid": false
+    },
+    {
+      "id": "bonus_points",
+      "name": "紅利分數",
+      "color": "#f59e0b",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "showPartsInGrid": false
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "ag-base",
+        "name": "基本版",
+        "group": "家庭成員",
+        "inBase": true
+      },
+      {
+        "id": "ag-moor",
+        "name": "泥沼農夫",
+        "group": "家庭成員",
+        "bggIds": [
+          "43018"
+        ]
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "ag-base"
+        ],
+        "column": {
+          "id": "family",
+          "name": "家庭成員",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 3
+          },
+          "inputType": "keypad",
+          "unit": "人",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ag-moor"
+        ],
+        "column": {
+          "id": "moorFamily",
+          "name": "家庭成員",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "unit": "分",
+          "rounding": "none",
+          "buttonGridColumns": 2,
+          "quickActions": [
+            {
+              "id": "healthy",
+              "label": "一般",
+              "value": 3,
+              "color": "#15803d"
+            },
+            {
+              "id": "sick",
+              "label": "臥病",
+              "value": 1,
+              "color": "#d97706"
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ag-moor"
+        ],
+        "column": {
+          "id": "horse",
+          "name": "馬",
+          "isScoring": true,
+          "inputType": "keypad",
+          "unit": "匹",
+          "rounding": "none",
+          "formula": "f1(a1)",
+          "f1": [
+            {
+              "min": 0,
+              "max": "next",
+              "score": -1,
+              "isLinear": false
+            },
+            {
+              "min": 1,
+              "max": "next",
+              "score": 1,
+              "isLinear": false
+            },
+            {
+              "min": 2,
+              "score": 1,
+              "isLinear": true,
+              "unit": 1,
+              "unitScore": 1
+            }
+          ]
+        }
+      }
+    ],
+    "order": [
+      "fields",
+      "pastures",
+      "grain",
+      "veg",
+      "d2e9808f-4d08-4e31-8790-8c878951d3e9",
+      "boar",
+      "cattle",
+      "horse",
+      "02e680ab-211d-437d-bc54-900535e8119f",
+      "unused",
+      "family",
+      "moorFamily",
+      "house_clay",
+      "house_stone",
+      "dev_cards",
+      "bonus_points"
+    ]
+  }
+}

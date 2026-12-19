@@ -1,0 +1,144 @@
+{
+  "name": "超擠停車場",
+  "bggId": "426229",
+  "description": "基本貨車填完全包圍的輛數，進階貨車逐筆加總目標分。使用鑰匙後只填仍需扣分的數量。",
+  "columns": [
+    {
+      "id": "c7a94f58-8368-41dd-8562-5cab08f99d7e",
+      "name": "黃車",
+      "color": "#facc15",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none"
+    },
+    {
+      "id": "33ca4d96-35ac-4106-b739-641ea233b79f",
+      "name": "紅車",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none"
+    },
+    {
+      "id": "e07aa3bc-828f-4c06-9215-ff40bdf1cf0d",
+      "name": "藍車",
+      "color": "#3b82f6",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none"
+    },
+    {
+      "id": "fb61e5b7-a06b-4361-947c-0cf4adc3556e",
+      "name": "紫色\n公車",
+      "color": "#8b5cf6",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none"
+    },
+    {
+      "id": "269c06ea-c17c-435f-a403-66dffba01976",
+      "name": "目標卡",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none"
+    },
+    {
+      "id": "d76c7efa-5762-4b86-98a7-0b54ee9833fd",
+      "name": "禁停區\n配件",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -2
+      },
+      "inputType": "keypad",
+      "unit": "個",
+      "rounding": "none"
+    },
+    {
+      "id": "9277995a-f015-4ad0-9d48-22a5948aa46e",
+      "name": "停車場\n空格",
+      "color": "#ffffff",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -1
+      },
+      "inputType": "keypad",
+      "unit": "格",
+      "rounding": "none"
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "o-basic",
+        "name": "基本貨車",
+        "group": "貨車",
+        "inBase": true
+      },
+      {
+        "id": "o-advanced",
+        "name": "進階貨車",
+        "group": "貨車"
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "o-basic"
+        ],
+        "column": {
+          "id": "c099d56e-f893-43aa-beda-90a664098d96",
+          "name": "貨車\n(基本)",
+          "color": "#a16207",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 4
+          },
+          "inputType": "keypad",
+          "unit": "輛",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "o-advanced"
+        ],
+        "column": {
+          "id": "fcabc51d-bfb7-4ccc-8292-5c1a88efd5d7",
+          "name": "貨車\n(進階)",
+          "color": "#a16207",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      }
+    ],
+    "order": [
+      "c7a94f58-8368-41dd-8562-5cab08f99d7e",
+      "33ca4d96-35ac-4106-b739-641ea233b79f",
+      "e07aa3bc-828f-4c06-9215-ff40bdf1cf0d",
+      "fb61e5b7-a06b-4361-947c-0cf4adc3556e",
+      "c099d56e-f893-43aa-beda-90a664098d96",
+      "fcabc51d-bfb7-4ccc-8292-5c1a88efd5d7",
+      "269c06ea-c17c-435f-a403-66dffba01976",
+      "d76c7efa-5762-4b86-98a7-0b54ee9833fd",
+      "9277995a-f015-4ad0-9d48-22a5948aa46e"
+    ]
+  }
+}

@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEMPLATES } from '../data/templates';
-import drafts from '../../scoreboards/zh-TW/grouped-games.json';
+import { DEFAULT_TEMPLATES_EN } from '../data/templates-en';
+import cascadiaBoard from '../../scoreboards/zh-TW/cascadia.json';
+import harmoniesBoard from '../../scoreboards/zh-TW/harmonies.json';
+import overparkedBoard from '../../scoreboards/zh-TW/overparked.json';
+import agricolaBoard from '../../scoreboards/zh-TW/agricola.json';
+import akropolisBoard from '../../scoreboards/zh-TW/akropolis.json';
+import greatWesternTrailTrilogyBoard from '../../scoreboards/zh-TW/great-western-trail-trilogy.json';
+import isleOfCatsBoard from '../../scoreboards/zh-TW/isle-of-cats.json';
+import lostRuinsOfArnakBoard from '../../scoreboards/zh-TW/lost-ruins-of-arnak.json';
+import trickerionBoard from '../../scoreboards/zh-TW/trickerion.json';
 import type { GameTemplate, Player } from '../types';
 import { migrateTemplate } from './dataMigration';
 import { calculatePlayerTotal, getAutoColumnError } from './scoring';
 import { getStartModeIds, isScoreboardModes, resolveScoreboardModes } from './scoreboardModes';
 
-const [harmonies, parking, agricola, akropolis, trail, cats, arnak, trickerion] = drafts.map((entry, i) =>
-    migrateTemplate({ ...entry, id: String(i), createdAt: 1 }));
+const [cascadia, harmonies, parking, agricola, akropolis, trail, cats, arnak, trickerion] = [
+    cascadiaBoard, harmoniesBoard, overparkedBoard, agricolaBoard, akropolisBoard, greatWesternTrailTrilogyBoard,
+    isleOfCatsBoard, lostRuinsOfArnakBoard, trickerionBoard,
+].map((entry, i) => migrateTemplate({ ...entry, id: String(i), createdAt: 1 } as GameTemplate));
 const active = (board: GameTemplate, ids = getStartModeIds(board.scoreboardModes)) =>
     resolveScoreboardModes(board, ids).template;
 
@@ -104,6 +115,12 @@ describe('Traditional Chinese grouped scoreboards', () => {
         })))).toEqual([-1, 0, 1]);
     });
 
+    it('also deducts three points per beast cat icon from the sister in solo play with beasts', () => {
+        const board = active(cats, ['solo', 'beasts']);
+        expect(board.columns.filter(c => c.name === '扣除妹妹得分')).toHaveLength(1);
+        expect(scores(board, [{ 個人課題卡: [50], '第 1 色': [4], 妹妹課題: [2], 野獸友誼: [1], '野獸\n貓圖示': [7] }])).toEqual([12]);
+    });
+
     it('uses the selected temple values and scores research tokens and idols once', () => {
         const base = active(arnak);
         const owl = active(arnak, ['owl']);
@@ -147,5 +164,34 @@ describe('Traditional Chinese grouped scoreboards', () => {
             expect(flags(3, 3, 2, 1)).toEqual([10, 10, 5, 0]);
             expect(flags(1, 0, 0, 0)).toEqual([15, 0, 0, 0]);
         }
+    });
+});
+
+describe('scored awards in published scoreboards', () => {
+    // Every other habitat is left at 0, so all players tie there for 1 point each.
+    const published = (list: GameTemplate[], bggId: string) =>
+        migrateTemplate(list.find(t => String(t.bggId) === bggId)!);
+
+    it.each([
+        ['draft', () => cascadia, '山脈'],
+        ['zh-TW', () => published(DEFAULT_TEMPLATES, '295947'), '山脈'],
+        ['en', () => published(DEFAULT_TEMPLATES_EN, '295947'), 'Mountains'],
+    ] as const)('gives no Cascadia second-place habitat bonus with two players (%s)', (_, load, name) => {
+        const board = load();
+        const bonus = (...sizes: number[]) => {
+            const tied = scores(board, sizes.map(() => ({})))[0];
+            return scores(board, sizes.map(n => ({ [name]: [n] }))).map((s, i) => s - sizes[i] - tied * 4 / 5);
+        };
+        expect(bonus(5, 3)).toEqual([2, 0]);
+        expect(bonus(5, 5)).toEqual([1, 1]);
+        expect(bonus(5, 3, 2)).toEqual([3, 1, 0]);
+        expect(bonus(5, 5, 2, 1)).toEqual([2, 2, 0, 0]);
+        expect(bonus(5, 3, 3, 1)).toEqual([3, 0, 0, 0]);
+    });
+
+    it.each([['zh-TW', DEFAULT_TEMPLATES], ['en', DEFAULT_TEMPLATES_EN]] as const)('scores Coffee Traders co-op majorities (%s)', (_, list) => {
+        const board = published(list, '325022');
+        const colombia = board.columns.find(c => c.id === 'input_colombia')!.name;
+        expect(scores(board, [5, 3].map(n => ({ [colombia]: [n] })))).toEqual([16, 8]);
     });
 });

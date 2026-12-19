@@ -1,0 +1,222 @@
+{
+  "name": "和諧之森",
+  "bggId": "414317",
+  "description": "A 面計最長河流，B 面計島嶼數。自然精靈可另開啟，依卡片填入獎勵分。",
+  "columns": [
+    {
+      "id": "landscape",
+      "name": "樹木",
+      "color": "#10b981",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "unit": "分",
+      "rounding": "none",
+      "showPartsInGrid": false,
+      "quickActions": [
+        {
+          "id": "b8dbb07b-86d8-459b-a980-d35745878291",
+          "label": "1層樹",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "45f0e267-fdf2-461b-aad7-1db37a13ca31",
+          "label": "2層樹",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "e5a84a5f-1b38-4a35-8aae-56375aaec05d",
+          "label": "3層樹",
+          "value": 7,
+          "isModifier": false
+        }
+      ]
+    },
+    {
+      "id": "animals",
+      "name": "山脈",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "clicker",
+      "unit": "分",
+      "rounding": "none",
+      "showPartsInGrid": false,
+      "quickActions": [
+        {
+          "id": "a5a87211-588b-4a0c-bd38-8722ce486349",
+          "label": "1層山",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "11a8ba52-95fe-456c-925c-98be4bdc532d",
+          "label": "2層山",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "480284d1-2e6f-4ea4-98ac-9600f502273f",
+          "label": "3層山",
+          "value": 7,
+          "isModifier": false
+        }
+      ]
+    },
+    {
+      "id": "c323392c-896a-4112-9186-1fcb8ac83cf9",
+      "name": "原野",
+      "color": "#f59e0b",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 5
+      },
+      "inputType": "keypad",
+      "unit": "群落",
+      "rounding": "none"
+    },
+    {
+      "id": "7f170c04-1b93-4cd4-8a40-a6f109c5a2aa",
+      "name": "建築",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 5
+      },
+      "inputType": "keypad",
+      "unit": "個",
+      "rounding": "none"
+    },
+    {
+      "id": "693fa3df-cbef-4645-a3d2-bc260e97dabf",
+      "name": "動物卡",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none"
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "h-river",
+        "name": "A 面河流",
+        "group": "水域",
+        "inBase": true
+      },
+      {
+        "id": "h-isles",
+        "name": "B 面島嶼",
+        "group": "水域"
+      },
+      {
+        "id": "h-spirit",
+        "name": "自然精靈"
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "h-river"
+        ],
+        "column": {
+          "id": "426c647a-0521-4bd0-9744-7c6cb6c84f87",
+          "name": "河流\n(A面)",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "formula": "f1(a1)",
+          "f1": [
+            {
+              "min": 0,
+              "max": "next",
+              "score": 0,
+              "isLinear": false
+            },
+            {
+              "min": 2,
+              "max": "next",
+              "score": 2,
+              "isLinear": false
+            },
+            {
+              "min": 3,
+              "max": "next",
+              "score": 5,
+              "isLinear": false
+            },
+            {
+              "min": 4,
+              "max": "next",
+              "score": 8,
+              "isLinear": false
+            },
+            {
+              "min": 5,
+              "max": "next",
+              "score": 11,
+              "isLinear": false
+            },
+            {
+              "min": 6,
+              "score": 4,
+              "isLinear": true,
+              "unit": 1
+            }
+          ],
+          "inputType": "keypad",
+          "unit": "個",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "h-isles"
+        ],
+        "column": {
+          "id": "8bdc9128-38dc-4dc5-b46f-4678e9b107e0",
+          "name": "島嶼\n(B面)",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 5
+          },
+          "inputType": "keypad",
+          "unit": "塊",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "h-spirit"
+        ],
+        "column": {
+          "id": "hSpirit",
+          "name": "自然精靈",
+          "color": "#7c3aed",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      }
+    ],
+    "order": [
+      "landscape",
+      "animals",
+      "c323392c-896a-4112-9186-1fcb8ac83cf9",
+      "7f170c04-1b93-4cd4-8a40-a6f109c5a2aa",
+      "426c647a-0521-4bd0-9744-7c6cb6c84f87",
+      "8bdc9128-38dc-4dc5-b46f-4678e9b107e0",
+      "693fa3df-cbef-4645-a3d2-bc260e97dabf",
+      "hSpirit"
+    ]
+  }
+}

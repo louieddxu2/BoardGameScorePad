@@ -1,0 +1,627 @@
+{
+  "name": "大西部開拓者：三部曲",
+  "description": "開局選擇遊戲版本。金錢每 5 元計 1 分，建築與目標可逐筆輸入。",
+  "columns": [
+    {
+      "id": "c1",
+      "name": "金錢",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 0.2
+      },
+      "inputType": "keypad",
+      "quickActions": [
+        {
+          "id": "38ee42a8-7b87-4e3c-b196-e32476b645dc",
+          "label": "+5",
+          "value": 5
+        },
+        {
+          "id": "6aa6ed81-fb70-42df-9260-8148a3a62e1d",
+          "label": "+10",
+          "value": 10
+        },
+        {
+          "id": "89c92c69-7116-4913-af7c-807cbc7c0ccd",
+          "label": "+20",
+          "value": 20
+        }
+      ],
+      "unit": "元",
+      "rounding": "floor"
+    },
+    {
+      "id": "c2",
+      "name": "建築物",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none"
+    },
+    {
+      "id": "c6",
+      "name": "目標卡",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none"
+    }
+  ],
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "us",
+        "name": "美利堅",
+        "group": "版本",
+        "inBase": true
+      },
+      {
+        "id": "ar",
+        "name": "阿根廷",
+        "group": "版本"
+      },
+      {
+        "id": "nz",
+        "name": "紐西蘭",
+        "group": "版本"
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us2",
+          "name": "城市",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar2",
+          "name": "船",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar3",
+          "name": "城市地圖",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us3",
+          "name": "車站",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar4",
+          "name": "車站",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us4",
+          "name": "危險板塊",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar5",
+          "name": "農夫板塊",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 2
+          },
+          "inputType": "keypad",
+          "unit": "片",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us5",
+          "name": "牛卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "showPartsInGrid": true
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar6",
+          "name": "牛卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz2",
+          "name": "貿易站",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz3",
+          "name": "港口",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz4",
+          "name": "開拓者軌",
+          "isScoring": true,
+          "formula": "f1(a1)",
+          "f1": [
+            {
+              "score": 0,
+              "min": 0,
+              "max": 4
+            },
+            {
+              "score": 3,
+              "min": 5,
+              "max": 8
+            },
+            {
+              "score": 7,
+              "min": 9,
+              "max": 11
+            },
+            {
+              "score": 10,
+              "min": 12,
+              "max": 13
+            },
+            {
+              "score": 13,
+              "min": 14,
+              "max": 15
+            },
+            {
+              "score": 15,
+              "min": 16
+            }
+          ],
+          "inputType": "keypad",
+          "unit": "格",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz5",
+          "name": "天災/獎勵板塊",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz6",
+          "name": "綿羊卡與獎勵卡",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us7",
+          "name": "站長板塊",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar8",
+          "name": "站長板塊",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us8",
+          "name": "專家\n第5、6位",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 4
+          },
+          "inputType": "keypad",
+          "unit": "位",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar9",
+          "name": "專家\n第5、6位",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 4
+          },
+          "inputType": "keypad",
+          "unit": "位",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us9",
+          "name": "移動3分\n解鎖",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "clicker",
+          "quickActions": [
+            {
+              "id": "87de1298-8cfc-4720-ac03-e60b48dc1c24",
+              "label": "有",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "10fadbaf-9ddd-484d-8865-c5ecdc693d66",
+              "label": "無",
+              "value": 0,
+              "isModifier": false
+            }
+          ],
+          "unit": "",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar10",
+          "name": "移動2分\n解鎖",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "clicker",
+          "quickActions": [
+            {
+              "id": "618a12f1-362d-4b79-9a78-0bcdb0dbfd23",
+              "label": "有",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "2b3e1ae3-1bd6-441f-a2ca-9b8416dbe26d",
+              "label": "無",
+              "value": 0,
+              "isModifier": false
+            }
+          ],
+          "unit": "",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "us"
+        ],
+        "column": {
+          "id": "us10",
+          "name": "結束玩家\n2分",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "clicker",
+          "quickActions": [
+            {
+              "id": "6840d4e3-aab7-4922-a18b-ff96a5324bf4",
+              "label": "是",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "0865300a-49a8-4c88-8ee3-ed31b7b54ef5",
+              "label": "否",
+              "value": 0,
+              "isModifier": false
+            }
+          ],
+          "unit": "",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "ar"
+        ],
+        "column": {
+          "id": "ar11",
+          "name": "結束玩家\n2分",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "clicker",
+          "quickActions": [
+            {
+              "id": "852fe796-cd05-4359-8296-4fec9a464ca9",
+              "label": "是",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "c09b92d9-c5d0-4575-9f60-4f23c2bbe387",
+              "label": "否",
+              "value": 0,
+              "isModifier": false
+            }
+          ],
+          "unit": "",
+          "rounding": "none",
+          "displayMode": "row"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz8",
+          "name": "港務長板塊",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz9",
+          "name": "手牌3分解鎖",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "clicker",
+          "quickActions": [
+            {
+              "id": "c6971ba2-b23a-4c76-a74d-7347011726b9",
+              "label": "有",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "5594073f-a2e2-4321-b9ee-2da151db9bf0",
+              "label": "無",
+              "value": 0,
+              "isModifier": false
+            }
+          ],
+          "unit": "",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz10",
+          "name": "專家\n第5位",
+          "isScoring": true,
+          "formula": "a1×c1",
+          "constants": {
+            "c1": 4
+          },
+          "inputType": "keypad",
+          "unit": "位",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz11",
+          "name": "倉庫",
+          "isScoring": true,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分",
+          "rounding": "none"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "nz"
+        ],
+        "column": {
+          "id": "nz12",
+          "name": "結束玩家\n5分",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "formula": "a1",
+          "inputType": "clicker",
+          "quickActions": [
+            {
+              "id": "513b79d1-7756-4cdb-9f02-6f960cf1a1ec",
+              "label": "是",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "97163cf2-d9fb-474d-af83-7fbbd50df207",
+              "label": "否",
+              "value": 0,
+              "isModifier": false
+            }
+          ],
+          "unit": "",
+          "rounding": "none"
+        }
+      }
+    ],
+    "order": [
+      "c1",
+      "c2",
+      "us2",
+      "ar2",
+      "ar3",
+      "us3",
+      "ar4",
+      "us4",
+      "ar5",
+      "us5",
+      "ar6",
+      "nz2",
+      "nz3",
+      "nz4",
+      "nz5",
+      "nz6",
+      "c6",
+      "us7",
+      "ar8",
+      "us8",
+      "ar9",
+      "us9",
+      "ar10",
+      "us10",
+      "ar11",
+      "nz8",
+      "nz9",
+      "nz10",
+      "nz11",
+      "nz12"
+    ]
+  }
+}

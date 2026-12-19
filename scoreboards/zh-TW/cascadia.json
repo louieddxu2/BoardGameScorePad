@@ -1,0 +1,3215 @@
+{
+  "bggId": "295947",
+  "name": "卡斯卡迪亞",
+  "description": "動物計分卡 A～G、★ 與地標。未選卡時直接填分。熊 ★ 只計同一組大小，鹿 ★ 只計同一方向，鮭魚 ★ 只計至少 3 條的魚群。",
+  "columns": [
+    {
+      "id": "ccd5706b-9835-47cf-ac7c-b4a05d6c9297",
+      "name": "熊",
+      "color": "#a16207",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "f878c7ad-f27f-4263-ac6b-cd3958e05fd8",
+      "name": "鹿",
+      "color": "#fed7aa",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "5f7652f6-319d-43b9-b6ed-7a42bc508e75",
+      "name": "鮭魚",
+      "color": "#ec4899",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "0bd9bf38-ed2e-429d-b3f5-501fddd8bacb",
+      "name": "鷹",
+      "color": "#3b82f6",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "d6cfb426-c771-40f5-8bb9-de92a862d11f",
+      "name": "狐狸",
+      "color": "#f59e0b",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "分",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "5e2dc996-fb34-40ef-ac48-7f28f1374e30",
+      "name": "山脈",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "塊",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "e8fadb25-d98a-49cb-8034-c030bb2f9bd2",
+      "name": "山脈最多",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x3)+f2(x3)×f3(x4)",
+      "f1": [
+        {
+          "min": 0,
+          "score": 0,
+          "max": "next"
+        },
+        {
+          "min": 112,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 113,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 122,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 123,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 133,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 200,
+          "max": "next",
+          "score": 0,
+          "isLinear": false
+        },
+        {
+          "min": 213,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 220,
+          "score": 0,
+          "isLinear": false
+        }
+      ],
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 112,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 113,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 122,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 123,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 133,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 200,
+            "max": "next",
+            "score": 0,
+            "isLinear": false
+          },
+          {
+            "min": 213,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 220,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f3": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 7,
+            "score": 2,
+            "isLinear": false
+          }
+        ]
+      },
+      "inputType": "auto",
+      "quickActions": [
+        {
+          "id": "19965970-1f5b-4164-9936-2d8bd04c2e30",
+          "label": "（2人）單獨最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "57e03dd2-5787-4a76-9a90-f262978833b9",
+          "label": "（2人）並列最多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "bd314dcb-94ff-40df-8dfd-e66efa9daeda",
+          "label": "（3~4人）單獨最多",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "d6d8147c-ebaf-44bd-a039-ab4012c0903e",
+          "label": "（3~4人）單獨次多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "8185dcc4-29d7-4e3f-8a9d-42c001491d67",
+          "label": "（3~4人）雙人並列最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "7e5ca584-20b7-4716-af29-9f88209a0507",
+          "label": "（3~4人）3+人並列最多",
+          "value": 1,
+          "isModifier": false
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "5e2dc996-fb34-40ef-ac48-7f28f1374e30",
+          "name": "山脈",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "5e2dc996-fb34-40ef-ac48-7f28f1374e30",
+          "name": "山脈",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "__PLAYER_COUNT__",
+          "name": "玩家人數",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "5e2dc996-fb34-40ef-ac48-7f28f1374e30",
+          "name": "山脈",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "cfcf82ca-e0ce-4bc8-abb3-14c7dfdfb7bd",
+      "name": "森林",
+      "color": "#10b981",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "塊",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "6Ets6OFk",
+      "name": "森林最多",
+      "color": "#10b981",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x3)+f2(x3)×f3(x4)",
+      "f1": [
+        {
+          "min": 0,
+          "score": 0,
+          "max": "next"
+        },
+        {
+          "min": 112,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 113,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 122,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 123,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 133,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 200,
+          "max": "next",
+          "score": 0,
+          "isLinear": false
+        },
+        {
+          "min": 213,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 220,
+          "score": 0,
+          "isLinear": false
+        }
+      ],
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 112,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 113,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 122,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 123,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 133,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 200,
+            "max": "next",
+            "score": 0,
+            "isLinear": false
+          },
+          {
+            "min": 213,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 220,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f3": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 7,
+            "score": 2,
+            "isLinear": false
+          }
+        ]
+      },
+      "inputType": "auto",
+      "quickActions": [
+        {
+          "id": "19965970-1f5b-4164-9936-2d8bd04c2e30",
+          "label": "（2人）單獨最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "57e03dd2-5787-4a76-9a90-f262978833b9",
+          "label": "（2人）並列最多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "bd314dcb-94ff-40df-8dfd-e66efa9daeda",
+          "label": "（3~4人）單獨最多",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "d6d8147c-ebaf-44bd-a039-ab4012c0903e",
+          "label": "（3~4人）單獨次多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "8185dcc4-29d7-4e3f-8a9d-42c001491d67",
+          "label": "（3~4人）雙人並列最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "7e5ca584-20b7-4716-af29-9f88209a0507",
+          "label": "（3~4人）3+人並列最多",
+          "value": 1,
+          "isModifier": false
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "cfcf82ca-e0ce-4bc8-abb3-14c7dfdfb7bd",
+          "name": "森林",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "cfcf82ca-e0ce-4bc8-abb3-14c7dfdfb7bd",
+          "name": "森林",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "__PLAYER_COUNT__",
+          "name": "玩家人數",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "cfcf82ca-e0ce-4bc8-abb3-14c7dfdfb7bd",
+          "name": "森林",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "de60965d-ca07-462e-bed9-815dc62c6535",
+      "name": "草原",
+      "color": "#facc15",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "塊",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "eJcCizFS",
+      "name": "草原最多",
+      "color": "#facc15",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x3)+f2(x3)×f3(x4)",
+      "f1": [
+        {
+          "min": 0,
+          "score": 0,
+          "max": "next"
+        },
+        {
+          "min": 112,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 113,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 122,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 123,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 133,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 200,
+          "max": "next",
+          "score": 0,
+          "isLinear": false
+        },
+        {
+          "min": 213,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 220,
+          "score": 0,
+          "isLinear": false
+        }
+      ],
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 112,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 113,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 122,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 123,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 133,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 200,
+            "max": "next",
+            "score": 0,
+            "isLinear": false
+          },
+          {
+            "min": 213,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 220,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f3": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 7,
+            "score": 2,
+            "isLinear": false
+          }
+        ]
+      },
+      "inputType": "auto",
+      "quickActions": [
+        {
+          "id": "19965970-1f5b-4164-9936-2d8bd04c2e30",
+          "label": "（2人）單獨最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "57e03dd2-5787-4a76-9a90-f262978833b9",
+          "label": "（2人）並列最多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "bd314dcb-94ff-40df-8dfd-e66efa9daeda",
+          "label": "（3~4人）單獨最多",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "d6d8147c-ebaf-44bd-a039-ab4012c0903e",
+          "label": "（3~4人）單獨次多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "8185dcc4-29d7-4e3f-8a9d-42c001491d67",
+          "label": "（3~4人）雙人並列最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "7e5ca584-20b7-4716-af29-9f88209a0507",
+          "label": "（3~4人）3+人並列最多",
+          "value": 1,
+          "isModifier": false
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "de60965d-ca07-462e-bed9-815dc62c6535",
+          "name": "草原",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "de60965d-ca07-462e-bed9-815dc62c6535",
+          "name": "草原",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "__PLAYER_COUNT__",
+          "name": "玩家人數",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "de60965d-ca07-462e-bed9-815dc62c6535",
+          "name": "草原",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "8ca1edb1-0e79-4e09-9872-31b043c75ed7",
+      "name": "濕地",
+      "color": "#14b8a6",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "塊",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "I3zCMZK1",
+      "name": "濕地最多",
+      "color": "#14b8a6",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x3)+f2(x3)×f3(x4)",
+      "f1": [
+        {
+          "min": 0,
+          "score": 0,
+          "max": "next"
+        },
+        {
+          "min": 112,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 113,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 122,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 123,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 133,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 200,
+          "max": "next",
+          "score": 0,
+          "isLinear": false
+        },
+        {
+          "min": 213,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 220,
+          "score": 0,
+          "isLinear": false
+        }
+      ],
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 112,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 113,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 122,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 123,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 133,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 200,
+            "max": "next",
+            "score": 0,
+            "isLinear": false
+          },
+          {
+            "min": 213,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 220,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f3": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 7,
+            "score": 2,
+            "isLinear": false
+          }
+        ]
+      },
+      "inputType": "auto",
+      "quickActions": [
+        {
+          "id": "19965970-1f5b-4164-9936-2d8bd04c2e30",
+          "label": "（2人）單獨最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "57e03dd2-5787-4a76-9a90-f262978833b9",
+          "label": "（2人）並列最多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "bd314dcb-94ff-40df-8dfd-e66efa9daeda",
+          "label": "（3~4人）單獨最多",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "d6d8147c-ebaf-44bd-a039-ab4012c0903e",
+          "label": "（3~4人）單獨次多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "8185dcc4-29d7-4e3f-8a9d-42c001491d67",
+          "label": "（3~4人）雙人並列最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "7e5ca584-20b7-4716-af29-9f88209a0507",
+          "label": "（3~4人）3+人並列最多",
+          "value": 1,
+          "isModifier": false
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "8ca1edb1-0e79-4e09-9872-31b043c75ed7",
+          "name": "濕地",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "8ca1edb1-0e79-4e09-9872-31b043c75ed7",
+          "name": "濕地",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "__PLAYER_COUNT__",
+          "name": "玩家人數",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "8ca1edb1-0e79-4e09-9872-31b043c75ed7",
+          "name": "濕地",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "ca6aa12c-9bcf-470d-bcf0-3fb026714f2d",
+      "name": "河流",
+      "color": "#3b82f6",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "塊",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "rvFi1tig",
+      "name": "河流最多",
+      "color": "#3b82f6",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x3)+f2(x3)×f3(x4)",
+      "f1": [
+        {
+          "min": 0,
+          "score": 0,
+          "max": "next"
+        },
+        {
+          "min": 112,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 113,
+          "max": "next",
+          "score": 3,
+          "isLinear": false
+        },
+        {
+          "min": 122,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 123,
+          "max": "next",
+          "score": 2,
+          "isLinear": false
+        },
+        {
+          "min": 133,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 200,
+          "max": "next",
+          "score": 0,
+          "isLinear": false
+        },
+        {
+          "min": 213,
+          "max": "next",
+          "score": 1,
+          "isLinear": false
+        },
+        {
+          "min": 220,
+          "score": 0,
+          "isLinear": false
+        }
+      ],
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 112,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 113,
+            "max": "next",
+            "score": 3,
+            "isLinear": false
+          },
+          {
+            "min": 122,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 123,
+            "max": "next",
+            "score": 2,
+            "isLinear": false
+          },
+          {
+            "min": 133,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 200,
+            "max": "next",
+            "score": 0,
+            "isLinear": false
+          },
+          {
+            "min": 213,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 220,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 1,
+            "max": "next",
+            "score": 1,
+            "isLinear": false
+          },
+          {
+            "min": 2,
+            "score": 0,
+            "isLinear": false
+          }
+        ],
+        "f3": [
+          {
+            "min": 0,
+            "score": 0,
+            "max": "next"
+          },
+          {
+            "min": 7,
+            "score": 2,
+            "isLinear": false
+          }
+        ]
+      },
+      "inputType": "auto",
+      "quickActions": [
+        {
+          "id": "19965970-1f5b-4164-9936-2d8bd04c2e30",
+          "label": "（2人）單獨最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "57e03dd2-5787-4a76-9a90-f262978833b9",
+          "label": "（2人）並列最多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "bd314dcb-94ff-40df-8dfd-e66efa9daeda",
+          "label": "（3~4人）單獨最多",
+          "value": 3,
+          "isModifier": false
+        },
+        {
+          "id": "d6d8147c-ebaf-44bd-a039-ab4012c0903e",
+          "label": "（3~4人）單獨次多",
+          "value": 1,
+          "isModifier": false
+        },
+        {
+          "id": "8185dcc4-29d7-4e3f-8a9d-42c001491d67",
+          "label": "（3~4人）雙人並列最多",
+          "value": 2,
+          "isModifier": false
+        },
+        {
+          "id": "7e5ca584-20b7-4716-af29-9f88209a0507",
+          "label": "（3~4人）3+人並列最多",
+          "value": 1,
+          "isModifier": false
+        }
+      ],
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "ca6aa12c-9bcf-470d-bcf0-3fb026714f2d",
+          "name": "河流",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "ca6aa12c-9bcf-470d-bcf0-3fb026714f2d",
+          "name": "河流",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "__PLAYER_COUNT__",
+          "name": "玩家人數",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "ca6aa12c-9bcf-470d-bcf0-3fb026714f2d",
+          "name": "河流",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "9a0cdb56-5c72-4d61-ae61-66d282bad06c",
+      "name": "剩餘松果",
+      "color": "#a16207",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "個",
+      "rounding": "none",
+      "displayMode": "row"
+    }
+  ],
+  "defaultScoringRule": "HIGHEST_WINS",
+  "scoreboardModes": {
+    "options": [
+      {
+        "id": "m-gyqdHH",
+        "name": "熊 A",
+        "group": "熊"
+      },
+      {
+        "id": "m-j62BFM",
+        "name": "熊 B",
+        "group": "熊"
+      },
+      {
+        "id": "m-3lRkZx",
+        "name": "熊 C",
+        "group": "熊"
+      },
+      {
+        "id": "m-gTg5Rr",
+        "name": "熊 D",
+        "group": "熊"
+      },
+      {
+        "id": "m-XZbPOD",
+        "name": "熊 E",
+        "group": "熊",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-rBtQgb",
+        "name": "熊 F",
+        "group": "熊",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-BQZLjO",
+        "name": "熊 G",
+        "group": "熊",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-starBear",
+        "name": "熊 ★",
+        "group": "熊"
+      },
+      {
+        "id": "m-yheKoV",
+        "name": "鹿 A",
+        "group": "鹿"
+      },
+      {
+        "id": "m-XYCqCz",
+        "name": "鹿 B",
+        "group": "鹿"
+      },
+      {
+        "id": "m-y18ywl",
+        "name": "鹿 C",
+        "group": "鹿"
+      },
+      {
+        "id": "m-vz4EdD",
+        "name": "鹿 D",
+        "group": "鹿"
+      },
+      {
+        "id": "m-JirIUM",
+        "name": "鹿 E",
+        "group": "鹿",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-fJyyK1",
+        "name": "鹿 F",
+        "group": "鹿",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-Sdlz6u",
+        "name": "鹿 G",
+        "group": "鹿",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-starElk",
+        "name": "鹿 ★",
+        "group": "鹿"
+      },
+      {
+        "id": "m-CDnBYI",
+        "name": "鮭魚 A",
+        "group": "鮭魚"
+      },
+      {
+        "id": "m-jm0q3C",
+        "name": "鮭魚 B",
+        "group": "鮭魚"
+      },
+      {
+        "id": "m-jcIMif",
+        "name": "鮭魚 C",
+        "group": "鮭魚"
+      },
+      {
+        "id": "m-uzF9PQ",
+        "name": "鮭魚 D",
+        "group": "鮭魚"
+      },
+      {
+        "id": "m-j6uZkc",
+        "name": "鮭魚 E",
+        "group": "鮭魚",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-QQ6TSg",
+        "name": "鮭魚 F",
+        "group": "鮭魚",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-FsFDar",
+        "name": "鮭魚 G",
+        "group": "鮭魚",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-starSalmon",
+        "name": "鮭魚 ★",
+        "group": "鮭魚"
+      },
+      {
+        "id": "m-DOt4O6",
+        "name": "鷹 A",
+        "group": "鷹"
+      },
+      {
+        "id": "m-SBKPj5",
+        "name": "鷹 B",
+        "group": "鷹"
+      },
+      {
+        "id": "m-brzwbe",
+        "name": "鷹 C",
+        "group": "鷹"
+      },
+      {
+        "id": "m-uilTuN",
+        "name": "鷹 D",
+        "group": "鷹"
+      },
+      {
+        "id": "m-u4MmqI",
+        "name": "鷹 E",
+        "group": "鷹",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-Mxr8zy",
+        "name": "鷹 F",
+        "group": "鷹",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-5T4Td2",
+        "name": "鷹 G",
+        "group": "鷹",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-starHawk",
+        "name": "鷹 ★",
+        "group": "鷹"
+      },
+      {
+        "id": "m-5GjzV3",
+        "name": "狐狸 A",
+        "group": "狐狸"
+      },
+      {
+        "id": "m-p0AFk9",
+        "name": "狐狸 B",
+        "group": "狐狸"
+      },
+      {
+        "id": "m-xKIsXS",
+        "name": "狐狸 C",
+        "group": "狐狸"
+      },
+      {
+        "id": "m-rR253q",
+        "name": "狐狸 D",
+        "group": "狐狸"
+      },
+      {
+        "id": "m-3tj16r",
+        "name": "狐狸 E",
+        "group": "狐狸",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-zg1alt",
+        "name": "狐狸 F",
+        "group": "狐狸",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-XlHPRF",
+        "name": "狐狸 G",
+        "group": "狐狸",
+        "bggIds": [
+          "385318"
+        ]
+      },
+      {
+        "id": "m-starFox",
+        "name": "狐狸 ★",
+        "group": "狐狸"
+      },
+      {
+        "id": "m-VotGIk",
+        "name": "地標",
+        "bggIds": [
+          "385318"
+        ]
+      }
+    ],
+    "columns": [
+      {
+        "requiredModeIds": [
+          "m-gyqdHH"
+        ],
+        "column": {
+          "id": "8k7U4KzA",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "對",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 11,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 19,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 27,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-j62BFM"
+        ],
+        "column": {
+          "id": "pCCoXIMi",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "unit": "組",
+          "constants": {
+            "c1": 10
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-3lRkZx"
+        ],
+        "column": {
+          "id": "OtVlGbRd",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "tSNkln",
+              "label": "1隻組",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "RWhVaY",
+              "label": "2隻組",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "hsziUr",
+              "label": "3隻組",
+              "value": 8,
+              "isModifier": false
+            },
+            {
+              "id": "R2eooz",
+              "label": "三種齊",
+              "value": 3,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-gTg5Rr"
+        ],
+        "column": {
+          "id": "gQTCwkq2",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "T2aVD8",
+              "label": "2隻組",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "p1NIWm",
+              "label": "3隻組",
+              "value": 8,
+              "isModifier": false
+            },
+            {
+              "id": "DcieWT",
+              "label": "4隻組",
+              "value": 13,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-XZbPOD"
+        ],
+        "column": {
+          "id": "ASfv8zxc",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "unit": "隻",
+          "constants": {
+            "c1": 3
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-rBtQgb"
+        ],
+        "column": {
+          "id": "4dfqknXi",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "unit": "組",
+          "constants": {
+            "c1": 12
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-BQZLjO"
+        ],
+        "column": {
+          "id": "a2T5tGlR",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "對",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 20,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 29,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-starBear"
+        ],
+        "column": {
+          "id": "starBear",
+          "name": "熊",
+          "color": "#a16207",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 2,
+          "quickActions": [
+            {
+              "id": "starB0",
+              "label": "1隻組",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "starB1",
+              "label": "2隻組",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "starB2",
+              "label": "3隻組",
+              "value": 9,
+              "isModifier": false
+            },
+            {
+              "id": "starB3",
+              "label": "4隻組",
+              "value": 13,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-yheKoV"
+        ],
+        "column": {
+          "id": "GRtEZQu1",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "U8LdY4",
+              "label": "1隻直線",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "Mlm8S4",
+              "label": "2隻直線",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "aqfi2J",
+              "label": "3隻直線",
+              "value": 9,
+              "isModifier": false
+            },
+            {
+              "id": "Gt7i4J",
+              "label": "4隻直線",
+              "value": 13,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-XYCqCz"
+        ],
+        "column": {
+          "id": "jwVZPZpV",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "S8UEVw",
+              "label": "1隻",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "UjXOoP",
+              "label": "2隻",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "LvtNnt",
+              "label": "3隻三角",
+              "value": 9,
+              "isModifier": false
+            },
+            {
+              "id": "TrQ9wO",
+              "label": "4隻菱形",
+              "value": 13,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-y18ywl"
+        ],
+        "column": {
+          "id": "9LPjH7D8",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 4,
+          "quickActions": [
+            {
+              "id": "LYoIqM",
+              "label": "1隻群",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "1EpRaA",
+              "label": "2隻群",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "H09t46",
+              "label": "3隻群",
+              "value": 7,
+              "isModifier": false
+            },
+            {
+              "id": "wzibuW",
+              "label": "4隻群",
+              "value": 10,
+              "isModifier": false
+            },
+            {
+              "id": "TC8yjY",
+              "label": "5隻群",
+              "value": 14,
+              "isModifier": false
+            },
+            {
+              "id": "EunC2Q",
+              "label": "6隻群",
+              "value": 18,
+              "isModifier": false
+            },
+            {
+              "id": "MPnBjj",
+              "label": "7隻群",
+              "value": 23,
+              "isModifier": false
+            },
+            {
+              "id": "kTwobu",
+              "label": "8隻群+",
+              "value": 28,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-vz4EdD"
+        ],
+        "column": {
+          "id": "78JNQe9r",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "c4Pyi9",
+              "label": "1隻環",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "oEt8Mj",
+              "label": "2隻環",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "208YVY",
+              "label": "3隻環",
+              "value": 8,
+              "isModifier": false
+            },
+            {
+              "id": "GfHMkl",
+              "label": "4隻環",
+              "value": 12,
+              "isModifier": false
+            },
+            {
+              "id": "C0OAwq",
+              "label": "5隻環",
+              "value": 16,
+              "isModifier": false
+            },
+            {
+              "id": "mqNmwN",
+              "label": "6隻環",
+              "value": 21,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-JirIUM"
+        ],
+        "column": {
+          "id": "OiG7xa5N",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "組",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 21,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 33,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-fJyyK1"
+        ],
+        "column": {
+          "id": "7EwZY1rB",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "fGBtLT",
+              "label": "三角組",
+              "value": 13,
+              "isModifier": false
+            },
+            {
+              "id": "kMp2fg",
+              "label": "相鄰動物",
+              "value": -1,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-Sdlz6u"
+        ],
+        "column": {
+          "id": "RJVCETqV",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "DVno5H",
+              "label": "1隻",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "GveYam",
+              "label": "2隻",
+              "value": 6,
+              "isModifier": false
+            },
+            {
+              "id": "quvAiF",
+              "label": "3隻三角",
+              "value": 10,
+              "isModifier": false
+            },
+            {
+              "id": "wwZwVE",
+              "label": "4隻菱形",
+              "value": 14,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-starElk"
+        ],
+        "column": {
+          "id": "starElk",
+          "name": "鹿",
+          "color": "#fed7aa",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "同向對",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 20,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 29,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-CDnBYI"
+        ],
+        "column": {
+          "id": "IMZfmRyg",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 4,
+          "quickActions": [
+            {
+              "id": "SgufO8",
+              "label": "1條",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "fppYFH",
+              "label": "2條",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "CNDw89",
+              "label": "3條",
+              "value": 8,
+              "isModifier": false
+            },
+            {
+              "id": "eaHODb",
+              "label": "4條",
+              "value": 12,
+              "isModifier": false
+            },
+            {
+              "id": "6bEdm6",
+              "label": "5條",
+              "value": 16,
+              "isModifier": false
+            },
+            {
+              "id": "oW7jzD",
+              "label": "6條",
+              "value": 20,
+              "isModifier": false
+            },
+            {
+              "id": "WG0s2u",
+              "label": "7條+",
+              "value": 25,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-jm0q3C"
+        ],
+        "column": {
+          "id": "rO6SgjxB",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "CwEg1f",
+              "label": "1條",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "DxezsQ",
+              "label": "2條",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "BMil9l",
+              "label": "3條",
+              "value": 9,
+              "isModifier": false
+            },
+            {
+              "id": "dHz0IQ",
+              "label": "4條",
+              "value": 11,
+              "isModifier": false
+            },
+            {
+              "id": "qQ1wV5",
+              "label": "5條+",
+              "value": 17,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-jcIMif"
+        ],
+        "column": {
+          "id": "OVAdka07",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "KyuNws",
+              "label": "3條",
+              "value": 10,
+              "isModifier": false
+            },
+            {
+              "id": "mqV6aV",
+              "label": "4條",
+              "value": 12,
+              "isModifier": false
+            },
+            {
+              "id": "bYG906",
+              "label": "5條+",
+              "value": 15,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-uzF9PQ"
+        ],
+        "column": {
+          "id": "yuQhluz3",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "個"
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-j6uZkc"
+        ],
+        "column": {
+          "id": "zYmJMFm5",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "p3Csf8",
+              "label": "1條",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "ONRYtN",
+              "label": "2條",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "X8HcMM",
+              "label": "3條",
+              "value": 9,
+              "isModifier": false
+            },
+            {
+              "id": "Y6OOdy",
+              "label": "4條",
+              "value": 13,
+              "isModifier": false
+            },
+            {
+              "id": "CebF9W",
+              "label": "5條",
+              "value": 17,
+              "isModifier": false
+            },
+            {
+              "id": "BNe2ZC",
+              "label": "6條+",
+              "value": 21,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-QQ6TSg"
+        ],
+        "column": {
+          "id": "YVcPedYm",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 4,
+          "quickActions": [
+            {
+              "id": "nivaak",
+              "label": "1條",
+              "value": 1,
+              "isModifier": false
+            },
+            {
+              "id": "K316iF",
+              "label": "2條",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "yqp5Ma",
+              "label": "3條",
+              "value": 7,
+              "isModifier": false
+            },
+            {
+              "id": "HqCHht",
+              "label": "4條",
+              "value": 10,
+              "isModifier": false
+            },
+            {
+              "id": "sHS4eD",
+              "label": "5條",
+              "value": 13,
+              "isModifier": false
+            },
+            {
+              "id": "S3d1Mh",
+              "label": "6條",
+              "value": 17,
+              "isModifier": false
+            },
+            {
+              "id": "AxvEpj",
+              "label": "7條+",
+              "value": 22,
+              "isModifier": false
+            },
+            {
+              "id": "htZkZU",
+              "label": "相鄰熊",
+              "value": 1,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-FsFDar"
+        ],
+        "column": {
+          "id": "1c2xAMgV",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "pSUbor",
+              "label": "1條",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "srNfbp",
+              "label": "2條",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "eju4wd",
+              "label": "3條",
+              "value": 7,
+              "isModifier": false
+            },
+            {
+              "id": "BY3JPW",
+              "label": "4條",
+              "value": 10,
+              "isModifier": false
+            },
+            {
+              "id": "TB54ex",
+              "label": "5條+",
+              "value": 14,
+              "isModifier": false
+            },
+            {
+              "id": "Z7MJCK",
+              "label": "河流上",
+              "value": 1,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-starSalmon"
+        ],
+        "column": {
+          "id": "starSalmon",
+          "name": "鮭魚",
+          "color": "#ec4899",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "starS0",
+              "label": "相鄰1隻",
+              "value": 1,
+              "isModifier": false
+            },
+            {
+              "id": "starS1",
+              "label": "相鄰2隻",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "starS2",
+              "label": "相鄰3隻+",
+              "value": 5,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-DOt4O6"
+        ],
+        "column": {
+          "id": "1gupGyM7",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "隻",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 11,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 22,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 26,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-SBKPj5"
+        ],
+        "column": {
+          "id": "irEC42FT",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "隻",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 9,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 12,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 20,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 24,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 8,
+              "score": 28,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-brzwbe"
+        ],
+        "column": {
+          "id": "bS6y7yjT",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "unit": "條",
+          "constants": {
+            "c1": 3
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-uilTuN"
+        ],
+        "column": {
+          "id": "4gcLT3ou",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "QOkHzr",
+              "label": "1種",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "uHTg2P",
+              "label": "2種",
+              "value": 7,
+              "isModifier": false
+            },
+            {
+              "id": "9NeKHY",
+              "label": "3種+",
+              "value": 9,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-u4MmqI"
+        ],
+        "column": {
+          "id": "oJTicMsz",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "unit": "對",
+          "constants": {
+            "c1": 7
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-Mxr8zy"
+        ],
+        "column": {
+          "id": "A0PZudU1",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "隻",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 5,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 8,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 5,
+              "score": 16,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 7,
+              "score": 25,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-5T4Td2"
+        ],
+        "column": {
+          "id": "xFbSJLDR",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "對",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 1,
+              "score": 7,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 2,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 22,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 4,
+              "score": 30,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-starHawk"
+        ],
+        "column": {
+          "id": "starHawk",
+          "name": "鷹",
+          "color": "#3b82f6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "f1(a1)",
+          "inputType": "keypad",
+          "unit": "空格",
+          "f1": [
+            {
+              "min": 0,
+              "score": 0,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 3,
+              "score": 2,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 6,
+              "score": 4,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 9,
+              "score": 7,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 12,
+              "score": 10,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 16,
+              "score": 14,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 20,
+              "score": 18,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 25,
+              "score": 22,
+              "isLinear": false,
+              "max": "next"
+            },
+            {
+              "min": 30,
+              "score": 27,
+              "isLinear": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-5GjzV3"
+        ],
+        "column": {
+          "id": "zN6iwt3C",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "DkzUDQ",
+              "label": "1種",
+              "value": 1,
+              "isModifier": false
+            },
+            {
+              "id": "yrDWbS",
+              "label": "2種",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "gI5Ncp",
+              "label": "3種",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "DKNsH2",
+              "label": "4種",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "66G79g",
+              "label": "5種",
+              "value": 5,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-p0AFk9"
+        ],
+        "column": {
+          "id": "LTmXPQ6Y",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "6mdL9L",
+              "label": "1對",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "pwF43P",
+              "label": "2對",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "cPO196",
+              "label": "3對",
+              "value": 7,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-xKIsXS"
+        ],
+        "column": {
+          "id": "9wZuPGKQ",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "Ejr3Ne",
+              "label": "1隻",
+              "value": 1,
+              "isModifier": false
+            },
+            {
+              "id": "czJ2Fi",
+              "label": "2隻",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "Fn45sF",
+              "label": "3隻",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "94JnGc",
+              "label": "4隻",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "Aoa6FL",
+              "label": "5隻",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "gKawyS",
+              "label": "6隻",
+              "value": 6,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-rR253q"
+        ],
+        "column": {
+          "id": "ToN7zTJX",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "pAX0yu",
+              "label": "1對",
+              "value": 5,
+              "isModifier": false
+            },
+            {
+              "id": "aXG1tB",
+              "label": "2對",
+              "value": 7,
+              "isModifier": false
+            },
+            {
+              "id": "rRnykE",
+              "label": "3對",
+              "value": 9,
+              "isModifier": false
+            },
+            {
+              "id": "j9fZnX",
+              "label": "4對",
+              "value": 11,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-3tj16r"
+        ],
+        "column": {
+          "id": "SGeES6RA",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "3ulZ9u",
+              "label": "6格有動物",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "G3vhRt",
+              "label": "4–5格",
+              "value": 2,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-zg1alt"
+        ],
+        "column": {
+          "id": "15oZZSSm",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1×c1",
+          "inputType": "keypad",
+          "unit": "隻",
+          "constants": {
+            "c1": 4
+          }
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-XlHPRF"
+        ],
+        "column": {
+          "id": "xV3QYMVY",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "9nud6G",
+              "label": "1種",
+              "value": 1,
+              "isModifier": false
+            },
+            {
+              "id": "btwpwC",
+              "label": "2種",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "YYcW4Q",
+              "label": "3種",
+              "value": 3,
+              "isModifier": false
+            },
+            {
+              "id": "D1X5km",
+              "label": "4種",
+              "value": 4,
+              "isModifier": false
+            },
+            {
+              "id": "uBO2wb",
+              "label": "5種",
+              "value": 5,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-starFox"
+        ],
+        "column": {
+          "id": "starFox",
+          "name": "狐狸",
+          "color": "#f59e0b",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "clicker",
+          "buttonGridColumns": 3,
+          "quickActions": [
+            {
+              "id": "starF0",
+              "label": "1種",
+              "value": 1,
+              "isModifier": false
+            },
+            {
+              "id": "starF1",
+              "label": "2種",
+              "value": 2,
+              "isModifier": false
+            },
+            {
+              "id": "starF2",
+              "label": "3種",
+              "value": 2,
+              "isModifier": false
+            }
+          ]
+        }
+      },
+      {
+        "requiredModeIds": [
+          "m-VotGIk"
+        ],
+        "column": {
+          "id": "Bu9eKTW7",
+          "name": "地標",
+          "color": "#8b5cf6",
+          "isScoring": true,
+          "rounding": "none",
+          "displayMode": "row",
+          "isAuto": false,
+          "formula": "a1+next",
+          "inputType": "keypad",
+          "unit": "分"
+        }
+      }
+    ]
+  }
+}
