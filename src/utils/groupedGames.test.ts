@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEMPLATES } from '../data/templates';
 import { DEFAULT_TEMPLATES_EN } from '../data/templates-en';
 import cascadiaBoard from '../../scoreboards/zh-TW/cascadia.json';
+import coffeeTradersBoard from '../../scoreboards/zh-TW/coffee-traders.json';
 import harmoniesBoard from '../../scoreboards/zh-TW/harmonies.json';
 import overparkedBoard from '../../scoreboards/zh-TW/overparked.json';
 import agricolaBoard from '../../scoreboards/zh-TW/agricola.json';
@@ -144,4 +145,12 @@ describe('scored awards in published scoreboards', () => {
         const colombia = board.columns.find(c => c.id === 'input_colombia')!.name;
         expect(scores(board, [5, 3].map(n => ({ [colombia]: [n] })))).toEqual([16, 8]);
     });
+});
+
+it('only shortens names and adds a unit to the Coffee Traders board', () => {
+    const original = DEFAULT_TEMPLATES.find(t => t.bggId === coffeeTradersBoard.bggId)!;
+    const rules = (columns: GameTemplate['columns']) => columns.map(({ name, unit, variableMap, ...rest }) => ({
+        ...rest, refs: Object.entries(variableMap ?? {}).map(([key, ref]) => [key, ref.id, ref.mode]),
+    }));
+    expect(rules(coffeeTradersBoard.columns as GameTemplate['columns'])).toEqual(rules(original.columns));
 });
