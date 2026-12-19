@@ -243,7 +243,7 @@ const ScreenshotView: React.FC<ScreenshotViewProps> = (props) => {
                         >
                             <ScreenshotHeaderCell
                                 col={col}
-                                className={`${borderRight2Class} ${borderBottomClass} ${rowBorderClass} ${isCompactAutoRow(col) ? 'px-2 py-1' : 'p-2'} text-center flex flex-col justify-center ${headerBgClass}`}
+                                className={`${borderRight2Class} ${borderBottomClass} ${rowBorderClass} ${isCompactAutoRow(col) ? 'px-1 py-1' : 'px-1 py-2'} text-center flex flex-col justify-center ${headerBgClass}`}
                                 style={{ ...itemColStyle, borderRightColor: getColumnBorderRight(col.color) }}
                             >
                             </ScreenshotHeaderCell>

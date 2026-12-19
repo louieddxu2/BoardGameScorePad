@@ -187,18 +187,18 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   };
 
   const renderIndicators = (col: ScoreColumn, isHidden: boolean, isOverlay: boolean) => {
-    const autoBadge = col.isAuto && (
-      <div className="absolute bottom-0.5 right-0.5 z-20 bg-modal-backdrop/60 rounded p-0.5 text-brand-secondary backdrop-blur-sm border border-brand-secondary/30" title={t('input_auto_calc')}><Sparkles size={10} /></div>
-    );
     if (!isEditMode) return null;
+    // Drawn straight on the item cell, whose color these inks are checked against; only a photo
+    // background needs a backing of that same color.
+    const badge = `rounded p-px ${isTextureMode ? 'bg-[rgb(var(--c-grid-cell-bg)/0.9)]' : ''}`;
     return (
       <>
         <div className="absolute top-0.5 right-0.5 flex gap-0.5 z-20">
-          {isHidden && <div className="bg-modal-backdrop/60 rounded p-0.5 text-status-warning backdrop-blur-sm border border-status-warning/30" title={t('grid_hidden')}><EyeOff size={10} /></div>}
-          {isOverlay && <div className="bg-modal-backdrop/60 rounded p-0.5 text-status-info backdrop-blur-sm border border-status-info/30" title={t('grid_overlay')}><Layers size={10} /></div>}
+          {isHidden && <div className={`${badge} text-status-warning`} title={t('grid_hidden')}><EyeOff size={10} /></div>}
+          {isOverlay && <div className={`${badge} text-status-info`} title={t('grid_overlay')}><Layers size={10} /></div>}
         </div>
-        {!col.isScoring && <div className="absolute bottom-0.5 left-0.5 z-20 bg-modal-backdrop/60 rounded p-0.5 backdrop-blur-sm border border-status-warning/30" title={t('input_not_scored')}><div className="relative w-2.5 h-2.5 flex items-center justify-center"><Sigma size={10} className="text-txt-muted opacity-50" /><X size={8} className="absolute -bottom-0.5 -right-0.5 text-status-warning" strokeWidth={3} /></div></div>}
-        {autoBadge}
+        {!col.isScoring && <div className={`absolute bottom-0.5 left-0.5 z-20 ${badge}`} title={t('input_not_scored')}><div className="relative w-2.5 h-2.5 flex items-center justify-center"><Sigma size={10} className="text-txt-muted" /><X size={8} className="absolute -bottom-0.5 -right-0.5 text-status-warning" strokeWidth={3} /></div></div>}
+        {col.isAuto && <div className={`absolute bottom-0.5 right-0.5 z-20 text-brand-secondary ${badge}`} title={t('input_auto_calc')}><Sparkles size={10} /></div>}
       </>
     );
   };

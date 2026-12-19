@@ -278,8 +278,8 @@ html[data-theme='light'] {
   --c-grid-cell-bg: 251 250 247;
   --c-grid-cell-bg-alt: 245 244 240;
   --c-grid-cell-border: 221 219 211;
-  --c-grid-auto-bg: var(--c-grid-cell-bg);
-  --c-grid-auto-bg-alt: var(--c-grid-cell-bg-alt);
+  --c-grid-auto-bg: 233 238 233;       /* cell with 8% brand primary */
+  --c-grid-auto-bg-alt: var(--c-grid-auto-bg);
   --c-grid-auto-border: var(--c-grid-cell-border);
   --c-grid-header-border: var(--c-grid-cell-border);
   --c-grid-active-ring: var(--c-brand-primary);
@@ -357,8 +357,8 @@ html[data-theme='sage'] {
   --c-grid-cell-bg: 247 250 248;
   --c-grid-cell-bg-alt: 240 244 241;
   --c-grid-cell-border: 217 225 220;
-  --c-grid-auto-bg: var(--c-grid-cell-bg);
-  --c-grid-auto-bg-alt: var(--c-grid-cell-bg-alt);
+  --c-grid-auto-bg: 229 237 234;       /* cell with 8% brand primary */
+  --c-grid-auto-bg-alt: var(--c-grid-auto-bg);
   --c-grid-auto-border: var(--c-grid-cell-border);
   --c-grid-header-border: var(--c-grid-cell-border);
   --c-grid-active-ring: var(--c-brand-primary);

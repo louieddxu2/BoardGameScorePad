@@ -7,7 +7,7 @@ import { createColorReader } from '../../../utils/color';
 import appCss from '../../../index.css?raw';
 import ScoreGrid from './ScoreGrid';
 
-it('updates mounted player tints and keeps light auto rows continuous with their labels without remounting', () => {
+it('updates mounted player tints and sets auto rows apart in every theme without remounting', () => {
     const style = document.createElement('style');
     style.textContent = [...appCss.matchAll(/(?::root|html\[data-theme='(?:light|sage)'\])\s*\{[^}]*\}/g)]
         .map(match => match[0]).join('\n');
@@ -55,11 +55,8 @@ it('updates mounted player tints and keeps light auto rows continuous with their
                 const label = row.firstElementChild as HTMLElement;
                 const cell = row.querySelector('[data-score-cell]')!.firstElementChild as HTMLElement;
                 expect(read(cell.style.borderColor)).toEqual(read('rgba(var(--c-grid-auto-border))'));
-                if (theme === 'dark') {
-                    expect(read(cell.style.backgroundColor)).toEqual(read('rgba(var(--c-grid-auto-bg))'));
-                } else {
-                    expect(read(cell.style.backgroundColor)).toEqual(read(label.style.backgroundColor));
-                }
+                expect(read(cell.style.backgroundColor)).toEqual(read('rgba(var(--c-grid-auto-bg))'));
+                expect(read(cell.style.backgroundColor)).not.toEqual(read(label.style.backgroundColor));
             }
         }
         expect(session.players[0].color).toBe('rgb(var(--c-p-red))');
