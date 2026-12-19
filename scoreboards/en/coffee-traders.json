@@ -1,0 +1,821 @@
+{
+  "name": "Coffee Traders",
+  "description": "Full Auto-Scoring (Handles 3P/4P/5P ties natively)",
+  "bggId": "325022",
+  "defaultScoringRule": "HIGHEST_WINS",
+  "columns": [
+    {
+      "id": "input_colombia",
+      "name": "Colombia Coop\n(Tokens)",
+      "color": "#10b981",
+      "isScoring": false,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "score_colombia",
+      "name": "Colombia Coop\n(Score)",
+      "color": "#10b981",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "max": 110,
+            "score": 0
+          },
+          {
+            "min": 111,
+            "max": 119,
+            "score": 16
+          },
+          {
+            "min": 120,
+            "max": 129,
+            "score": 12
+          },
+          {
+            "min": 130,
+            "max": 133,
+            "score": 8
+          },
+          {
+            "min": 134,
+            "max": 139,
+            "score": 9
+          },
+          {
+            "min": 140,
+            "max": 149,
+            "score": 7
+          },
+          {
+            "min": 150,
+            "max": 159,
+            "score": 5
+          },
+          {
+            "min": 160,
+            "max": 209,
+            "score": 0
+          },
+          {
+            "min": 210,
+            "max": 219,
+            "score": 8
+          },
+          {
+            "min": 220,
+            "max": 223,
+            "score": 4
+          },
+          {
+            "min": 224,
+            "max": 229,
+            "score": 6
+          },
+          {
+            "min": 230,
+            "max": 239,
+            "score": 4
+          },
+          {
+            "min": 240,
+            "max": 309,
+            "score": 0
+          },
+          {
+            "min": 310,
+            "max": 313,
+            "score": 0
+          },
+          {
+            "min": 314,
+            "max": 319,
+            "score": 4
+          },
+          {
+            "min": 320,
+            "max": 329,
+            "score": 2
+          },
+          {
+            "min": 330,
+            "score": 0
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "max": 0,
+            "score": 0
+          },
+          {
+            "min": 1,
+            "score": 1
+          }
+        ]
+      },
+      "inputType": "auto",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "input_colombia",
+          "name": "Colombia Coop\n(Tokens)",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "input_colombia",
+          "name": "Colombia Coop\n(Tokens)",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "input_colombia",
+          "name": "Colombia Coop\n(Tokens)",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "__PLAYER_COUNT__",
+          "name": "Player Count",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "input_brazil",
+      "name": "Brazil Coop\n(Tokens)",
+      "color": "#facc15",
+      "isScoring": false,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "score_brazil",
+      "name": "Brazil Coop\n(Score)",
+      "color": "#facc15",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "max": 110,
+            "score": 0
+          },
+          {
+            "min": 111,
+            "max": 119,
+            "score": 16
+          },
+          {
+            "min": 120,
+            "max": 129,
+            "score": 12
+          },
+          {
+            "min": 130,
+            "max": 133,
+            "score": 8
+          },
+          {
+            "min": 134,
+            "max": 139,
+            "score": 9
+          },
+          {
+            "min": 140,
+            "max": 149,
+            "score": 7
+          },
+          {
+            "min": 150,
+            "max": 159,
+            "score": 5
+          },
+          {
+            "min": 160,
+            "max": 209,
+            "score": 0
+          },
+          {
+            "min": 210,
+            "max": 219,
+            "score": 8
+          },
+          {
+            "min": 220,
+            "max": 223,
+            "score": 4
+          },
+          {
+            "min": 224,
+            "max": 229,
+            "score": 6
+          },
+          {
+            "min": 230,
+            "max": 239,
+            "score": 4
+          },
+          {
+            "min": 240,
+            "max": 309,
+            "score": 0
+          },
+          {
+            "min": 310,
+            "max": 313,
+            "score": 0
+          },
+          {
+            "min": 314,
+            "max": 319,
+            "score": 4
+          },
+          {
+            "min": 320,
+            "max": 329,
+            "score": 2
+          },
+          {
+            "min": 330,
+            "score": 0
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "max": 0,
+            "score": 0
+          },
+          {
+            "min": 1,
+            "score": 1
+          }
+        ]
+      },
+      "inputType": "auto",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "input_brazil",
+          "name": "Brazil Coop\n(Tokens)",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "input_brazil",
+          "name": "Brazil Coop\n(Tokens)",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "input_brazil",
+          "name": "Brazil Coop\n(Tokens)",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "__PLAYER_COUNT__",
+          "name": "Player Count",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "input_guatemala",
+      "name": "Guatemala Coop\n(Tokens)",
+      "color": "#3b82f6",
+      "isScoring": false,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "score_guatemala",
+      "name": "Guatemala Coop\n(Score)",
+      "color": "#3b82f6",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "max": 110,
+            "score": 0
+          },
+          {
+            "min": 111,
+            "max": 119,
+            "score": 16
+          },
+          {
+            "min": 120,
+            "max": 129,
+            "score": 12
+          },
+          {
+            "min": 130,
+            "max": 133,
+            "score": 8
+          },
+          {
+            "min": 134,
+            "max": 139,
+            "score": 9
+          },
+          {
+            "min": 140,
+            "max": 149,
+            "score": 7
+          },
+          {
+            "min": 150,
+            "max": 159,
+            "score": 5
+          },
+          {
+            "min": 160,
+            "max": 209,
+            "score": 0
+          },
+          {
+            "min": 210,
+            "max": 219,
+            "score": 8
+          },
+          {
+            "min": 220,
+            "max": 223,
+            "score": 4
+          },
+          {
+            "min": 224,
+            "max": 229,
+            "score": 6
+          },
+          {
+            "min": 230,
+            "max": 239,
+            "score": 4
+          },
+          {
+            "min": 240,
+            "max": 309,
+            "score": 0
+          },
+          {
+            "min": 310,
+            "max": 313,
+            "score": 0
+          },
+          {
+            "min": 314,
+            "max": 319,
+            "score": 4
+          },
+          {
+            "min": 320,
+            "max": 329,
+            "score": 2
+          },
+          {
+            "min": 330,
+            "score": 0
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "max": 0,
+            "score": 0
+          },
+          {
+            "min": 1,
+            "score": 1
+          }
+        ]
+      },
+      "inputType": "auto",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "input_guatemala",
+          "name": "Guatemala Coop\n(Tokens)",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "input_guatemala",
+          "name": "Guatemala Coop\n(Tokens)",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "input_guatemala",
+          "name": "Guatemala Coop\n(Tokens)",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "__PLAYER_COUNT__",
+          "name": "Player Count",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "input_sumatra",
+      "name": "Sumatra Coop\n(Tokens)",
+      "color": "#f97316",
+      "isScoring": false,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "score_sumatra",
+      "name": "Sumatra Coop\n(Score)",
+      "color": "#f97316",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "max": 110,
+            "score": 0
+          },
+          {
+            "min": 111,
+            "max": 119,
+            "score": 16
+          },
+          {
+            "min": 120,
+            "max": 129,
+            "score": 12
+          },
+          {
+            "min": 130,
+            "max": 133,
+            "score": 8
+          },
+          {
+            "min": 134,
+            "max": 139,
+            "score": 9
+          },
+          {
+            "min": 140,
+            "max": 149,
+            "score": 7
+          },
+          {
+            "min": 150,
+            "max": 159,
+            "score": 5
+          },
+          {
+            "min": 160,
+            "max": 209,
+            "score": 0
+          },
+          {
+            "min": 210,
+            "max": 219,
+            "score": 8
+          },
+          {
+            "min": 220,
+            "max": 223,
+            "score": 4
+          },
+          {
+            "min": 224,
+            "max": 229,
+            "score": 6
+          },
+          {
+            "min": 230,
+            "max": 239,
+            "score": 4
+          },
+          {
+            "min": 240,
+            "max": 309,
+            "score": 0
+          },
+          {
+            "min": 310,
+            "max": 313,
+            "score": 0
+          },
+          {
+            "min": 314,
+            "max": 319,
+            "score": 4
+          },
+          {
+            "min": 320,
+            "max": 329,
+            "score": 2
+          },
+          {
+            "min": 330,
+            "score": 0
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "max": 0,
+            "score": 0
+          },
+          {
+            "min": 1,
+            "score": 1
+          }
+        ]
+      },
+      "inputType": "auto",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "input_sumatra",
+          "name": "Sumatra Coop\n(Tokens)",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "input_sumatra",
+          "name": "Sumatra Coop\n(Tokens)",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "input_sumatra",
+          "name": "Sumatra Coop\n(Tokens)",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "__PLAYER_COUNT__",
+          "name": "Player Count",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "input_ethiopia",
+      "name": "Ethiopia Coop\n(Tokens)",
+      "color": "#ef4444",
+      "isScoring": false,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "score_ethiopia",
+      "name": "Ethiopia Coop\n(Score)",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
+      "functions": {
+        "f1": [
+          {
+            "min": 0,
+            "max": 110,
+            "score": 0
+          },
+          {
+            "min": 111,
+            "max": 119,
+            "score": 16
+          },
+          {
+            "min": 120,
+            "max": 129,
+            "score": 12
+          },
+          {
+            "min": 130,
+            "max": 133,
+            "score": 8
+          },
+          {
+            "min": 134,
+            "max": 139,
+            "score": 9
+          },
+          {
+            "min": 140,
+            "max": 149,
+            "score": 7
+          },
+          {
+            "min": 150,
+            "max": 159,
+            "score": 5
+          },
+          {
+            "min": 160,
+            "max": 209,
+            "score": 0
+          },
+          {
+            "min": 210,
+            "max": 219,
+            "score": 8
+          },
+          {
+            "min": 220,
+            "max": 223,
+            "score": 4
+          },
+          {
+            "min": 224,
+            "max": 229,
+            "score": 6
+          },
+          {
+            "min": 230,
+            "max": 239,
+            "score": 4
+          },
+          {
+            "min": 240,
+            "max": 309,
+            "score": 0
+          },
+          {
+            "min": 310,
+            "max": 313,
+            "score": 0
+          },
+          {
+            "min": 314,
+            "max": 319,
+            "score": 4
+          },
+          {
+            "min": 320,
+            "max": 329,
+            "score": 2
+          },
+          {
+            "min": 330,
+            "score": 0
+          }
+        ],
+        "f2": [
+          {
+            "min": 0,
+            "max": 0,
+            "score": 0
+          },
+          {
+            "min": 1,
+            "score": 1
+          }
+        ]
+      },
+      "inputType": "auto",
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": true,
+      "variableMap": {
+        "x1": {
+          "id": "input_ethiopia",
+          "name": "Ethiopia Coop\n(Tokens)",
+          "mode": "rank_player"
+        },
+        "x2": {
+          "id": "input_ethiopia",
+          "name": "Ethiopia Coop\n(Tokens)",
+          "mode": "tie_count"
+        },
+        "x3": {
+          "id": "input_ethiopia",
+          "name": "Ethiopia Coop\n(Tokens)",
+          "mode": "value"
+        },
+        "x4": {
+          "id": "__PLAYER_COUNT__",
+          "name": "Player Count",
+          "mode": "value"
+        }
+      }
+    },
+    {
+      "id": "coffee_bars",
+      "name": "Coffee Bars\n(Total VP)",
+      "color": "#a16207",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "arabica_track",
+      "name": "Arabica\nTrack",
+      "color": "#8b5cf6",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "counter_track",
+      "name": "Counter\nTrack",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "a1",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "plantations_buildings",
+      "name": "Plantations &\nBuildings",
+      "color": "#14b8a6",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "milestones_contracts",
+      "name": "Milestones &\nContracts",
+      "color": "#06b6d4",
+      "isScoring": true,
+      "formula": "a1+next",
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "workers_donkeys_civets",
+      "name": "Workers, Donkeys\n& Civets",
+      "color": "#f59e0b",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 1
+      },
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "trucks",
+      "name": "Trucks",
+      "color": "#6b7280",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 3
+      },
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    },
+    {
+      "id": "penalties",
+      "name": "Penalties",
+      "color": "#ef4444",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": -1
+      },
+      "inputType": "keypad",
+      "unit": "",
+      "rounding": "none",
+      "displayMode": "row"
+    }
+  ],
+  "supportedColors": []
+}
