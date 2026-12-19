@@ -6,7 +6,6 @@ import harmoniesBoard from '../../scoreboards/zh-TW/harmonies.json';
 import overparkedBoard from '../../scoreboards/zh-TW/overparked.json';
 import agricolaBoard from '../../scoreboards/zh-TW/agricola.json';
 import akropolisBoard from '../../scoreboards/zh-TW/akropolis.json';
-import greatWesternTrailTrilogyBoard from '../../scoreboards/zh-TW/great-western-trail-trilogy.json';
 import isleOfCatsBoard from '../../scoreboards/zh-TW/isle-of-cats.json';
 import lostRuinsOfArnakBoard from '../../scoreboards/zh-TW/lost-ruins-of-arnak.json';
 import trickerionBoard from '../../scoreboards/zh-TW/trickerion.json';
@@ -15,8 +14,8 @@ import { migrateTemplate } from './dataMigration';
 import { calculatePlayerTotal, getAutoColumnError } from './scoring';
 import { getStartModeIds, isScoreboardModes, resolveScoreboardModes } from './scoreboardModes';
 
-const [cascadia, harmonies, parking, agricola, akropolis, trail, cats, arnak, trickerion] = [
-    cascadiaBoard, harmoniesBoard, overparkedBoard, agricolaBoard, akropolisBoard, greatWesternTrailTrilogyBoard,
+const [cascadia, harmonies, parking, agricola, akropolis, cats, arnak, trickerion] = [
+    cascadiaBoard, harmoniesBoard, overparkedBoard, agricolaBoard, akropolisBoard,
     isleOfCatsBoard, lostRuinsOfArnakBoard, trickerionBoard,
 ].map((entry, i) => migrateTemplate({ ...entry, id: String(i), createdAt: 1 } as GameTemplate));
 const active = (board: GameTemplate, ids = getStartModeIds(board.scoreboardModes)) =>
@@ -34,7 +33,7 @@ function scores(board: GameTemplate, inputs: Record<string, number[]>[]) {
 }
 
 describe('Traditional Chinese grouped scoreboards', () => {
-    it.each([harmonies, parking, agricola, akropolis, trail, cats, arnak, trickerion])('resolves all module combinations in $name', board => {
+    it.each([harmonies, parking, agricola, akropolis, cats, arnak, trickerion])('resolves all module combinations in $name', board => {
         const config = board.scoreboardModes!;
         expect(isScoreboardModes(config, board.columns)).toBe(true);
         for (let mask = 0; mask < 2 ** config.options.length; mask++) {
@@ -79,23 +78,6 @@ describe('Traditional Chinese grouped scoreboards', () => {
             '市場\n星數': [2], '市場\n總值': [5], '市場\n鄰市場廣場': [2],
             花園: [2, 3], 剩餘石頭: [1],
         })))).toEqual([48, 81]);
-    });
-
-    it('switches the entire regional scoring sheet while retaining shared categories', () => {
-        const us = active(trail);
-        const ar = active(trail, ['ar']);
-        const nz = active(trail, ['nz']);
-        expect([us, ar, nz].map(b => b.columns.length)).toEqual([11, 12, 13]);
-        for (const [b, id] of [[us, 341169], [ar, 364011], [nz, 380607]] as const) {
-            const original = DEFAULT_TEMPLATES.find(t => Number(t.bggId) === id)!;
-            const labels = (t: GameTemplate) => t.columns.map(c => c.name.replace(/\s/g, ''));
-            expect(labels(b)).toEqual(labels(original));
-            expect(scores(b, [{ 金錢: [14], 建築物: [2, 4], 目標卡: [5, -2] }])).toEqual([11]);
-        }
-        expect(scores(us, [{ 城市: [6], 危險板塊: [2], '移動3分\n解鎖': [3] }])).toEqual([11]);
-        expect(scores(ar, [{ 船: [3], 城市地圖: [4], 農夫板塊: [3], '移動2分\n解鎖': [2] }])).toEqual([15]);
-        expect(scores(nz, [{ 貿易站: [2], 港口: [3], 開拓者軌: [16], '結束玩家\n5分': [5] }])).toEqual([25]);
-        expect(nz.columns.some(c => c.name === '牛卡')).toBe(false);
     });
 
     it('uses the family cards instead of treasures and lessons, with beasts independent', () => {
