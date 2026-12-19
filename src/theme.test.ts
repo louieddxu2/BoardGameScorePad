@@ -66,7 +66,7 @@ describe('Three-theme visual contract', () => {
         });
         expect(secondaryButton.color).toBe('rgb(var(--c-modal-btn-sec-text))');
         for (const theme of APP_THEME_ORDER.filter(id => id !== 'dark')) {
-            const backgrounds = ['--c-app-bg', '--c-app-bg-deep', '--c-surface-bg', '--c-surface-bg-alt', '--c-surface-hover', '--c-modal-bg-recessed', '--c-grid-cell-bg', '--c-grid-cell-bg-alt', '--c-grid-auto-bg'];
+            const backgrounds = ['--c-app-bg', '--c-app-bg-deep', '--c-surface-bg', '--c-surface-bg-alt', '--c-surface-hover', '--c-modal-bg-recessed', '--c-grid-cell-bg', '--c-grid-cell-bg-alt'];
             for (const bg of backgrounds) {
                 for (const ink of ['--c-txt-primary', '--c-txt-secondary', '--c-txt-tertiary', '--c-txt-muted']) {
                     expect(contrastOnBackground(color(theme, ink), color(theme, bg)), `${theme}: ${ink} on ${bg}`).toBeGreaterThanOrEqual(4.5);
@@ -90,7 +90,7 @@ describe('Three-theme visual contract', () => {
     it('keeps the corner symbols of score items readable on the cells they are drawn on', () => {
         for (const theme of APP_THEME_ORDER) {
             for (const ink of ['--c-brand-secondary', '--c-status-warning', '--c-status-info', '--c-txt-muted']) {
-                for (const bg of ['--c-grid-cell-bg', '--c-grid-cell-bg-alt', '--c-grid-auto-bg']) {
+                for (const bg of ['--c-grid-cell-bg', '--c-grid-cell-bg-alt']) {
                     const backing = compositeColors(color(theme, bg), color(theme, '--c-grid-cell-bg'));
                     expect(contrastOnBackground(color(theme, ink), backing), `${theme}: ${ink} on ${bg}`).toBeGreaterThanOrEqual(4.5);
                 }
@@ -101,6 +101,26 @@ describe('Three-theme visual contract', () => {
         const mixed = Object.entries(sources).filter(([, source]) =>
             /(["'`])(?:(?!\1)[^\n])*bg-modal-backdrop(?:(?!\1)[^\n])*\stext-(?:status|brand|txt-(?:muted|primary|secondary))/.test(source));
         expect(mixed.map(([file]) => file)).toEqual([]);
+    });
+
+    it('sets auto results apart on a readable, still divided band in every theme', () => {
+        for (const theme of APP_THEME_ORDER) {
+            const band = color(theme, '--c-grid-auto-bg');
+            const strength = theme === 'dark' ? 0.25 : 0.23;
+            const tint = compositeColors({ ...color(theme, '--c-brand-primary'), a: strength }, color(theme, '--c-grid-cell-bg'));
+            for (const channel of ['r', 'g', 'b'] as const) {
+                expect(Math.abs(band[channel] - tint[channel]), `${theme}: band keeps the brand hue`).toBeLessThanOrEqual(1);
+            }
+            expect(color(theme, '--c-grid-auto-bg-alt')).toEqual(band);
+            expect(contrastOnBackground(color(theme, '--c-grid-auto-border'), band), `${theme}: player dividers`).toBeGreaterThan(1.15);
+            for (const row of ['--c-grid-cell-bg', '--c-grid-cell-bg-alt']) {
+                const cell = compositeColors(color(theme, row), color(theme, '--c-grid-cell-bg'));
+                expect(contrastOnBackground(band, cell), `${theme}: band beside ${row}`).toBeGreaterThan(1.3);
+            }
+            // Totals are large, bold digits; negative ones use the danger ink.
+            expect(contrastOnBackground(color(theme, '--c-txt-primary'), band), theme).toBeGreaterThanOrEqual(4.5);
+            expect(contrastOnBackground(color(theme, '--c-status-danger'), band), theme).toBeGreaterThanOrEqual(3);
+        }
     });
 
     it('separates decorative gold from warning text and protects crowns and pins on light surfaces', () => {
@@ -157,16 +177,8 @@ describe('Three-theme visual contract', () => {
             expect(stripeRatio, `${theme}: stripe must remain visible but understated`).toBeGreaterThan(1.03);
             expect(stripeRatio).toBeLessThan(1.08);
             expect(color(theme, '--c-grid-cell-bg-alt')).not.toEqual(color(theme, '--c-surface-bg-alt'));
-            const autoTint = compositeColors({ ...color(theme, '--c-brand-primary'), a: 0.08 }, color(theme, '--c-grid-cell-bg'));
-            for (const channel of ['r', 'g', 'b'] as const) {
-                expect(Math.abs(color(theme, '--c-grid-auto-bg')[channel] - autoTint[channel]), `${theme}: auto rows carry the brand tint`).toBeLessThanOrEqual(1);
-            }
-            expect(color(theme, '--c-grid-auto-bg-alt')).toEqual(color(theme, '--c-grid-auto-bg'));
-            expect(color(theme, '--c-grid-auto-border')).toEqual(color(theme, '--c-grid-cell-border'));
             expect(Number(themes.get(theme)?.get('--player-surface-tint-opacity'))).toBeLessThanOrEqual(0.05);
         }
-        expect(color('dark', '--c-grid-auto-bg-alt')).toEqual(color('dark', '--c-grid-auto-bg'));
-        expect(color('dark', '--c-grid-auto-border')).toEqual(color('dark', '--c-grid-auto-bg'));
         expect(color('dark', '--c-grid-header-border')).toEqual(color('dark', '--c-surface-border'));
         expect(color('dark', '--c-player-header-neutral-bg')).toEqual(color('dark', '--c-surface-bg-alt'));
         expect(Number(root.get('--player-surface-tint-opacity'))).toBeCloseTo(32 / 255, 6);

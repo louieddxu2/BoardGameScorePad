@@ -193,9 +193,9 @@ html[data-ios-safari-browser='true'] {
   --c-grid-cell-bg: 15 23 42;          /* slate-900 */
   --c-grid-cell-bg-alt: 30 41 59 / 0.5; /* slate-800/50 */
   --c-grid-cell-border: 30 41 59;      /* slate-800 */
-  --c-grid-auto-bg: var(--c-brand-primary) / 0.1;
+  --c-grid-auto-bg: 15 64 64;          /* cell with 25% brand primary */
   --c-grid-auto-bg-alt: var(--c-grid-auto-bg);
-  --c-grid-auto-border: var(--c-grid-auto-bg);
+  --c-grid-auto-border: 15 88 77;      /* cell with 40% brand primary */
   --c-grid-header-border: var(--c-surface-border);
   --c-grid-active-ring: var(--c-brand-primary);
   --player-surface-tint-opacity: 0.12549;
@@ -278,9 +278,9 @@ html[data-theme='light'] {
   --c-grid-cell-bg: 251 250 247;
   --c-grid-cell-bg-alt: 245 244 240;
   --c-grid-cell-border: 221 219 211;
-  --c-grid-auto-bg: 233 238 233;       /* cell with 8% brand primary */
+  --c-grid-auto-bg: 198 214 207;       /* cell with 23% brand primary */
   --c-grid-auto-bg-alt: var(--c-grid-auto-bg);
-  --c-grid-auto-border: var(--c-grid-cell-border);
+  --c-grid-auto-border: 170 195 186;   /* cell with 35% brand primary */
   --c-grid-header-border: var(--c-grid-cell-border);
   --c-grid-active-ring: var(--c-brand-primary);
   --player-surface-tint-opacity: 0.045;
@@ -357,9 +357,9 @@ html[data-theme='sage'] {
   --c-grid-cell-bg: 247 250 248;
   --c-grid-cell-bg-alt: 240 244 241;
   --c-grid-cell-border: 217 225 220;
-  --c-grid-auto-bg: 229 237 234;       /* cell with 8% brand primary */
+  --c-grid-auto-bg: 195 213 207;       /* cell with 23% brand primary */
   --c-grid-auto-bg-alt: var(--c-grid-auto-bg);
-  --c-grid-auto-border: var(--c-grid-cell-border);
+  --c-grid-auto-border: 168 193 186;   /* cell with 35% brand primary */
   --c-grid-header-border: var(--c-grid-cell-border);
   --c-grid-active-ring: var(--c-brand-primary);
   --player-surface-tint-opacity: 0.035;
