@@ -54,9 +54,23 @@ describe('Traditional Chinese grouped scoreboards', () => {
         expect(scores(active(harmonies, ['h-isles', 'h-spirit']), [{ '島嶼\n(B面)': [4], 自然精靈: [6] }])).toEqual([26]);
     });
 
+    it('always shows one truck row, including after upgrading with empty or old preferences', () => {
+        const { scoreboardModes: config } = parking;
+        expect(config!.options).toEqual([{ id: 'o-advanced', name: '進階貨車' }]);
+        for (const last of [undefined, [], ['o-basic'], ['o-advanced']]) {
+            const board = active(parking, getStartModeIds(config, last));
+            const trucks = board.columns.filter(c => c.name === '貨車');
+            expect(trucks).toHaveLength(1);
+            expect(board.columns[4]).toBe(trucks[0]);
+            const advanced = last?.includes('o-advanced');
+            expect(trucks[0].id).toBe(advanced ? config!.columns[0].column.id : parking.columns[4].id);
+            expect(scores(board, [{ 貨車: [2] }])).toEqual([advanced ? 2 : 8]);
+        }
+    });
+
     it('counts surrounded trucks or sums advanced objectives, keeping penalties', () => {
-        expect(scores(active(parking), [{ '貨車\n(基本)': [2], '禁停區\n配件': [1], '停車場\n空格': [1] }])).toEqual([5]);
-        expect(scores(active(parking, ['o-advanced']), [{ '貨車\n(進階)': [3, 4] }])).toEqual([7]);
+        expect(scores(active(parking), [{ 貨車: [2], '禁停區\n配件': [1], '停車場\n空格': [1] }])).toEqual([5]);
+        expect(scores(active(parking, ['o-advanced']), [{ 貨車: [3, 4] }])).toEqual([7]);
     });
 
     it('replaces family scoring and adds uncapped horses only in Farmers of the Moor', () => {

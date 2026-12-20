@@ -1,7 +1,7 @@
 {
   "name": "超擠停車場",
   "bggId": "426229",
-  "description": "基本貨車填完全包圍的輛數，進階貨車逐筆加總目標分。使用鑰匙後只填仍需扣分的數量。",
+  "description": "貨車填完全被包圍的輛數，每輛 4 分。開啟進階貨車後，逐筆填入目標分數。使用鑰匙後只填仍需扣分的數量。",
   "columns": [
     {
       "id": "c7a94f58-8368-41dd-8562-5cab08f99d7e",
@@ -44,6 +44,19 @@
       "rounding": "none"
     },
     {
+      "id": "c099d56e-f893-43aa-beda-90a664098d96",
+      "name": "貨車",
+      "color": "#a16207",
+      "isScoring": true,
+      "formula": "a1×c1",
+      "constants": {
+        "c1": 4
+      },
+      "inputType": "keypad",
+      "unit": "輛",
+      "rounding": "none"
+    },
+    {
       "id": "269c06ea-c17c-435f-a403-66dffba01976",
       "name": "目標卡",
       "color": "#6b7280",
@@ -83,43 +96,18 @@
   "scoreboardModes": {
     "options": [
       {
-        "id": "o-basic",
-        "name": "基本貨車",
-        "group": "貨車",
-        "inBase": true
-      },
-      {
         "id": "o-advanced",
-        "name": "進階貨車",
-        "group": "貨車"
+        "name": "進階貨車"
       }
     ],
     "columns": [
-      {
-        "requiredModeIds": [
-          "o-basic"
-        ],
-        "column": {
-          "id": "c099d56e-f893-43aa-beda-90a664098d96",
-          "name": "貨車\n(基本)",
-          "color": "#a16207",
-          "isScoring": true,
-          "formula": "a1×c1",
-          "constants": {
-            "c1": 4
-          },
-          "inputType": "keypad",
-          "unit": "輛",
-          "rounding": "none"
-        }
-      },
       {
         "requiredModeIds": [
           "o-advanced"
         ],
         "column": {
           "id": "fcabc51d-bfb7-4ccc-8292-5c1a88efd5d7",
-          "name": "貨車\n(進階)",
+          "name": "貨車",
           "color": "#a16207",
           "isScoring": true,
           "formula": "a1+next",
