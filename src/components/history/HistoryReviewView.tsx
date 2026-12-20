@@ -407,6 +407,8 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
         ? `calc(40vh + ${panelDockOffset})`
         : panelDockOffset;
 
+    const columnModeLabels = modeResult && getModeColumnLabels(modeResult, template.scoreboardModes?.options ?? [], tModes);
+
     return (
         <div className="flex flex-col h-full bg-app-bg text-txt-primary overflow-hidden relative animate-in fade-in duration-300">
 
@@ -490,7 +492,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                     onToggleToolbox={handleToggleToolbox}
                     isToolboxOpen={isToolboxVisible}
                     panelDockOffset={panelDockOffset}
-                    columnModeLabels={modeResult && getModeColumnLabels(modeResult, template.scoreboardModes?.options ?? [], tModes)}
+                    columnModeLabels={columnModeLabels}
                 />
             </div>
 
@@ -519,6 +521,7 @@ const HistoryReviewView: React.FC<HistoryReviewViewProps> = ({ record: initialRe
                 layout={screenshotLayout}
                 baseImage={baseImage || undefined}
                 customWinners={winners}
+                columnModeLabels={columnModeLabels}
             />
             <ScoreDisplayModal
                 isOpen={showScoreDisplay}

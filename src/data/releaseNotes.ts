@@ -36,6 +36,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Unscored items now show their unit under the name. Cells where you enter the score itself show only the unit beside it, not the number again.' },
       { kind: 'improved', zh: '範圍查表以固定分數收尾時，項目名稱下也會顯示換算方式，例如「3枚 → 1分」。',
         en: 'Lookup tables that end in a fixed score now also show their rate under the item name, such as “3 coins → 1 pt”.' },
+      { kind: 'improved', zh: '分享計分表圖片時，項目名稱旁會標出所屬模組，範圍查表也會顯示換算方式。',
+        en: 'Score sheet images now label items with the module they belong to, and show the rate for lookup tables.' },
       { kind: 'fixed', zh: '修改內建計分板後，新局會沿用原計分板上次使用的模組。',
         en: 'After you edit a built-in scoreboard, new games keep the modules last used on the original.' },
       { kind: 'fixed', zh: '淺色主題中，項目角落的小圖示不再難以辨識。',

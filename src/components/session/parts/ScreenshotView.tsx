@@ -13,9 +13,9 @@ import { calculateWinners } from '../../../utils/templateUtils'; // [Refactor]
 import { useSessionTranslation } from '../../../i18n/session';
 import { injectSoftHyphens } from '../../../utils/text';
 import { groupScoreColumns, isCompactAutoRow } from './groupScoreColumns';
-import { getPerCount } from '../../../utils/scoreColumnFormula';
-import LookupRateLabel from './LookupRateLabel';
-import { getScoringKindIcon } from './ScoringKindIcon';
+import ScoreColumnDetails from './ScoreColumnDetails';
+import ScoreColumnModeLabel from './ScoreColumnModeLabel';
+import type { ModeColumnLabel } from '../../../i18n/scoreboard_modes';
 
 interface ScreenshotLayout {
     itemWidth: number;
@@ -36,14 +36,16 @@ interface ScreenshotViewProps {
     layout: ScreenshotLayout | null;
     baseImage?: string;
     customWinners?: string[]; // New Prop
+    columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
 }
 
-const ScreenshotHeaderCell: React.FC<{ col: any; baseImage?: string; children?: React.ReactNode; className?: string; style?: React.CSSProperties }> = (props) => {
+const ScreenshotHeaderCell: React.FC<{ col: any; modeLabel?: ModeColumnLabel; baseImage?: string; children?: React.ReactNode; className?: string; style?: React.CSSProperties }> = (props) => {
     const style = { ...props.style };
 
     return (
         <div className={props.className} style={style}>
             <div className="flex flex-col items-center justify-center w-full h-full">
+                {props.modeLabel && <ScoreColumnModeLabel label={props.modeLabel} active={false} />}
                 <ContrastText
                     className="text-sm font-bold text-txt-secondary w-full leading-tight hyphenate"
                     color={props.col.color || 'inherit'}
@@ -55,22 +57,7 @@ const ScreenshotHeaderCell: React.FC<{ col: any; baseImage?: string; children?: 
                 >
                     {injectSoftHyphens(props.col.name)}
                 </ContrastText>
-                {(props.col.isScoring || props.col.unit) && !props.col.isAuto && (
-                    <div className="text-xs text-txt-muted mt-1 flex flex-col items-center justify-center w-full leading-none">
-                        {(() => {
-                            if (props.col.formula.includes('a1×a2') && props.col.subUnits) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="">{props.col.subUnits[0]}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="">{props.col.subUnits[1]}</span></div>;
-                            const kindIcon = getScoringKindIcon(props.col, 12);
-                            if (kindIcon) return <div className="flex items-center gap-1">{kindIcon}{props.col.unit && <span className="text-xs">{props.col.unit}</span>}</div>;
-
-                            // Check for any formula involving multiplication by c1 (e.g. a1xc1, (a1+next)xc1)
-                            if (getPerCount(props.col) !== 1) return <LookupRateLabel rate={{ per: getPerCount(props.col), points: props.col.constants?.c1 ?? 1 }} unit={props.col.unit} />;
-                            if (props.col.formula?.includes('×c1')) return <div className="flex items-center justify-center gap-0.5 flex-wrap w-full"><span className="">{props.col.unit}</span><span className="text-txt-muted text-[11px] mx-0.5">×</span><span className="text-brand-primary font-bold font-mono">{props.col.constants?.c1 ?? 1}</span></div>;
-
-                            if (props.col.unit) return <span className="text-xs">{props.col.unit}</span>;
-                            return null;
-                        })()}
-                    </div>
-                )}
+                <ScoreColumnDetails col={props.col} notScored={props.modeLabel?.notScored} />
             </div>
         </div>
     );
@@ -145,7 +132,7 @@ const ScreenshotPlayerLabelCorner: React.FC<{ template: GameTemplate, baseImage?
 }
 
 const ScreenshotView: React.FC<ScreenshotViewProps> = (props) => {
-    const { id, className, style, session, template, zoomLevel, mode, layout, baseImage, customWinners } = props;
+    const { id, className, style, session, template, zoomLevel, mode, layout, baseImage, customWinners, columnModeLabels } = props;
     const { t } = useSessionTranslation();
 
     const processedColumns = useMemo(() => groupScoreColumns(template.columns), [template.columns]);
@@ -243,6 +230,7 @@ const ScreenshotView: React.FC<ScreenshotViewProps> = (props) => {
                         >
                             <ScreenshotHeaderCell
                                 col={col}
+                                modeLabel={columnModeLabels?.get(col.id)}
                                 className={`${borderRight2Class} ${borderBottomClass} ${rowBorderClass} ${isCompactAutoRow(col) ? 'px-1 py-1' : 'px-1 py-2'} text-center flex flex-col justify-center ${headerBgClass}`}
                                 style={{ ...itemColStyle, borderRightColor: getColumnBorderRight(col.color) }}
                             >

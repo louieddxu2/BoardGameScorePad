@@ -8,6 +8,7 @@ import ScreenshotView from '../parts/ScreenshotView';
 import { useToast } from '../../../hooks/useToast';
 import { getTouchDistance } from '../../../utils/ui';
 import { useSessionTranslation } from '../../../i18n/session';
+import type { ModeColumnLabel } from '../../../i18n/scoreboard_modes';
 import { useCommonTranslation } from '../../../i18n/common';
 import { useModalBackHandler } from '../../../hooks/useModalBackHandler';
 import { formatLocalDateStamp } from '../../../utils/localDate';
@@ -22,6 +23,7 @@ interface ScreenshotModalProps {
     layout: ScreenshotLayout | null;
     baseImage?: string;
     customWinners?: string[];
+    columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
 }
 
 interface SnapshotCache {
@@ -40,7 +42,8 @@ const ScreenshotModal: React.FC<ScreenshotModalProps> = ({
     zoomLevel,
     layout,
     baseImage,
-    customWinners
+    customWinners,
+    columnModeLabels
 }) => {
     const { t } = useSessionTranslation();
     const { t: tCommon } = useCommonTranslation();
@@ -405,6 +408,7 @@ const ScreenshotModal: React.FC<ScreenshotModalProps> = ({
                             layout={layout}
                             baseImage={baseImage}
                             customWinners={customWinners}
+                            columnModeLabels={columnModeLabels}
                         />
                     </div>
                 )}

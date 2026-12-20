@@ -571,6 +571,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         layout={screenshotModal.layout}
         baseImage={baseImage || undefined}
         customWinners={winners}
+        columnModeLabels={modeLabels}
       />
     </div>
   );
