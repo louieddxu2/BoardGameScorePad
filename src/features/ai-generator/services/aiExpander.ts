@@ -111,8 +111,8 @@ export const inflateScoringColumn = (col: any): any => {
                 }
             }
             const rate = getLookupRate(newF1);
-            if (rate) {
-                // "Every n gives m" is a plain rate: keep it in the standard formula, not a lookup.
+            if (rate && !rate.capped) {
+                // "Every n gives m" without a cap is a plain rate: keep it in the standard formula, not a lookup.
                 finalFormula = rate.per !== 1 ? PER_COUNT_FORMULA : 'a1×c1';
                 finalConstants = { ...finalConstants, c1: rate.points, ...(rate.per !== 1 ? { c2: rate.per } : {}) };
             } else if (newF1.length > 0) {

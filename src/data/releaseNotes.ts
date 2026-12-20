@@ -34,6 +34,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Auto-scored rows are shorter and more strongly tinted, so they stand apart from rows you fill in.' },
       { kind: 'improved', zh: '不計分的項目也會在名稱下顯示單位。直接填入分數的格子只標單位，不再重複顯示數字。',
         en: 'Unscored items now show their unit under the name. Cells where you enter the score itself show only the unit beside it, not the number again.' },
+      { kind: 'improved', zh: '範圍查表以固定分數收尾時，項目名稱下也會顯示換算方式，例如「3枚 → 1分」。',
+        en: 'Lookup tables that end in a fixed score now also show their rate under the item name, such as “3 coins → 1 pt”.' },
       { kind: 'fixed', zh: '修改內建計分板後，新局會沿用原計分板上次使用的模組。',
         en: 'After you edit a built-in scoreboard, new games keep the modules last used on the original.' },
       { kind: 'fixed', zh: '淺色主題中，項目角落的小圖示不再難以辨識。',

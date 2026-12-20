@@ -22,127 +22,16 @@
       "rounding": "none",
       "f1": [
         {
-          "min": 0,
+          "min": 1,
+          "max": "next",
           "score": 0,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 3,
-          "score": 1,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 6,
-          "score": 2,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 9,
-          "score": 3,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 12,
-          "score": 4,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 15,
-          "score": 5,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 18,
-          "score": 6,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 21,
-          "score": 7,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 24,
-          "score": 8,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 27,
-          "score": 9,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 30,
-          "score": 10,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 33,
-          "score": 11,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 36,
-          "score": 12,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 39,
-          "score": 13,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 42,
-          "score": 14,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 45,
-          "score": 15,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 48,
-          "score": 16,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 51,
-          "score": 17,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 54,
-          "score": 18,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 57,
-          "score": 19,
-          "isLinear": false,
-          "max": "next"
+          "isLinear": true,
+          "unit": 3,
+          "unitScore": 1
         },
         {
           "min": 60,
+          "max": "next",
           "score": 20,
           "isLinear": false
         }
@@ -158,127 +47,16 @@
       "rounding": "none",
       "f1": [
         {
-          "min": 0,
-          "score": 0,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
           "min": 1,
-          "score": 1,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 2,
-          "score": 2,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 3,
-          "score": 3,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 4,
-          "score": 4,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 5,
-          "score": 5,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 6,
-          "score": 6,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 7,
-          "score": 7,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 8,
-          "score": 8,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 9,
-          "score": 9,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 10,
-          "score": 10,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 11,
-          "score": 11,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 12,
-          "score": 12,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 13,
-          "score": 13,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 14,
-          "score": 14,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 15,
-          "score": 15,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 16,
-          "score": 16,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 17,
-          "score": 17,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 18,
-          "score": 18,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 19,
-          "score": 19,
-          "isLinear": false,
-          "max": "next"
+          "max": "next",
+          "score": 0,
+          "isLinear": true,
+          "unit": 1,
+          "unitScore": 1
         },
         {
           "min": 20,
+          "max": "next",
           "score": 20,
           "isLinear": false
         }
@@ -294,67 +72,16 @@
       "rounding": "none",
       "f1": [
         {
-          "min": 0,
-          "score": 0,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
           "min": 1,
-          "score": 2,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 2,
-          "score": 4,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 3,
-          "score": 6,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 4,
-          "score": 8,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 5,
-          "score": 10,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 6,
-          "score": 12,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 7,
-          "score": 14,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 8,
-          "score": 16,
-          "isLinear": false,
-          "max": "next"
-        },
-        {
-          "min": 9,
-          "score": 18,
-          "isLinear": false,
-          "max": "next"
+          "max": "next",
+          "score": 0,
+          "isLinear": true,
+          "unit": 1,
+          "unitScore": 2
         },
         {
           "min": 10,
+          "max": "next",
           "score": 20,
           "isLinear": false
         }
