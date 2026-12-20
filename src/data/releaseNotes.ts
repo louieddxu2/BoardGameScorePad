@@ -25,7 +25,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'new', zh: '單人開局時可設定虛擬對手數量，也能在計分板上將玩家改為虛擬對手。虛擬對手參與勝負判定，遊玩人數只計真人。',
         en: 'Set the number of virtual opponents for solo play. You can also mark a player as a virtual opponent. Opponents can win, and only humans count toward the player total.' },
-      { kind: 'new', zh: '新增內建計分板「魔幻傳奇」。超擠停車場、失落的阿納克遺跡和貓島奇緣可選用模組。' },
+      { kind: 'new', zh: '新增內建計分板「魔幻傳奇」。超擠停車場和失落的阿納克遺跡可選用模組。' },
       { kind: 'improved', zh: '從遊戲庫開局時，最多可設定 20 人，與快速搜尋相同。',
         en: 'You can now start a game with up to 20 players from the library, just as in quick search.' },
       { kind: 'improved', zh: '開始時間、歷史紀錄的地點與計分方式，以及自動計分的變數，改用 App 內的選單選擇。',
