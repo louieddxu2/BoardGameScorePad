@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { getStartModeIds } from '../utils/scoreboardModes';
 import { db } from '../db';
 import { countHumans } from '../utils/playerSeats';
-import { inheritTemplatePreference } from '../services/templatePreferences';
+import { inheritTemplatePreference, rememberModeIds } from '../services/templatePreferences';
 import { prepareHistoryWrite, writePreparedHistory } from '../services/historySnapshots';
 import { createHistoryRecord, createNewSession, sessionHasPlayData } from './sessionRecords';
 import { GameTemplate, GameSession, ScoringRule } from '../types';
@@ -388,13 +388,10 @@ export const useSessionManager = ({
             const prepared = await prepareHistoryWrite(record);
             await db.transaction('rw', db.history, db.historySnapshots, db.sessions, db.templatePrefs, async () => {
                 await writePreparedHistory(prepared);
-                const preference = { ...await db.templatePrefs.get(activeTemplate.id) };
-                // An empty list means the player left every available mode off.
-                if (activeTemplate.scoreboardModes?.options.length) preference.lastModeIds = record.enabledModeIds ?? [];
-                else delete preference.lastModeIds;
+                const preference = await db.templatePrefs.get(activeTemplate.id);
                 await db.templatePrefs.put({
-                    ...preference,
-                    templateId: activeTemplate.id,
+                    ...rememberModeIds({ ...preference, templateId: activeTemplate.id },
+                        !!activeTemplate.scoreboardModes?.options.length, record.enabledModeIds),
                     lastPlayerCount: humanCount,
                     updatedAt: now
                 });

@@ -208,6 +208,7 @@ describe('useSessionManager', () => {
     act(() => { result.current.updateSession({ ...result.current.currentSession!, enabledModeIds: [] }); });
     await act(async () => { await result.current.saveToHistory(); });
     expect(prefs().lastModeIds).toEqual([]);
+    expect(prefs().modesTurnedOff).toBe(true);
     await act(async () => { await result.current.startSession(modular, 2); });
     expect(result.current.currentSession?.enabledModeIds ?? []).toEqual([]);
   });

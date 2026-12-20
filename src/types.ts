@@ -149,6 +149,8 @@ export interface TemplatePreference {
   lastPlayerCount?: number;
   /** 最近一次成功加入歷史紀錄時開啟的擴充；新局會沿用。 */
   lastModeIds?: string[];
+  /** 有擴充可選、但玩家全部關閉時為 true；沒有此標記的空清單視為尚未選過。 */
+  modesTurnedOff?: boolean;
   defaultScoringRule?: ScoringRule;
   updatedAt?: number;
 }
