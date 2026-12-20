@@ -38,6 +38,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'After you edit a built-in scoreboard, new games keep the modules last used on the original.' },
       { kind: 'fixed', zh: '淺色主題中，項目角落的小圖示不再難以辨識。',
         en: 'The small symbols in item corners are now readable in light themes.' },
+      { kind: 'fixed', zh: '計分板首次新增模組後，開新局時能正確套用預設選項。',
+        en: 'New games now use the default selections when a scoreboard first adds modules.' },
       { kind: 'fixed', zh: '卡斯卡迪亞兩人局的第二名不再獲得棲地加分。',
         en: 'In two-player Cascadia, second place no longer earns a habitat bonus.' },
       { kind: 'fixed', zh: 'Coffee Traders 英文版計分板會正確計算合作社分數，不再一律是 0 分。',
