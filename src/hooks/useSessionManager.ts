@@ -388,12 +388,14 @@ export const useSessionManager = ({
             const prepared = await prepareHistoryWrite(record);
             await db.transaction('rw', db.history, db.historySnapshots, db.sessions, db.templatePrefs, async () => {
                 await writePreparedHistory(prepared);
-                const preference = await db.templatePrefs.get(activeTemplate.id);
+                const preference = { ...await db.templatePrefs.get(activeTemplate.id) };
+                // An empty list means the player left every available mode off.
+                if (activeTemplate.scoreboardModes?.options.length) preference.lastModeIds = record.enabledModeIds ?? [];
+                else delete preference.lastModeIds;
                 await db.templatePrefs.put({
                     ...preference,
                     templateId: activeTemplate.id,
                     lastPlayerCount: humanCount,
-                    lastModeIds: record.enabledModeIds ?? [],
                     updatedAt: now
                 });
                 await db.sessions.delete(currentSession.id);

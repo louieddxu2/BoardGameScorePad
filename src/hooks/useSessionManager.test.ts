@@ -177,6 +177,41 @@ describe('useSessionManager', () => {
     expect(hoisted.dbMock.templates.update).not.toHaveBeenCalled();
   });
 
+  it('forgets stale mode preferences on a plain board but remembers explicitly disabling all modes', async () => {
+    const score = { id: 'score', name: 'Score', formula: 'a1', inputType: 'keypad', isScoring: true } as GameTemplate['columns'][number];
+    const plain: GameTemplate = { id: 'upgrade', name: 'Upgrade', createdAt: 1, columns: [score] };
+    const modular: GameTemplate = {
+      ...plain,
+      scoreboardModes: {
+        options: [{ id: 'a', name: 'A', inBase: true }],
+        columns: [{ requiredModeIds: ['a'], column: { ...score, id: 'sa', name: 'SA' } }],
+      },
+    };
+    let stored = plain;
+    const { result } = renderHook(() => useSessionManager({
+      getTemplate: async () => stored, activeSessions: [], isCloudEnabled: () => false, pinnedIds: [],
+    }));
+    const prefs = () => hoisted.templatePrefStore.get(plain.id);
+    hoisted.templatePrefStore.set(plain.id, { templateId: plain.id, lastModeIds: [] });
+    await act(async () => { await result.current.startSession(plain, 2); });
+    await act(async () => { await result.current.saveToHistory(); });
+    expect(prefs()).not.toHaveProperty('lastModeIds');
+    expect(prefs().lastPlayerCount).toBe(2);
+
+    stored = modular;
+    await act(async () => { await result.current.startSession(modular, 2); });
+    expect(result.current.currentSession?.enabledModeIds).toEqual(['a']);
+    await act(async () => { await result.current.exitSession({ location: 'Office' }); });
+    expect(prefs()).not.toHaveProperty('lastModeIds');
+
+    await act(async () => { await result.current.startSession(modular, 2); });
+    act(() => { result.current.updateSession({ ...result.current.currentSession!, enabledModeIds: [] }); });
+    await act(async () => { await result.current.saveToHistory(); });
+    expect(prefs().lastModeIds).toEqual([]);
+    await act(async () => { await result.current.startSession(modular, 2); });
+    expect(result.current.currentSession?.enabledModeIds ?? []).toEqual([]);
+  });
+
   it('starts a new play with the expansions of the last saved one and records them on save', async () => {
     const score = { id: 'score', name: 'Score', formula: 'a1', inputType: 'keypad', isScoring: true } as GameTemplate['columns'][number];
     const template: GameTemplate = {
