@@ -6,7 +6,7 @@ import coffeeTradersBoard from '../../scoreboards/zh-TW/coffee-traders.json';
 import harmoniesBoard from '../../scoreboards/zh-TW/harmonies.json';
 import overparkedBoard from '../../scoreboards/zh-TW/overparked.json';
 import agricolaBoard from '../../tests/fixtures/scoreboards/agricola.json';
-import isleOfCatsBoard from '../../tests/fixtures/scoreboards/isle-of-cats.json';
+import isleOfCatsBoard from '../../scoreboards/zh-TW/isle-of-cats.json';
 import lostRuinsOfArnakBoard from '../../scoreboards/zh-TW/lost-ruins-of-arnak.json';
 import trickerionBoard from '../../scoreboards/zh-TW/trickerion.json';
 import type { GameTemplate, Player } from '../types';
