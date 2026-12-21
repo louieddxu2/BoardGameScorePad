@@ -1,10 +1,10 @@
 import { useMemo, useRef } from 'react';
 import type React from 'react';
-import type { GameSession, GameTemplate } from '../../../types';
+import type { GameSession, GameTemplate, ScoreColumn } from '../../../types';
 import type { UIState } from './useSessionState';
 import { useToast } from '../../../hooks/useToast';
 import { getModeColumnLabels, useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
-import { chooseGroupMode, findAmbiguousReplacements, getModeItemRanks, getPlayableModeOptions, normalizeModeIds, resolveScoreboardModes, toggleMode } from '../../../utils/scoreboardModes';
+import { chooseGroupMode, findAmbiguousReplacements, getModeItemRanks, getPlayableModeOptions, moveShownRow, normalizeModeIds, resolveScoreboardModes, sortGroupsByItems, toggleMode } from '../../../utils/scoreboardModes';
 
 type ModeResult = ReturnType<typeof resolveScoreboardModes>;
 
@@ -16,6 +16,8 @@ interface Options {
   setUiState: React.Dispatch<React.SetStateAction<UIState>>;
   /** Stores the selection on this play; given the play to update, which may be newer than this render's. */
   applyModeIds: (ids: string[], play: GameSession) => Promise<void>;
+  /** Saves the board; resolves with the play as saved with it, when there is one. */
+  saveTemplate: (template: GameTemplate) => Promise<{ session?: GameSession | null } | void>;
 }
 
 const sameIds = (left: readonly string[], right: readonly string[]) =>
@@ -25,7 +27,7 @@ const sameIds = (left: readonly string[], right: readonly string[]) =>
  * The expansion bar for one play. Editing and playing share it: it always shows, and changes,
  * the expansions this play actually uses.
  */
-export function useSessionScoreboardModes({ template, session, activeModes, canManageSession, setUiState, applyModeIds }: Options) {
+export function useSessionScoreboardModes({ template, session, activeModes, canManageSession, setUiState, applyModeIds, saveTemplate }: Options) {
   const t = useScoreboardModesTranslation();
   const { showToast } = useToast();
   const modeChangePending = useRef(false);
@@ -35,7 +37,17 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
 
   const modeOptions = useMemo(() => getPlayableModeOptions(template.scoreboardModes), [template.scoreboardModes]);
   /** Where each module's items sit in the table, for ordering a group's buttons like its items. */
-  const modeItemRanks = useMemo(() => getModeItemRanks(template), [template]);
+  const boardRanks = useMemo(() => getModeItemRanks(template), [template]);
+  /** Where each module's first row is shown, so the buttons follow the rows on screen. */
+  const modeItemRanks = useMemo(() => {
+    const ranks = new Map<string, number>();
+    activeModes.template.columns.forEach((column, index) => {
+      for (const id of activeModes.sources.get(column.id)?.requiredModeIds ?? []) if (!ranks.has(id)) ranks.set(id, index);
+    });
+    // Modules with no row on screen follow, in board order.
+    for (const [id, rank] of boardRanks) if (!ranks.has(id)) ranks.set(id, activeModes.template.columns.length + rank);
+    return ranks;
+  }, [activeModes, boardRanks]);
   /** The base game's own item names, for naming the plain choice of a group that replaces one. */
   const baseRowNames = useMemo(() => new Set(template.columns.map(column => column.name)), [template.columns]);
   const gridModes: ModeResult = activeModes;
@@ -73,7 +85,9 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     // Toggle against every defined expansion so one that has no rows right now stays selected.
     const allOptions = template.scoreboardModes?.options ?? [];
     const applied = normalizeModeIds(allOptions, session.enabledModeIds);
-    const ids = toggleMode(allOptions, applied, id);
+    const toggled = toggleMode(allOptions, applied, id);
+    // The base setup starts, like a new play, in the order of the rows.
+    const ids = id === '' ? sortGroupsByItems(template.scoreboardModes, toggled) : toggled;
     if (!sameIds(ids, applied)) await changeModes(ids, template, session);
   };
 
@@ -104,5 +118,21 @@ export function useSessionScoreboardModes({ template, session, activeModes, canM
     await changeModes(ids, board, play);
   };
 
-  return { modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes };
+  /**
+   * Stores a drag of one row as seen on screen. Groups shown as one run follow the new row order
+   * in this play too, so the dragged row stays where it was dropped.
+   */
+  const handleRowsMoved = async (shown: readonly ScoreColumn[]) => {
+    const keyOf = (column: ScoreColumn) => ({ id: column.id, key: activeModes.orderKeys.get(column.id) ?? column.id });
+    const board = moveShownRow(template, activeModes.template.columns.map(keyOf), shown.map(keyOf));
+    if (board === template) return;
+    const result = await saveTemplate(board);
+    const play = (result && result.session) || latest.current.session;
+    const allOptions = board.scoreboardModes?.options ?? [];
+    const applied = normalizeModeIds(allOptions, play.enabledModeIds);
+    const ids = sortGroupsByItems(board.scoreboardModes, applied);
+    if (canManageSession && ids.join() !== applied.join()) await applyModeIds(ids, play);
+  };
+
+  return { handleRowsMoved, modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes };
 }

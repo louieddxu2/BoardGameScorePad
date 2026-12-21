@@ -33,7 +33,7 @@ import { createPlayerSessionCapabilities, hostSessionCapabilities } from '../../
 import { multiplayerSessionManager } from '../../features/multiplayer/multiplayerSessionManager';
 import { routeMultiplayerSessionUpdate } from '../../features/multiplayer/multiplayerSessionUpdateRouter';
 import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules';
-import { getEnabledModeNames, moveShownRows, resolveScoreboardModes } from '../../utils/scoreboardModes';
+import { getEnabledModeNames, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
 import { canOfferPhoto } from '../../features/photo-scoring/photoEligibility';
@@ -87,10 +87,11 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
-  const { modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
+  const { handleRowsMoved, modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
     template, session, activeModes, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
     applyModeIds: (ids, play) => handleSessionUpdate({ ...play, enabledModeIds: ids }),
+    saveTemplate: handleTemplateUpdate,
   });
   const displayTemplate = activeModes.template;
   const canConfigureModes = capabilities.canEditTemplate && !template.hasImage &&
@@ -437,10 +438,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           canManageParticipantClaims={capabilities.role === 'player'}
           onColumnHeaderClick={(event, column) =>
             handleColumnHeaderClickSafe(event, gridModes.sources.get(column.id)?.column ?? column)}
-          // Dragging rows reorders the whole item table, base and expansion rows alike.
-          onUpdateTemplate={capabilities.canEditTemplate
-            ? next => handleTemplateUpdate(moveShownRows(template, next.columns.map(column => ({ id: column.id, key: gridModes.orderKeys.get(column.id) ?? column.id }))))
-            : () => undefined}
+          // Dragging a row moves it in the whole item table, base and expansion rows alike.
+          onUpdateTemplate={capabilities.canEditTemplate ? next => { void handleRowsMoved(next.columns); } : () => undefined}
           onAddColumn={capabilities.canEditTemplate ? eventHandlers.handleAddBlankColumn : () => undefined}
           onOpenBatchAdd={capabilities.canEditTemplate && !isAiWorking ? () => {
             setUiState(prev => ({ ...prev, isAddColumnModalOpen: true }));

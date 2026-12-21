@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacements, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, moveShownRows, resolveScoreboardModes, toggleMode, chooseGroupMode, getBaseModeIds, normalizeModeIds } from './scoreboardModes';
+import { findAmbiguousReplacements, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, resolveScoreboardModes, toggleMode, chooseGroupMode, getBaseModeIds, normalizeModeIds, moveShownRow, sortGroupsByItems } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -147,12 +147,12 @@ describe('scoreboard expansions', () => {
 
         // Drag the expansion row to the top while it is shown; the base order stays as it was.
         const rows = (...ids: string[]) => ids.map(id => ({ id, key: id }));
-        const moved = moveShownRows(table, rows('harbor', 'shards', 'coins', 'sets'));
+        const moved = moveShownRow(table, rows('shards', 'coins', 'sets', 'harbor'), rows('harbor', 'shards', 'coins', 'sets'));
         expect(ids(moved, ['a'])).toEqual(['harbor', 'shards', 'coins', 'sets']);
         expect(ids(moved, [])).toEqual(['shards', 'coins', 'sets']);
-        // Reordering only the base rows leaves the hidden expansion row in its place.
-        const swapped = moveShownRows(moved, rows('sets', 'coins', 'shards'));
-        expect(getRowOrder(swapped)).toEqual(['harbor', 'sets', 'coins', 'shards']);
+        // Moving a base row leaves the hidden expansion row in its place.
+        const swapped = moveShownRow(moved, rows('shards', 'coins', 'sets'), rows('coins', 'sets', 'shards'));
+        expect(getRowOrder(swapped)).toEqual(['harbor', 'coins', 'sets', 'shards']);
 
         // Moving a base item into an expansion and back keeps its position.
         const assignment = { options, requiredModeIds: ['b'] };
@@ -319,12 +319,12 @@ describe('groups of alternative modules', () => {
         expect(getBaseModeIds(venues)).toEqual(['bistro', 'festival']);
         expect(getStartModeIds({ options: venues, columns: [] }, [])).toEqual([]);
         expect(chooseGroupMode(venues, ['festival', 'banca'], 'Venue', 'festival', '')).toEqual(['banca']);
-        expect(normalizeModeIds(venues, ['regioni', 'banca', 'festival', 'bistro'])).toEqual(['bistro', 'festival', 'banca']);
+        expect(normalizeModeIds(venues, ['regioni', 'banca', 'festival', 'bistro'])).toEqual(['banca', 'festival', 'bistro']);
         expect(getStartModeIds({ options: venues, columns: [] }, ['orders', 'regioni'])).toEqual(['regioni', 'orders']);
     });
 
     it('swaps one place of a several-member group and fills a free place', () => {
-        expect(chooseGroupMode(venues, ['bistro', 'festival', 'banca'], 'Venue', 'festival', 'regioni')).toEqual(['bistro', 'banca', 'regioni']);
+        expect(chooseGroupMode(venues, ['bistro', 'festival', 'banca'], 'Venue', 'festival', 'regioni')).toEqual(['bistro', 'regioni', 'banca']);
         expect(chooseGroupMode(venues, ['bistro', 'festival'], 'Venue', '', 'regioni')).toEqual(['bistro', 'festival', 'regioni']);
         expect(chooseGroupMode(venues, ['bistro', 'festival', 'banca'], 'Venue', 'festival', 'banca')).toEqual(['bistro', 'festival', 'banca']);
         expect(toggleMode(venues, ['bistro', 'festival', 'banca'], 'regioni')).toEqual(['festival', 'banca', 'regioni']);
@@ -336,5 +336,57 @@ describe('groups of alternative modules', () => {
     it('accepts groups in stored boards and rejects an empty group name', () => {
         expect(isScoreboardModes({ options, columns: [] })).toBe(true);
         expect(isScoreboardModes({ options: [{ id: 'a', name: 'A', group: '' }], columns: [] })).toBe(false);
+    });
+});
+
+describe('a group shown as one run of rows', () => {
+    const venue = (id: string) => ({ id, name: id, group: 'Venue', groupPick: 2 });
+    const row = (id: string): ScoreColumn => ({ ...shards, id: `${id}-row`, name: `${id} row` });
+    const building: ScoreColumn = { ...shards, id: 'building', name: 'Building' };
+    const fruit: ScoreColumn = { ...shards, id: 'fruit', name: 'Fruit' };
+    const venues = ['bistro', 'festival', 'banca', 'vigneto'];
+    const table: GameTemplate = {
+        ...board, columns: [building, fruit],
+        scoreboardModes: {
+            options: [...venues.map(venue), { id: 'orders', name: 'Orders' }],
+            columns: [...venues.map(id => ({ requiredModeIds: [id], column: row(id) })),
+                { requiredModeIds: ['orders'], column: { ...shards, id: 'orders-row', name: 'Orders row' } }],
+            order: [...venues.map(id => `${id}-row`), 'building', 'fruit', 'orders-row'],
+        },
+    };
+    const shown = (template: GameTemplate, ids: string[]) => resolveScoreboardModes(template, ids).template.columns.map(column => column.id);
+    const keys = (template: GameTemplate, ids: string[]) => resolveScoreboardModes(template, ids).template.columns.map(column => ({ id: column.id, key: column.id }));
+    const rows = (...ids: string[]) => ids.map(id => ({ id, key: id }));
+
+    it('puts a new choice in the place it replaces, and shows the rows in that order', () => {
+        const ids = chooseGroupMode(table.scoreboardModes!.options, ['bistro', 'festival'], 'Venue', 'bistro', 'vigneto');
+        expect(ids).toEqual(['vigneto', 'festival']);
+        expect(shown(table, ids)).toEqual(['vigneto-row', 'festival-row', 'building', 'fruit']);
+        // Remembered choices start a new play in the order of the rows.
+        expect(getStartModeIds(table.scoreboardModes, ids)).toEqual(['festival', 'vigneto']);
+    });
+
+    it('keeps board order when the group rows are not one run', () => {
+        const split = { ...table, scoreboardModes: { ...table.scoreboardModes!, order: ['bistro-row', 'building', 'festival-row', 'banca-row', 'vigneto-row', 'fruit', 'orders-row'] } };
+        expect(shown(split, ['vigneto', 'bistro'])).toEqual(['bistro-row', 'building', 'vigneto-row', 'fruit']);
+    });
+
+    it('moves only the dragged row, as seen, leaving hidden rows in place', () => {
+        const ids = ['vigneto', 'festival'];
+        const top = moveShownRow(table, keys(table, ids), rows('building', 'vigneto-row', 'festival-row', 'fruit'));
+        expect(getRowOrder(top)).toEqual(['building', 'bistro-row', 'vigneto-row', 'banca-row', 'festival-row', 'fruit', 'orders-row']);
+        expect(shown(top, ids)).toEqual(['building', 'vigneto-row', 'festival-row', 'fruit']);
+
+        const between = moveShownRow(table, keys(table, ids), rows('vigneto-row', 'building', 'festival-row', 'fruit'));
+        expect(shown(between, ids)).toEqual(['vigneto-row', 'building', 'festival-row', 'fruit']);
+    });
+
+    it('lets a drag inside the run change the play order too', () => {
+        const ids = ['vigneto', 'festival'];
+        const moved = moveShownRow(table, keys(table, ids), rows('festival-row', 'vigneto-row', 'building', 'fruit'));
+        const next = sortGroupsByItems(moved.scoreboardModes, ids);
+        expect(next).toEqual(['festival', 'vigneto']);
+        expect(shown(moved, next)).toEqual(['festival-row', 'vigneto-row', 'building', 'fruit']);
+        expect(moveShownRow(table, keys(table, ids), keys(table, ids))).toBe(table);
     });
 });

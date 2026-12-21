@@ -86,8 +86,45 @@ export function getEnabledModeNames(template: GameTemplate | undefined, ids: rea
 export function getStartModeIds(config: ScoreboardModes | undefined, last?: readonly string[]): string[] {
     const options = config?.options ?? [];
     const carried = normalizeModeIds(options, last);
-    if (last && (carried.length || !last.length)) return carried;
-    return getBaseModeIds(options);
+    if (last && (carried.length || !last.length)) return sortGroupsByItems(config, carried);
+    return sortGroupsByItems(config, getBaseModeIds(options));
+}
+
+/** Where each module's rows sit among all module rows of the board, by the stored table order. */
+function getModeRanks(config: ScoreboardModes | undefined): Map<string, number> {
+    const columns = config?.columns ?? [];
+    const stored = new Map((config?.order ?? []).map((id, index) => [id, index]));
+    const ranks = new Map<string, number>();
+    columns.forEach((entry, index) => {
+        const rank = stored.get(entry.column.id) ?? stored.size + index;
+        for (const id of entry.requiredModeIds) ranks.set(id, Math.min(ranks.get(id) ?? rank, rank));
+    });
+    return ranks;
+}
+
+/**
+ * Puts the chosen members of each group in the order their rows are listed on the board, as a
+ * new play starts or after the rows are reordered. Other modules keep their place.
+ */
+export function sortGroupsByItems(config: ScoreboardModes | undefined, ids: readonly string[]): string[] {
+    const options = config?.options ?? [];
+    const groupOf = new Map(options.map(option => [option.id, option.group]));
+    const ranks = getModeRanks(config);
+    const rank = (id: string) => ranks.get(id) ?? Number.MAX_SAFE_INTEGER;
+    const sorted = new Map<string, string[]>();
+    for (const id of ids) {
+        const group = groupOf.get(id);
+        if (group && !sorted.has(group)) {
+            sorted.set(group, ids.filter(other => groupOf.get(other) === group)
+                .map((other, index) => ({ other, index }))
+                .sort((left, right) => rank(left.other) - rank(right.other) || left.index - right.index)
+                .map(entry => entry.other));
+        }
+    }
+    return ids.map(id => {
+        const group = groupOf.get(id);
+        return group ? sorted.get(group)!.shift()! : id;
+    });
 }
 
 export function getDefinedColumns(template: GameTemplate): ScoreColumn[] {
@@ -153,41 +190,67 @@ export function withRowOrder(template: GameTemplate, order: readonly string[]): 
 }
 
 /**
- * Applies a drag-reorder of the rows on screen to the whole table: those rows swap among their own
- * places and hidden rows stay where they are. Each shown row is given with its table key (a
- * replacement shown in place of a base item has that item's key); when several rows share a key,
- * the row that is the key's own item decides its place.
+ * Applies a drag of one row on screen to the whole table, as seen: the rows on screen are first
+ * stored in the order they are shown, then only the dragged row moves, to just below the row now
+ * above it (or to the top). Hidden rows keep their places. Each row is given with its
+ * table key (a replacement shown in place of a base item has that item's key), before and after the drag.
  */
-export function moveShownRows(template: GameTemplate, shown: readonly { id: string; key: string }[]): GameTemplate {
+export function moveShownRow(template: GameTemplate, before: readonly { id: string; key: string }[], after: readonly { id: string; key: string }[]): GameTemplate {
+    const shownBefore = toShownKeys(before);
+    const shownAfter = toShownKeys(after);
+    const without = (keys: string[], key: string) => keys.filter(other => other !== key);
+    const moved = shownAfter.find((key, index) => shownBefore[index] !== key &&
+        without(shownBefore, key).join('\n') === without(shownAfter, key).join('\n'));
+    if (!moved) return template;
     const order = getRowOrder(template);
-    const owners = new Set(shown.filter(row => row.id === row.key).map(row => row.key));
-    const seen = new Set<string>();
-    const shownKeys = shown.filter(row => {
-        if (seen.has(row.key) || (owners.has(row.key) && row.id !== row.key)) return false;
-        seen.add(row.key);
-        return true;
-    }).map(row => row.key);
-    const placed = new Set(shownKeys);
-    const queue = shownKeys.filter(id => order.includes(id));
-    const next = order.map(id => placed.has(id) ? queue.shift()! : id);
+    const placed = new Set(shownBefore);
+    const queue = shownBefore.filter(id => order.includes(id));
+    const seen = order.map(id => placed.has(id) ? queue.shift()! : id);
+    const above = shownAfter[shownAfter.indexOf(moved) - 1];
+    const next = without(seen, moved);
+    next.splice(above === undefined ? 0 : next.indexOf(above) + 1, 0, moved);
     return withRowOrder(template, next);
 }
 
 /**
+ * The table keys of the rows on screen, once each: when several rows share a key, the row that is
+ * the key's own item decides its place.
+ */
+function toShownKeys(shown: readonly { id: string; key: string }[]): string[] {
+    const owners = new Set(shown.filter(row => row.id === row.key).map(row => row.key));
+    const seen = new Set<string>();
+    return shown.filter(row => {
+        if (seen.has(row.key) || (owners.has(row.key) && row.id !== row.key)) return false;
+        seen.add(row.key);
+        return true;
+    }).map(row => row.key);
+}
+
+/**
  * The selected expansions that still exist, in the board's expansion order. A group keeps only
- * as many of its selected members as it allows, the first ones.
+ * as many of its selected members as it allows, the first ones in that order, and lists them
+ * together in the order they were given: their places, which a group shown as one run of rows follows.
  */
 export function normalizeModeIds(options: readonly ScoreboardMode[], ids: readonly string[] = EMPTY_MODE_IDS): string[] {
     const picks = new Map(getModeGroups(options).map(group => [group.name, group.pick]));
     const counts = new Map<string, number>();
-    return options.filter(option => {
+    const kept = options.filter(option => {
         if (!ids.includes(option.id)) return false;
         if (!option.group) return true;
         const count = counts.get(option.group) ?? 0;
         if (count >= (picks.get(option.group) ?? 1)) return false;
         counts.set(option.group, count + 1);
         return true;
-    }).map(option => option.id);
+    });
+    const placed = new Set<string>();
+    return kept.flatMap(option => {
+        if (!option.group) return [option.id];
+        if (placed.has(option.group)) return [];
+        placed.add(option.group);
+        return kept.filter(other => other.group === option.group)
+            .sort((left, right) => ids.indexOf(left.id) - ids.indexOf(right.id))
+            .map(other => other.id);
+    });
 }
 
 export interface ModeGroup {
@@ -282,7 +345,8 @@ export function chooseGroupMode(options: readonly ScoreboardMode[], ids: readonl
     if (current.includes(toId)) return current;
     const chosen = current.filter(id => group.members.some(member => member.id === id));
     const replaced = fromId && chosen.includes(fromId) ? fromId : chosen.length >= group.pick ? chosen[0] : undefined;
-    return normalizeModeIds(options, [...current.filter(id => id !== replaced), toId]);
+    // The new choice takes the place it replaces.
+    return normalizeModeIds(options, replaced ? current.map(id => id === replaced ? toId : id) : [...current, toId]);
 }
 
 /**
@@ -388,7 +452,8 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
     }
 
     const order = getRowOrder(template);
-    const columns = byOrder(resolved, order, column => orderKeys.get(column.id) ?? column.id).map(column => {
+    const sorted = byOrder(resolved, order, column => orderKeys.get(column.id) ?? column.id);
+    const columns = followGroupPlaces(template, order, sorted, enabled, column => orderKeys.get(column.id) ?? column.id).map(column => {
         if (!column.variableMap) return column;
         const entries = Object.entries(column.variableMap);
         if (!entries.some(([, value]) => aliases.has(value.id) && aliases.get(value.id) !== value.id)) return column;
@@ -397,6 +462,44 @@ export function resolveScoreboardModes(template: GameTemplate, ids: readonly str
         ])) };
     });
     return { template: { ...template, columns }, sources, directInputs, enabled, orderKeys };
+}
+
+/**
+ * Each group whose rows form one unbroken run on the board (each member's rows together, nothing
+ * else in between), as a map from those row IDs to their member.
+ */
+export function getGroupRuns(template: GameTemplate, order: readonly string[] = getRowOrder(template)): Map<string, string>[] {
+    const config = template.scoreboardModes;
+    if (!config) return [];
+    const baseNames = new Set(template.columns.map(column => column.name));
+    return getModeGroups(config.options).flatMap(group => {
+        const members = new Set(group.members.map(member => member.id));
+        // A row that replaces a base item keeps that item's place, so it is not part of the run.
+        const owners = new Map(config.columns
+            .filter(entry => entry.requiredModeIds.length === 1 && members.has(entry.requiredModeIds[0]) && !baseNames.has(entry.column.name))
+            .map(entry => [entry.column.id, entry.requiredModeIds[0]]));
+        const at = order.flatMap((id, index) => owners.has(id) ? [index] : []);
+        if (at.length < 2 || at[at.length - 1] - at[0] !== at.length - 1) return [];
+        const sequence = at.map(index => owners.get(order[index])!);
+        const together = sequence.every((member, index) => index === 0 || member === sequence[index - 1] || !sequence.slice(0, index).includes(member));
+        return together ? [owners] : [];
+    });
+}
+
+/** Shows the rows of a group that forms one run in the order of its places in this play. */
+function followGroupPlaces(template: GameTemplate, order: readonly string[], columns: ScoreColumn[], enabled: readonly string[], key: (column: ScoreColumn) => string): ScoreColumn[] {
+    let result = columns;
+    for (const owners of getGroupRuns(template, order)) {
+        const at = result.flatMap((column, index) => owners.has(key(column)) ? [index] : []);
+        if (at.length < 2 || at[at.length - 1] - at[0] !== at.length - 1) continue;
+        const place = (column: ScoreColumn) => enabled.indexOf(owners.get(key(column))!);
+        const run = result.slice(at[0], at[0] + at.length)
+            .map((column, index) => ({ column, index }))
+            .sort((left, right) => place(left.column) - place(right.column) || left.index - right.index)
+            .map(entry => entry.column);
+        result = [...result.slice(0, at[0]), ...run, ...result.slice(at[0] + at.length)];
+    }
+    return result;
 }
 
 export function getScoringTemplate(template: GameTemplate, ids?: readonly string[]): GameTemplate {
