@@ -8,6 +8,7 @@ import { useOfficialBoardsTranslation } from '../../../i18n/officialBoards';
 import { useAppTranslation } from '../../../i18n/app';
 import { OfficialApiError, fetchPublishTarget, publishOfficialTemplate } from '../officialApi';
 import { syncCatalog } from '../catalogSync';
+import { catalogEnglishName } from '../officialGameInfo';
 import type { OfficialPublishTarget } from '../types';
 
 interface OfficialPublishSectionProps {
@@ -81,13 +82,13 @@ const OfficialPublishSection: React.FC<OfficialPublishSectionProps> = ({ templat
         : next.exists && next.id ? await db.builtins.get(next.id) : bundledSource;
       // Compare every item, module items included.
       const baseColumns = baseSource?.columns ? getDefinedColumns(baseSource as GameTemplate) : undefined;
-      const bgg = await db.bggGames.get(bggId);
+      const [game, bgg] = await Promise.all([db.gameCatalog.get(bggId), db.bggGames.get(bggId)]);
       setDraft(full);
       setTarget(next);
       setDiff(baseColumns ? diffColumns(baseColumns, full.columns ? getDefinedColumns(full) : []) : null);
       setBuiltin(bundledSource);
       setBundled(next.exists ? !!next.bundled : !!bundledSource);
-      setEnName(next.enName || bgg?.name || '');
+      setEnName(next.enName || (game && catalogEnglishName(game)) || bgg?.name || '');
     } catch (error) {
       setTarget(null);
       setNotice({ tone: 'error', text: t('official_publish_failed', { error: errorText(error) }) });

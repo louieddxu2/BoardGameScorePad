@@ -39,6 +39,12 @@ export const isSearchableCatalogGame = (entry: GameCatalogEntry): boolean => {
     : rule.ruleGameId === null || rule.ruleGameId === rule.gameId);
 };
 
+/** A catalog game's English name: the rules site's, or else a board name in Latin letters. */
+export const catalogEnglishName = (entry: GameCatalogEntry): string | undefined => {
+  const boards = entry.boards ?? [];
+  return entry.name || distinct([...boards.map((b) => b.enName), ...boards.map((b) => b.name)]).find(isLatin);
+};
+
 /** Every name of each searchable catalog game, with an English name first when one is known. */
 const namesByBggId = (catalog: GameCatalogEntry[]): Map<string, { name?: string; names: string[] }> => {
   const out = new Map<string, { name?: string; names: string[] }>();
@@ -46,8 +52,7 @@ const namesByBggId = (catalog: GameCatalogEntry[]): Map<string, { name?: string;
     if (!entry.bggId || !isSearchableCatalogGame(entry)) continue;
     const boards = entry.boards ?? [];
     const names = distinct([entry.name, ...(entry.altNames ?? []), ...boards.flatMap((b) => [b.enName, b.name])]);
-    const name = entry.name || distinct([...boards.map((b) => b.enName), ...boards.map((b) => b.name)]).find(isLatin);
-    if (names.length) out.set(entry.bggId, { name: name || undefined, names });
+    if (names.length) out.set(entry.bggId, { name: catalogEnglishName(entry), names });
   }
   return out;
 };
