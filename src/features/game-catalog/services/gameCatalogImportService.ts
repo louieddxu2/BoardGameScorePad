@@ -476,13 +476,12 @@ export const gameCatalogImportService = {
                         let matchBggId = gameBggMap.get(cleanName);
 
                         if (!matchBggId) {
-                            const bggMatch = await db.bggGames.where('name').equalsIgnoreCase(t.name.trim()).first();
-                            if (bggMatch) matchBggId = bggMatch.id;
-                        }
-
-                        if (!matchBggId) {
-                            const bggAltMatch = await db.bggGames.where('altNames').equals(t.name.trim()).first();
-                            if (bggAltMatch) matchBggId = bggAltMatch.id;
+                            // A name several games share does not say which one this board is for.
+                            const byName = await db.bggGames.where('name').equalsIgnoreCase(t.name.trim()).toArray();
+                            const matches = byName.length
+                                ? byName
+                                : await db.bggGames.where('altNames').equals(t.name.trim()).toArray();
+                            if (matches.length === 1) matchBggId = matches[0].id;
                         }
 
                         if (matchBggId) {

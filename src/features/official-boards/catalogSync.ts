@@ -3,7 +3,7 @@
  *
  * - Game catalog (every game, its official boards and rules): at most every 6 hours
  *   the app reads the cloud's generation (one D1 row) and downloads the whole
- *   snapshot (a few rows) only when it moved.
+ *   snapshot (a few rows) only when it moved. Its names also go into the BGG dictionary.
  * - Share catalog: changes after the local version at most every 6 hours, and the
  *   full snapshot weekly or when there is no local copy.
  * A manual refresh can force either step.
@@ -12,6 +12,7 @@ import type { Table } from 'dexie';
 import { db } from '../../db';
 import { fetchCatalogChanges, fetchCatalogSnapshot, fetchGameCatalog, fetchGameCatalogVersion, OfficialApiError } from './officialApi';
 import { toStoredGameEntry } from './gameCatalog';
+import { writeCatalogToDictionary } from './catalogDictionary';
 import type { CatalogKind, CatalogSyncState, ShareCatalogEntry } from './types';
 
 export const CHANGES_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -42,7 +43,13 @@ export const getCatalogSyncState = async (kind: CatalogKind): Promise<CatalogSyn
 /** Game catalog: check the generation, then replace the local copy only when it moved. */
 const runGamesSync = async (mode: CatalogSyncMode): Promise<CatalogSyncResult> => {
   const now = Date.now();
-  const state = await getCatalogSyncState('games');
+  let state = await getCatalogSyncState('games');
+  // A catalog downloaded before its names were written to the dictionary: write them once.
+  if (state.snapshotAt !== 0 && state.dictionaryGeneration === undefined) {
+    await writeCatalogToDictionary(await db.gameCatalog.toArray());
+    state = { ...state, dictionaryGeneration: state.generation };
+    await db.catalogSync.put(state);
+  }
   const due = mode !== 'auto' || state.snapshotAt === 0 || now - state.checkedAt >= CHANGES_CHECK_INTERVAL_MS;
   if (!due) return { kind: 'games', ran: 'none', changed: 0, state };
 
@@ -55,12 +62,14 @@ const runGamesSync = async (mode: CatalogSyncMode): Promise<CatalogSyncResult> =
   }
 
   const catalog = await fetchGameCatalog();
-  await db.transaction('rw', db.gameCatalog, async () => {
+  await db.transaction('rw', db.gameCatalog, db.bggGames, async () => {
     await db.gameCatalog.clear();
     if (catalog.games.length > 0) await db.gameCatalog.bulkPut(catalog.games.map(toStoredGameEntry));
+    await writeCatalogToDictionary(catalog.games);
   });
   const next: CatalogSyncState = {
     ...state, generation: catalog.generation, throughVersion: catalog.generation, snapshotAt: now, checkedAt: now,
+    dictionaryGeneration: catalog.generation,
   };
   await db.catalogSync.put(next);
   return { kind: 'games', ran: 'snapshot', changed: catalog.games.length, state: next };

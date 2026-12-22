@@ -400,6 +400,8 @@ export interface BggGame {
   id: string; // BGG ID (Primary Key)
   name: string; // Official Name (from BGG)
   altNames?: string[]; // [New] Aliases / Alternative Names (e.g. Chinese Name)
+  /** The names above that the synced game catalog added; it may take them back. */
+  catalogNames?: string[];
   year?: number;
   designers?: string;
 

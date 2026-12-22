@@ -92,6 +92,8 @@ export interface CatalogSyncState {
   snapshotAt: number;
   /** When changes were last checked successfully. */
   checkedAt: number;
+  /** Game catalog only: the generation whose names are in the BGG dictionary. */
+  dictionaryGeneration?: number;
 }
 
 /** An official version kept for offline use. Only downloads are reapplied after a rebuild. */

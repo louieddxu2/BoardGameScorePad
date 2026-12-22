@@ -14,7 +14,8 @@ import type { GameCatalogEntry } from './types';
 
 const isLatin = (value: string) => /^[\x20-\x7E]+$/.test(value);
 
-const distinct = (names: (string | null | undefined)[]): string[] => {
+/** The names without blanks and repeats (ignoring case), in order. */
+export const distinctNames = (names: (string | null | undefined)[]): string[] => {
   const seen = new Set<string>();
   return names.filter((name): name is string => {
     const key = name?.trim().toLowerCase();
@@ -42,7 +43,7 @@ export const isSearchableCatalogGame = (entry: GameCatalogEntry): boolean => {
 /** A catalog game's English name: the rules site's, or else a board name in Latin letters. */
 export const catalogEnglishName = (entry: GameCatalogEntry): string | undefined => {
   const boards = entry.boards ?? [];
-  return entry.name || distinct([...boards.map((b) => b.enName), ...boards.map((b) => b.name)]).find(isLatin);
+  return entry.name || distinctNames([...boards.map((b) => b.enName), ...boards.map((b) => b.name)]).find(isLatin);
 };
 
 /** Every name of each searchable catalog game, with an English name first when one is known. */
@@ -51,7 +52,7 @@ const namesByBggId = (catalog: GameCatalogEntry[]): Map<string, { name?: string;
   for (const entry of catalog) {
     if (!entry.bggId || !isSearchableCatalogGame(entry)) continue;
     const boards = entry.boards ?? [];
-    const names = distinct([entry.name, ...(entry.altNames ?? []), ...boards.flatMap((b) => [b.enName, b.name])]);
+    const names = distinctNames([entry.name, ...(entry.altNames ?? []), ...boards.flatMap((b) => [b.enName, b.name])]);
     if (names.length) out.set(entry.bggId, { name: catalogEnglishName(entry), names });
   }
   return out;
@@ -69,7 +70,7 @@ export const mergeOfficialGameInfo = (
     const found = official.get(game.id);
     if (!found) return game;
     official.delete(game.id);
-    const altNames = distinct([...game.altNames, ...found.names]).filter((name) => name.toLowerCase() !== game.name.toLowerCase());
+    const altNames = distinctNames([...game.altNames, ...found.names]).filter((name) => name.toLowerCase() !== game.name.toLowerCase());
     if (altNames.length === game.altNames.length) return game;
     changed = true;
     return extractBggGameSummary({ ...(game as unknown as BggGame), altNames });
