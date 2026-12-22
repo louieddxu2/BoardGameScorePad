@@ -33,6 +33,16 @@ describe('catalog names in the BGG dictionary', () => {
     expect(await db.bggGames.get('1')).toMatchObject({ name: 'Mine', altNames: ['我的', 'Official', '別名'], minPlayers: 2, updatedAt: 5 });
   });
 
+  it('puts the English name in place of a name a play left, which stays as an alias', async () => {
+    await db.bggGames.bulkPut([{ id: '330038', name: '羊駝山谷', altNames: ['草泥馬'], updatedAt: 5 }, { id: '10', name: '沒有英文名', updatedAt: 5 }]);
+    await writeCatalogToDictionary([game('330038', 'Llamaland', ['羊駝山谷']), game('10', null, ['別名'])]);
+    expect(await db.bggGames.get('330038')).toMatchObject({ name: 'Llamaland', altNames: ['羊駝山谷', '草泥馬'], updatedAt: 5 });
+    expect(await db.bggGames.get('10')).toMatchObject({ name: '沒有英文名', altNames: ['別名'] });
+    // The player's own names remain when the catalog changes its own.
+    await writeCatalogToDictionary([game('330038', 'Llama Land')]);
+    expect(await db.bggGames.get('330038')).toMatchObject({ name: 'Llama Land', altNames: ['羊駝山谷', '草泥馬'] });
+  });
+
   it('leaves out a name several games share, in the catalog or in imported data', async () => {
     await db.bggGames.put({ id: '99', name: 'Imported', altNames: ['共用'], updatedAt: 5 });
     await writeCatalogToDictionary([game('31260', 'Agricola', ['農家樂', '共用']), game('200680', 'Agricola (Revised)', ['農家樂', '新版'])]);

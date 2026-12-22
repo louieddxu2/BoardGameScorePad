@@ -3,7 +3,9 @@
  * features that look a game up by BGG ID or name find every game the cloud knows.
  *
  * A game already in the dictionary keeps its data, name and aliases, and only gains the
- * missing ones. Whether an alias is right cannot be known here, but two things can:
+ * missing ones. The exception is a name standing in until the official one is known (see
+ * isPlaceholder): the English name takes its place and it becomes an alias.
+ * Whether an alias is right cannot be known here, but two things can:
  * - Several games use it. BGG IDs are filled in by alias, so a shared one is left out.
  * - The catalog added it (`catalogNames`) and no longer lists it, so it is taken back.
  */
@@ -38,14 +40,24 @@ const findNameOwners = async (entries: GameCatalogEntry[], names: string[][]): P
   return owners;
 };
 
+/**
+ * A row made from a play holds only an ID and names, the first being whatever the player
+ * called the game. Imported rows carry game data, and their names stay.
+ */
+const isPlaceholder = (game: BggGame): boolean => !game.year && !game.designers && !game.minPlayers && !game.maxPlayers
+  && !game.playingTime && !game.minAge && !game.rank && !game.rating && !game.complexity && !game.bestPlayers?.length;
+
 /** The dictionary row for a catalog game, or undefined when nothing changes. */
 const updatedRow = (existing: BggGame | undefined, entry: GameCatalogEntry, names: string[]): BggGame | undefined => {
   const fromCatalog = new Set((existing?.catalogNames ?? []).map(nameKey));
-  // A row whose own name came from the catalog holds nothing else and follows the catalog.
-  const own = existing && !fromCatalog.has(nameKey(existing.name)) ? existing : undefined;
-  const name = own?.name ?? catalogEnglishName(entry);
+  const englishName = catalogEnglishName(entry);
+  const replaced = existing && englishName && !fromCatalog.has(nameKey(existing.name))
+    && nameKey(existing.name) !== nameKey(englishName) && isPlaceholder(existing) ? existing.name : undefined;
+  // A main name that came from the catalog follows the catalog.
+  const own = existing && !replaced && !fromCatalog.has(nameKey(existing.name)) ? existing : undefined;
+  const name = own?.name ?? englishName;
   if (!name) return undefined;
-  const ownAliases = (existing?.altNames ?? []).filter((alias) => !fromCatalog.has(nameKey(alias)));
+  const ownAliases = [...(replaced ? [replaced] : []), ...(existing?.altNames ?? []).filter((alias) => !fromCatalog.has(nameKey(alias)))];
   const ownKeys = new Set([...(own ? [own.name] : []), ...ownAliases].map(nameKey));
   const catalogNames = distinctNames([...(own ? [] : [name]), ...names]).filter((item) => !ownKeys.has(nameKey(item)));
   const altNames = distinctNames([name, ...ownAliases, ...catalogNames]).slice(1);
