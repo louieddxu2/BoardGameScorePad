@@ -8,6 +8,17 @@ import { createTemplateFromOption } from '../../../utils/templateUtils';
 import type { RecentGameTemplateIdentity } from '../../../utils/recentTemplateResolution';
 import { ensureOfficialBoard } from '../../official-boards/officialBoards';
 import { useOfficialBoardsTranslation } from '../../../i18n/officialBoards';
+import { db } from '../../../db';
+
+/**
+ * The BGG ID the start panel matched to a board that has none, when the match is
+ * certain: one game by this name, already resolved. Built-in boards are left alone.
+ */
+export const matchedBggIdFor = async (template: GameTemplate, option: GameOption): Promise<string | undefined> => {
+  const bggId = option.bggId?.trim();
+  if (!bggId || template.bggId?.trim() || option.ambiguousName || option.nameMatchPending) return undefined;
+  return (await db.builtins.get(template.id)) ? undefined : bggId;
+};
 
 interface UseGameLauncherProps {
   allVisibleTemplates: GameTemplate[];
@@ -94,6 +105,15 @@ export const useGameLauncher = ({
 
         await onTemplateSave(templateToStart, { skipCloud: true });
       }
+    }
+
+    // An existing board without a BGG ID keeps the one the start panel matched by name.
+    if (templateToStart.id === option.templateId || resolvedPendingTemplate) {
+        const bggId = await matchedBggIdFor(templateToStart, option);
+        if (bggId) {
+            templateToStart = { ...templateToStart, bggId };
+            if (!injectedColumns?.length) await onTemplateSave(templateToStart);
+        }
     }
 
     // 如果是現有模板，但這次透過 AI 掃描注入了欄位

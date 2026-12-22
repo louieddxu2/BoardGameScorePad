@@ -40,6 +40,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'Score sheet images now label items with the module they belong to, and show the rate for lookup tables.' },
       { kind: 'improved', zh: '同組可選多個模組時，換掉其中一個，新的模組會留在原本的位置，項目不再整個重排。',
         en: 'In a group that uses several modules, a module you swap in takes the place of the one it replaces, and the items no longer reorder.' },
+      { kind: 'improved', zh: '自己的計分板沒有 BGG 編號時，如果遊戲名稱只對得上一款遊戲，開局時會自動補上它的 BGG 編號。',
+        en: 'When your own scoreboard has no BGG ID and its name matches exactly one game, starting a game fills in that game’s BGG ID.' },
       { kind: 'fixed', zh: '拖曳項目時只會移動拖動的那一列，其他項目不會被擠到別的位置。',
         en: 'Dragging an item now moves only that item, without shifting others elsewhere.' },
       { kind: 'fixed', zh: '修改內建計分板後，新局會沿用原計分板上次使用的模組。',
