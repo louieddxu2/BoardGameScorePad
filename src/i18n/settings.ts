@@ -1,12 +1,5 @@
 import { useTranslation } from './index';
 
-export const cloudDataSettingsCopy = {
-  label: '連結雲端資料庫(尚未完善暫時供手動啟用，未來會預設開啟)：',
-  description: '啟用後App會在需要時連結雲端資料庫取得資料，此功能不會傳遞你的資料出去。',
-  catalog: '下載雲端有的遊戲目錄與內建計分板(如果有的話)。',
-  rules: '自動查詢《玩錯的桌遊規則》網站裡記錄的規則。',
-};
-
 const translations = {
   'zh-TW': {
     settings: '設定', appearance: '介面色系',
@@ -20,6 +13,10 @@ const translations = {
     cloud_connected: '已連線', cloud_disconnected: '未連線', cloud_syncing: '處理中',
     external_data: '外部資料', catalog_import: 'BGG／GeekGroup 遊戲資料', bgstats_transfer: 'BG Stats 匯入／匯出',
     external_footer: '匯入 BGG 或 GeekGroup 匯出的 CSV 可擴充遊戲搜尋資料；BG Stats 可讀取 JSON 備份，或將遊戲紀錄匯出為 BG Stats 格式。',
+    cloud_data_opt_in: '連結雲端資料庫(尚未完善暫時供手動啟用，未來會預設開啟)：',
+    cloud_data_description: '啟用後App會在需要時連結雲端資料庫取得資料，此功能不會傳遞你的資料出去。',
+    cloud_data_catalog: '下載雲端有的遊戲目錄與內建計分板(如果有的話)。',
+    cloud_data_rules: '自動查詢《玩錯的桌遊規則》網站裡記錄的規則。',
     export_all: '匯出備份', import_all: '從備份還原',
     confirm_title: '覆蓋全部資料？',
     confirm_message: '匯入後，此裝置目前的資料與設定會被這份備份取代，無法復原。內建計分板不受影響。請先關閉其他開啟此網站的分頁。',
@@ -57,6 +54,10 @@ const translations = {
     cloud_connected: 'Connected', cloud_disconnected: 'Not connected', cloud_syncing: 'Working',
     external_data: 'External data', catalog_import: 'BGG / GeekGroup game data', bgstats_transfer: 'BG Stats import / export',
     external_footer: 'Import CSV exports from BGG or GeekGroup to expand game search. BG Stats reads a JSON backup or exports game records in BG Stats format.',
+    cloud_data_opt_in: 'Connect to the cloud database (still in development, off by default for now):',
+    cloud_data_description: 'When on, the app connects to the cloud database as needed to get data. It does not send your data.',
+    cloud_data_catalog: 'Downloads the game catalog and built-in scoreboards, where available.',
+    cloud_data_rules: 'Looks up rules recorded on a Chinese-language rules site.', // Shown only where the rules are (supportsRules).
     export_all: 'Export backup', import_all: 'Restore from backup',
     confirm_title: 'Replace all data?',
     confirm_message: 'Importing replaces the data and settings on this device with this backup. This cannot be undone. Built-in scoreboards are preserved. Close other tabs of this site first.',

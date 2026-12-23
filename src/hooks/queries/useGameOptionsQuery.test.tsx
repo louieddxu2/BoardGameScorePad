@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameTemplate, SavedListItem } from '../../types';
-import { LanguageProvider, useTranslation } from '../../i18n';
+import { LanguageProvider } from '../../i18n';
 import { setCloudDataEnabled } from '../../features/cloud-data/cloudDataPreference';
 import type { BggGameSummary } from '../../utils/extractDataSummaries';
 import { useGameOptionsQuery as useOptions } from './useGameOptionsQuery';
@@ -131,7 +131,7 @@ describe('useGameOptionsQuery', () => {
     expect(cloud?.officialBoardStatus).toBe('needs_download');
   });
 
-  it.each(['opt out', 'switch to English'] as const)('keeps local boards and hides cloud-only games and prompts when you %s', action => {
+  it('keeps local boards and hides cloud-only games and prompts when you opt out', () => {
     fixtures.officialCatalog = [
       { id: 'Built-in-Local', bggId: '1', lang: 'zh-TW', name: 'Local Board', version: 1, bundled: true, updatedAt: 1 },
       { id: 'Built-in-Cloud', bggId: '2', lang: 'zh-TW', name: 'Cloud Board', version: 1, bundled: false, updatedAt: 1 },
@@ -139,23 +139,29 @@ describe('useGameOptionsQuery', () => {
     fixtures.systemTemplates = [{ id: 'Built-in-Local', name: 'Local Board', bggId: '1', columns: [], createdAt: 1 }];
     const pinnedIds: string[] = [];
     localStorage.setItem('app_language', 'zh-TW');
-    const { result } = renderHook(() => ({
-      ...useGameOptionsQuery('', pinnedIds),
-      setLanguage: useTranslation().setLanguage,
-    }), { wrapper: LanguageProvider });
+    const { result } = renderHook(() => useGameOptionsQuery('', pinnedIds), { wrapper: LanguageProvider });
     const local = () => result.current.gameOptions.find(o => o.templateId === 'Built-in-Local');
 
     expect(local()?.officialBoardStatus).toBe('update_available');
     expect(result.current.gameOptions.some(o => o.templateId === 'Built-in-Cloud')).toBe(true);
 
-    act(() => {
-      if (action === 'opt out') setCloudDataEnabled(false);
-      else result.current.setLanguage('en');
-    });
+    act(() => setCloudDataEnabled(false));
     expect(result.current.gameOptionsLoaded).toBe(true);
     expect(local()).toBeDefined();
     expect(local()?.officialBoardStatus).toBeUndefined();
     expect(result.current.gameOptions.some(o => o.templateId === 'Built-in-Cloud')).toBe(false);
+  });
+
+  it('lists catalog games in English but only offers English cloud boards', () => {
+    fixtures.officialCatalog = [
+      { id: 'Built-in-Cloud', bggId: '2', lang: 'zh-TW', name: '雲端', enName: 'Cloud Game', version: 1, bundled: false, updatedAt: 1 },
+      { id: 'Built-in-EN-Cloud', bggId: '3', lang: 'en', name: 'English Board', version: 1, bundled: false, updatedAt: 1 },
+    ];
+    localStorage.setItem('app_language', 'en');
+    const { result } = renderHook(() => useGameOptionsQuery('', []), { wrapper: LanguageProvider });
+    const option = (bggId: string) => result.current.gameOptions.find(o => o.bggId === bggId);
+    expect(option('2')).toMatchObject({ displayName: 'Cloud Game', templateId: undefined });
+    expect(option('3')).toMatchObject({ templateId: 'Built-in-EN-Cloud', officialBoardStatus: 'needs_download' });
   });
 
   it('finds official boards by aliases from the official catalog without a local BGG dictionary', () => {

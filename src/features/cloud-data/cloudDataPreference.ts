@@ -1,18 +1,13 @@
-import { useContext, useSyncExternalStore } from 'react';
-import { LanguageContext } from '../../i18n';
+import { useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'app_cloud_data_enabled';
 const CHANGE_EVENT = 'app-cloud-data-changed';
 
-export const supportsCloudData = (language: string): boolean => language === 'zh-TW';
-
-const readOptIn = (): boolean => {
+/** Whether this device opted in to reading the cloud database, in any interface language. */
+export const isCloudDataEnabled = (): boolean => {
   try { return localStorage.getItem(STORAGE_KEY) === 'true'; }
   catch { return false; }
 };
-
-// The document language belongs to this tab, even if another tab changes the saved language.
-export const isCloudDataEnabled = (): boolean => supportsCloudData(document.documentElement.lang) && readOptIn();
 
 export const setCloudDataEnabled = (enabled: boolean): void => {
   try { localStorage.setItem(STORAGE_KEY, String(enabled)); }
@@ -32,8 +27,4 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
-export const useCloudDataEnabled = () => {
-  const language = useContext(LanguageContext)?.language ?? document.documentElement.lang;
-  const optedIn = useSyncExternalStore(subscribe, readOptIn);
-  return supportsCloudData(language) && optedIn;
-};
+export const useCloudDataEnabled = () => useSyncExternalStore(subscribe, isCloudDataEnabled);

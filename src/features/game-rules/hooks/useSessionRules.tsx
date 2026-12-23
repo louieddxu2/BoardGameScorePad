@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from '../../../i18n';
 import { useCloudDataEnabled } from '../../cloud-data/cloudDataPreference';
+import { supportsRules } from '../rulesApi';
 import { useGameRules, useRuleSummary } from './useGameRuleData';
 import RulesEntryButton from '../components/RulesEntryButton';
 import RulesDrawer from '../components/RulesDrawer';
@@ -9,7 +11,8 @@ import RulesDrawer from '../components/RulesDrawer';
  * are written in Chinese) and only when the game's BGG ID leads to at least one rule.
  */
 export const useSessionRules = (bggId: string | undefined) => {
-  const canShowRules = useCloudDataEnabled();
+  const { language } = useTranslation();
+  const canShowRules = useCloudDataEnabled() && supportsRules(language);
   const summary = useRuleSummary(bggId, canShowRules);
   const [isOpen, setIsOpen] = useState(false);
   const state = useGameRules(summary, isOpen);

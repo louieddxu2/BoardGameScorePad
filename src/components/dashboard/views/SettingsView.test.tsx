@@ -44,7 +44,7 @@ function SettingsWithLivePreferences() {
     onOpenBgStats={mocks.openBgStats} onOpenGameCatalogImport={mocks.openCatalog} />;
 }
 
-it('only shows the cloud opt-in in Traditional Chinese and remembers the checkbox on this device', () => {
+it('shows the cloud opt-in in both languages, rules only in Traditional Chinese, and remembers the checkbox on this device', () => {
   const view = renderSettings(undefined, 'zh-TW');
   const name = '連結雲端資料庫(尚未完善暫時供手動啟用，未來會預設開啟)：';
   const checkbox = screen.getByRole('checkbox', { name });
@@ -60,7 +60,8 @@ it('only shows the cloud opt-in in Traditional Chinese and remembers the checkbo
     view.unmount();
 
     const english = renderSettings();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /^Connect to the cloud database/ })).toBeChecked();
+    expect(screen.queryByText(/rules site/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /BGG \/ GeekGroup game data/ })).toBeVisible();
     english.unmount();
 
@@ -297,7 +298,7 @@ it('shows release status and notes in the reader language with earlier updates c
   const visibleNote = latest.items.find(item => item.en);
   expect(screen.getByText(visibleNote!.en!)).toBeVisible();
   expect(screen.queryByText(latest.items[0].zh)).toBeNull();
-  expect(screen.queryByText(/connect to the cloud database|cloud built-in scoreboard|rule mistakes site/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/cloud built-in scoreboard|rule mistakes site/i)).not.toBeInTheDocument();
   const earlier = screen.getByText('Earlier updates').closest('details')!;
   expect(earlier).not.toHaveAttribute('open');
   const previousEnglishNote = previous.items.find(item => item.en);

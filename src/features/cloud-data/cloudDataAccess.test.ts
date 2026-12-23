@@ -17,7 +17,7 @@ it.each([
   ['scoreboard version', () => fetchOfficialTemplate('Built-in-Catan', 1), '/api/official/template/Built-in-Catan?version=1'],
   ['rules summary', () => fetchRuleSummary('13'), '/api/rules/summary?bggId=13'],
   ['game rules', () => fetchGameRules('catan'), '/api/rules/game?gameId=catan'],
-] as const)('only requests the %s when opted in with the Traditional Chinese interface', async (_label, read, expectedPath) => {
+] as const)('only requests the %s when opted in, and rules only in Traditional Chinese', async (label, read, expectedPath) => {
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ rules: null, summary: null }));
 
   await expect(read()).rejects.toMatchObject({ code: 'cloud_data_disabled' });
@@ -37,11 +37,14 @@ it.each([
   expect(request.body).toBeNull();
 
   document.documentElement.lang = 'en';
-  await expect(read()).rejects.toMatchObject({ code: 'cloud_data_disabled' });
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const isRules = label.includes('rules');
+  if (isRules) await expect(read()).rejects.toMatchObject({ code: 'cloud_data_disabled' });
+  else await read();
+  const requests = isRules ? 1 : 2;
+  expect(fetchMock).toHaveBeenCalledTimes(requests);
 
   document.documentElement.lang = 'zh-TW';
   setCloudDataEnabled(false);
   await expect(read()).rejects.toMatchObject({ code: 'cloud_data_disabled' });
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(requests);
 });

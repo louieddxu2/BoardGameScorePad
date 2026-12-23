@@ -7,6 +7,9 @@ import { CLOUD_SHARE_BASE_URL } from '../../services/cloudClient';
 import { isCloudDataEnabled } from '../cloud-data/cloudDataPreference';
 import type { GameRules, RuleSummary } from './types';
 
+/** The rules are written in Chinese, so they are neither shown nor requested in other languages. */
+export const supportsRules = (language: string): boolean => language === 'zh-TW';
+
 const REQUEST_TIMEOUT_MS = 15000;
 
 /** Same formats the cloud and the rules site accept; anything else is never sent. */
@@ -20,7 +23,8 @@ export class RulesApiError extends Error {
 }
 
 const request = async <T>(path: string): Promise<T> => {
-  if (!isCloudDataEnabled()) throw new RulesApiError('cloud_data_disabled', 0);
+  // The document language belongs to this tab, even if another tab changes the saved language.
+  if (!isCloudDataEnabled() || !supportsRules(document.documentElement.lang)) throw new RulesApiError('cloud_data_disabled', 0);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {

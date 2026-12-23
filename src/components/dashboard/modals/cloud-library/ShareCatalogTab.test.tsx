@@ -36,7 +36,7 @@ describe('ShareCatalogTab', () => {
   });
   afterEach(() => vi.clearAllMocks());
 
-  it('shows the official tab only in Traditional Chinese and keeps shared scoreboards accessible', async () => {
+  it('shows the official tab in both languages and keeps shared scoreboards accessible', async () => {
     const library = (language: Language) => (
       <LanguageContext.Provider value={{ language, setLanguage: vi.fn() }}>
         <CloudLibraryModal isOpen userTemplates={[]} onImport={vi.fn()} onClose={vi.fn()} />
@@ -47,8 +47,8 @@ describe('ShareCatalogTab', () => {
     expect(screen.getByText('official_cloud_data_disabled')).toBeVisible();
 
     rerender(library('en'));
-    expect(screen.queryByRole('button', { name: 'official_tab_official' })).not.toBeInTheDocument();
-    expect(screen.queryByText('official_cloud_data_disabled')).not.toBeInTheDocument();
+    expect(screen.getByText('official_cloud_data_disabled')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'official_tab_share' }));
     expect(await screen.findByText('Cascadia')).toBeVisible();
   });
 
