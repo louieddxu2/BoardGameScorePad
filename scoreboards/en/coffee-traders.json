@@ -6,18 +6,18 @@
   "columns": [
     {
       "id": "input_colombia",
-      "name": "Colombia Coop\n(Tokens)",
+      "name": "Colombia",
       "color": "#10b981",
       "isScoring": false,
       "formula": "a1",
       "inputType": "keypad",
-      "unit": "",
+      "unit": "tokens",
       "rounding": "none",
       "displayMode": "row"
     },
     {
       "id": "score_colombia",
-      "name": "Colombia Coop\n(Score)",
+      "name": "Colombia\nScore",
       "color": "#10b981",
       "isScoring": true,
       "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
@@ -127,17 +127,17 @@
       "variableMap": {
         "x1": {
           "id": "input_colombia",
-          "name": "Colombia Coop\n(Tokens)",
+          "name": "Colombia",
           "mode": "rank_player"
         },
         "x2": {
           "id": "input_colombia",
-          "name": "Colombia Coop\n(Tokens)",
+          "name": "Colombia",
           "mode": "tie_count"
         },
         "x3": {
           "id": "input_colombia",
-          "name": "Colombia Coop\n(Tokens)",
+          "name": "Colombia",
           "mode": "value"
         },
         "x4": {
@@ -149,18 +149,18 @@
     },
     {
       "id": "input_brazil",
-      "name": "Brazil Coop\n(Tokens)",
+      "name": "Brazil",
       "color": "#facc15",
       "isScoring": false,
       "formula": "a1",
       "inputType": "keypad",
-      "unit": "",
+      "unit": "tokens",
       "rounding": "none",
       "displayMode": "row"
     },
     {
       "id": "score_brazil",
-      "name": "Brazil Coop\n(Score)",
+      "name": "Brazil\nScore",
       "color": "#facc15",
       "isScoring": true,
       "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
@@ -270,17 +270,17 @@
       "variableMap": {
         "x1": {
           "id": "input_brazil",
-          "name": "Brazil Coop\n(Tokens)",
+          "name": "Brazil",
           "mode": "rank_player"
         },
         "x2": {
           "id": "input_brazil",
-          "name": "Brazil Coop\n(Tokens)",
+          "name": "Brazil",
           "mode": "tie_count"
         },
         "x3": {
           "id": "input_brazil",
-          "name": "Brazil Coop\n(Tokens)",
+          "name": "Brazil",
           "mode": "value"
         },
         "x4": {
@@ -292,18 +292,18 @@
     },
     {
       "id": "input_guatemala",
-      "name": "Guatemala Coop\n(Tokens)",
+      "name": "Guatemala",
       "color": "#3b82f6",
       "isScoring": false,
       "formula": "a1",
       "inputType": "keypad",
-      "unit": "",
+      "unit": "tokens",
       "rounding": "none",
       "displayMode": "row"
     },
     {
       "id": "score_guatemala",
-      "name": "Guatemala Coop\n(Score)",
+      "name": "Guatemala\nScore",
       "color": "#3b82f6",
       "isScoring": true,
       "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
@@ -413,17 +413,17 @@
       "variableMap": {
         "x1": {
           "id": "input_guatemala",
-          "name": "Guatemala Coop\n(Tokens)",
+          "name": "Guatemala",
           "mode": "rank_player"
         },
         "x2": {
           "id": "input_guatemala",
-          "name": "Guatemala Coop\n(Tokens)",
+          "name": "Guatemala",
           "mode": "tie_count"
         },
         "x3": {
           "id": "input_guatemala",
-          "name": "Guatemala Coop\n(Tokens)",
+          "name": "Guatemala",
           "mode": "value"
         },
         "x4": {
@@ -435,18 +435,18 @@
     },
     {
       "id": "input_sumatra",
-      "name": "Sumatra Coop\n(Tokens)",
+      "name": "Sumatra",
       "color": "#f97316",
       "isScoring": false,
       "formula": "a1",
       "inputType": "keypad",
-      "unit": "",
+      "unit": "tokens",
       "rounding": "none",
       "displayMode": "row"
     },
     {
       "id": "score_sumatra",
-      "name": "Sumatra Coop\n(Score)",
+      "name": "Sumatra\nScore",
       "color": "#f97316",
       "isScoring": true,
       "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
@@ -556,17 +556,17 @@
       "variableMap": {
         "x1": {
           "id": "input_sumatra",
-          "name": "Sumatra Coop\n(Tokens)",
+          "name": "Sumatra",
           "mode": "rank_player"
         },
         "x2": {
           "id": "input_sumatra",
-          "name": "Sumatra Coop\n(Tokens)",
+          "name": "Sumatra",
           "mode": "tie_count"
         },
         "x3": {
           "id": "input_sumatra",
-          "name": "Sumatra Coop\n(Tokens)",
+          "name": "Sumatra",
           "mode": "value"
         },
         "x4": {
@@ -578,18 +578,18 @@
     },
     {
       "id": "input_ethiopia",
-      "name": "Ethiopia Coop\n(Tokens)",
+      "name": "Ethiopia",
       "color": "#ef4444",
       "isScoring": false,
       "formula": "a1",
       "inputType": "keypad",
-      "unit": "",
+      "unit": "tokens",
       "rounding": "none",
       "displayMode": "row"
     },
     {
       "id": "score_ethiopia",
-      "name": "Ethiopia Coop\n(Score)",
+      "name": "Ethiopia\nScore",
       "color": "#ef4444",
       "isScoring": true,
       "formula": "f1(x1×100+x2×10+x4)×f2(x3)",
@@ -699,17 +699,17 @@
       "variableMap": {
         "x1": {
           "id": "input_ethiopia",
-          "name": "Ethiopia Coop\n(Tokens)",
+          "name": "Ethiopia",
           "mode": "rank_player"
         },
         "x2": {
           "id": "input_ethiopia",
-          "name": "Ethiopia Coop\n(Tokens)",
+          "name": "Ethiopia",
           "mode": "tie_count"
         },
         "x3": {
           "id": "input_ethiopia",
-          "name": "Ethiopia Coop\n(Tokens)",
+          "name": "Ethiopia",
           "mode": "value"
         },
         "x4": {
@@ -721,7 +721,7 @@
     },
     {
       "id": "coffee_bars",
-      "name": "Coffee Bars\n(Total VP)",
+      "name": "Coffee Bars",
       "color": "#a16207",
       "isScoring": true,
       "formula": "a1+next",
