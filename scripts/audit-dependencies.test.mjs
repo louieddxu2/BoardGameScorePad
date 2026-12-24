@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAuditReport } from './audit-dependencies.mjs';
+import { evaluateAuditReport as evaluate } from './audit-dependencies.mjs';
 
 const knownUrl = 'https://github.com/advisories/GHSA-vfj7-8cjw-p6xm';
 const selectorUrl = 'https://github.com/advisories/GHSA-rj75-hqrm-r3gf';
+const picomatchUrl = 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf';
+// Sample exceptions, so these tests do not depend on which ones are in force.
+const exceptions = [
+  { package: 'braces', version: '3.0.3', severity: 'high', url: knownUrl, expiresAt: '2026-11-03T00:00:00.000Z' },
+  { package: 'postcss-selector-parser', version: '6.1.4', severity: 'moderate', url: selectorUrl, expiresAt: '2026-11-03T00:00:00.000Z' },
+  { package: 'picomatch', versions: ['2.3.2', '4.0.7'], severity: 'high', url: picomatchUrl, expiresAt: '2026-12-18T00:00:00.000Z' },
+];
+const evaluateAuditReport = (report, lockfile, now) => evaluate(report, lockfile, now, exceptions);
 const withinException = new Date('2026-10-06T00:00:00Z');
 const fixture = () => {
   const via = {
@@ -88,7 +96,7 @@ describe('reviewed build dependency audit exceptions', () => {
   });
 
   it('accepts every reviewed picomatch version and blocks other copies', () => {
-    const url = 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf';
+    const url = picomatchUrl;
     const nodes = ['node_modules/picomatch', 'node_modules/vite/node_modules/picomatch'];
     const report = { auditReportVersion: 2, vulnerabilities: {
       picomatch: { name: 'picomatch', severity: 'high', nodes,

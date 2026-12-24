@@ -6,37 +6,10 @@ const severityRank = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
 // Reviewed risk acceptances, NOT vulnerability fixes or a blanket dev exemption.
 // Keep Tailwind 3 for older mobile browsers. Reassess by each fixed expiry; never
 // extend dates automatically. New advisories, versions or runtime use must fail.
-const reviewedExceptions = [
-  {
-    package: 'braces',
-    version: '3.0.3',
-    severity: 'high',
-    url: 'https://github.com/advisories/GHSA-vfj7-8cjw-p6xm',
-    expiresAt: '2026-11-03T00:00:00.000Z',
-    reason: 'Only fixed build/watch globs are processed; no patched version is available.',
-  },
-  {
-    package: 'postcss-selector-parser',
-    version: '6.1.4',
-    severity: 'moderate',
-    url: 'https://github.com/advisories/GHSA-rj75-hqrm-r3gf',
-    expiresAt: '2026-11-03T00:00:00.000Z',
-    // The advisory explicitly excludes trusted build-time sources. Tailwind 3
-    // and postcss-nested require parser 6; do not force a major-version override.
-    reason: 'Only trusted repository CSS is parsed during builds; no untrusted request input.',
-  },
-  {
-    package: 'picomatch',
-    // Tailwind 3 tooling uses 2.x; Vite, Vitest and tinyglobby use 4.x.
-    versions: ['2.3.2', '4.0.7'],
-    severity: 'high',
-    url: 'https://github.com/advisories/GHSA-fc5q-39xc-vjpf',
-    expiresAt: '2026-12-18T00:00:00.000Z',
-    reason: 'Only fixed repository build/test globs are matched; no patched version is available.',
-  },
-];
+// Each entry: { package, version or versions, severity, url, expiresAt, reason }.
+const reviewedExceptions = [];
 const reviewedVersions = exception => exception.versions ?? [exception.version];
-export function evaluateAuditReport(report, lockfile, now = new Date()) {
+export function evaluateAuditReport(report, lockfile, now = new Date(), exceptions = reviewedExceptions) {
   if (report?.error || report?.auditReportVersion !== 2
     || !report.vulnerabilities || typeof report.vulnerabilities !== 'object'
     || Array.isArray(report.vulnerabilities) || !lockfile?.packages
@@ -67,7 +40,7 @@ export function evaluateAuditReport(report, lockfile, now = new Date()) {
     });
   };
 
-  const isAccepted = ({ advisory, vulnerability }) => reviewedExceptions.some(exception =>
+  const isAccepted = ({ advisory, vulnerability }) => exceptions.some(exception =>
     now.getTime() < Date.parse(exception.expiresAt)
     && advisory.url === exception.url
     && advisory.name === exception.package
@@ -96,7 +69,7 @@ export function evaluateAuditReport(report, lockfile, now = new Date()) {
     }
   }
   return { blocking, acceptedPackages,
-    acceptedAdvisories: reviewedExceptions.filter(exception => acceptedPackages.includes(exception.package)) };
+    acceptedAdvisories: exceptions.filter(exception => acceptedPackages.includes(exception.package)) };
 }
 
 function main() {
