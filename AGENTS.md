@@ -19,7 +19,7 @@
 # Releasing to main
 
 1. Run `npm run sync:builtins` to copy newer bundled official scoreboards from the cloud into the app; it also raises `CURRENT_BUILTIN_VERSION`. If it reports that the content packs are out of date, ask the owner to press "Rebuild official catalog snapshot" in the admin card, then rerun; hand edits are not a way around that stop. Review its report and `git diff --stat`; open a single board only to investigate a problem. If anything changed, run the type-check and core tests and commit it separately.
-2. Set the release date on the first release-notes entry and commit.
+2. Reread the first release-notes entry as a whole, condense it by the rules below, set its release date and commit.
 3. Local `main` is the record of what was released, so it moves first: check `git merge-base --is-ancestor main V3test`, run `git branch -f main V3test`, then `git push origin main`.
 
 # Release Notes
@@ -28,7 +28,8 @@ Shown to users in Settings → About. A reader should see at a glance what is di
 
 - One entry per release to `main`, compared with the previous release (use the `main` reflog for fast-forwards). Fixes to a feature that has not been released yet belong to that feature's item. Internal-only work gets no item, and a release with nothing else gets no entry.
 - `new`: something users could not do before. `improved`: existing behavior changed, including a feature that moved. `fixed`: wrong behavior corrected.
-- One item per change, in one or two plain sentences: name the feature or game, say what happens now, and include a condition only when it changes what users should expect (an action they must take, data being replaced).
+- Write only what a user would notice and understand without knowing how the app works; leave out small adjustments and fixes that need explaining. Merge related changes into one item.
+- One short sentence per item: name the feature or game and say what happens now. Add a condition only when users must act or their data is replaced.
 - State the specific behavior; leave out anything the evidence does not support. Historical dates, version names and counts come from that release itself.
 - Write zh-TW and en naturally, with the same meaning, scope and certainty. Correct published entries only on evidence.
 
