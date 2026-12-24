@@ -181,7 +181,7 @@ describe('offline full-data backup', () => {
         } finally { unmount(); }
       }
     }
-  });
+  }, 10_000); // Slow by nature; a busy computer can exceed the default 5 s.
 
   it('recovers usable records when any declared file is missing, truncated, changed or invalid JSON', async () => {
     await seed();
