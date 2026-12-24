@@ -56,7 +56,8 @@
       ],
       "unit": "",
       "rounding": "none",
-      "buttonGridColumns": 2
+      "buttonGridColumns": 2,
+      "displayMode": "row"
     },
     {
       "id": "e4746736-8676-415f-83f0-28c345c5916c",
@@ -111,7 +112,8 @@
       ],
       "unit": "",
       "rounding": "none",
-      "buttonGridColumns": 2
+      "buttonGridColumns": 2,
+      "displayMode": "row"
     },
     {
       "id": "06590d32-0f22-4c8d-98d6-70858396ab21",
@@ -166,7 +168,8 @@
       ],
       "unit": "",
       "rounding": "none",
-      "buttonGridColumns": 2
+      "buttonGridColumns": 2,
+      "displayMode": "row"
     },
     {
       "id": "0878de6d-bac3-40c9-aae0-0862c3e68b93",
@@ -221,7 +224,8 @@
       ],
       "unit": "",
       "rounding": "none",
-      "buttonGridColumns": 2
+      "buttonGridColumns": 2,
+      "displayMode": "row"
     },
     {
       "id": "eceb94ed-5f35-4889-8c2d-601b57b52abb",
@@ -276,7 +280,8 @@
       ],
       "unit": "",
       "rounding": "none",
-      "buttonGridColumns": 2
+      "buttonGridColumns": 2,
+      "displayMode": "row"
     },
     {
       "id": "56ea1ff2-0c24-42bb-97a6-196194b97877",
@@ -334,16 +339,19 @@
       ],
       "unit": "片",
       "rounding": "none",
-      "buttonGridColumns": 2
+      "buttonGridColumns": 2,
+      "displayMode": "row"
     },
     {
       "id": "e4f90ffa-4f14-44eb-aac6-a5de0c3d0bde",
-      "name": " 個人課題卡",
+      "name": "個人課題卡",
       "isScoring": true,
       "formula": "a1+next",
       "inputType": "keypad",
       "unit": "分",
-      "rounding": "none"
+      "rounding": "none",
+      "displayMode": "row",
+      "isAuto": false
     },
     {
       "id": "178cea31-7df3-4424-b02c-53ce2c11889e",
@@ -352,7 +360,8 @@
       "formula": "a1+next",
       "inputType": "keypad",
       "unit": "分",
-      "rounding": "none"
+      "rounding": "none",
+      "displayMode": "row"
     },
     {
       "id": "49478095-cc88-4430-ac64-812bd6bcf8fe",
@@ -364,7 +373,8 @@
       },
       "inputType": "keypad",
       "unit": "組",
-      "rounding": "none"
+      "rounding": "none",
+      "displayMode": "row"
     },
     {
       "id": "e8d503fb-5b10-4249-bc43-b51cda0ed474",
@@ -373,7 +383,8 @@
       "formula": "a1",
       "inputType": "keypad",
       "unit": "分",
-      "rounding": "none"
+      "rounding": "none",
+      "displayMode": "row"
     },
     {
       "id": "2172826d-00b5-48f7-8931-dff0e2c78e25",
@@ -385,7 +396,8 @@
       },
       "inputType": "keypad",
       "unit": "隻",
-      "rounding": "none"
+      "rounding": "none",
+      "displayMode": "row"
     },
     {
       "id": "4145aa86-361d-4756-a1da-688fb69fd42c",
@@ -397,7 +409,8 @@
       },
       "inputType": "keypad",
       "unit": "間",
-      "rounding": "none"
+      "rounding": "none",
+      "displayMode": "row"
     }
   ],
   "scoreboardModes": {
@@ -416,14 +429,14 @@
           "id": "sister1",
           "name": "妹妹\n第1色",
           "isScoring": true,
-          "inputType": "keypad",
-          "unit": "隻",
-          "rounding": "none",
-          "displayMode": "row",
           "formula": "a1×c1",
           "constants": {
             "c1": 5
-          }
+          },
+          "inputType": "keypad",
+          "unit": "隻",
+          "rounding": "none",
+          "displayMode": "row"
         }
       },
       {
@@ -434,14 +447,14 @@
           "id": "sister2",
           "name": "妹妹\n第2色",
           "isScoring": true,
-          "inputType": "keypad",
-          "unit": "隻",
-          "rounding": "none",
-          "displayMode": "row",
           "formula": "a1×c1",
           "constants": {
             "c1": 4
-          }
+          },
+          "inputType": "keypad",
+          "unit": "隻",
+          "rounding": "none",
+          "displayMode": "row"
         }
       },
       {
@@ -452,14 +465,14 @@
           "id": "sister3",
           "name": "妹妹\n第3色",
           "isScoring": true,
-          "inputType": "keypad",
-          "unit": "隻",
-          "rounding": "none",
-          "displayMode": "row",
           "formula": "a1×c1",
           "constants": {
             "c1": 3
-          }
+          },
+          "inputType": "keypad",
+          "unit": "隻",
+          "rounding": "none",
+          "displayMode": "row"
         }
       },
       {
@@ -470,14 +483,14 @@
           "id": "sister4",
           "name": "妹妹\n第4色",
           "isScoring": true,
-          "inputType": "keypad",
-          "unit": "隻",
-          "rounding": "none",
-          "displayMode": "row",
           "formula": "a1×c1",
           "constants": {
             "c1": 2
-          }
+          },
+          "inputType": "keypad",
+          "unit": "隻",
+          "rounding": "none",
+          "displayMode": "row"
         }
       },
       {
@@ -488,14 +501,14 @@
           "id": "sister5",
           "name": "妹妹\n第5色",
           "isScoring": true,
-          "inputType": "keypad",
-          "unit": "隻",
-          "rounding": "none",
-          "displayMode": "row",
           "formula": "a1×c1",
           "constants": {
             "c1": 1
-          }
+          },
+          "inputType": "keypad",
+          "unit": "隻",
+          "rounding": "none",
+          "displayMode": "row"
         }
       }
     ],
@@ -518,5 +531,7 @@
       "sister4",
       "sister5"
     ]
-  }
+  },
+  "supportedColors": [],
+  "defaultScoringRule": "HIGHEST_WINS"
 }

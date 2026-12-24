@@ -86,7 +86,9 @@ describe('Traditional Chinese grouped scoreboards', () => {
 
     it.each([['281259', cats], ['312484', arnak]] as const)('only adds items to the built-in board %s', (bggId, board) => {
         const original = migrateTemplate(DEFAULT_TEMPLATES.find(t => t.bggId === bggId)!);
-        expect(active(board).columns).toEqual(original.columns);
+        // Saving in the editor may trim a name or write isAuto: false; neither changes an item.
+        const items = (template: GameTemplate) => template.columns.map(c => ({ ...c, name: c.name.trim(), isAuto: !!c.isAuto }));
+        expect(items(active(board))).toEqual(items(original));
     });
 
     it('scores the solo sister in her own column', () => {
