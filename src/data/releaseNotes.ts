@@ -22,6 +22,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2026-12-25',
     items: [
       { kind: 'new', zh: '單人遊玩可以加入虛擬對手，一起比勝負。',
         en: 'Add virtual opponents to solo games and play to beat their scores.' },
