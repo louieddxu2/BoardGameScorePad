@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { popupLayer } from '../utils/layers';
 
 /**
  * 追蹤目前開啟的 modal ID 堆疊。
@@ -211,7 +212,7 @@ export const useModalBackHandler = (
 
   return {
     order,
-    zIndex: isOpen ? (order > 0 ? 100 + (order * 10) : 101) : 0,
+    zIndex: isOpen ? popupLayer(order) : 0,
     triggerClose
   };
 };

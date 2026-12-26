@@ -2,6 +2,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useCommonTranslation } from '../../i18n/common';
+import { LAYERS } from '../../utils/layers';
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -13,7 +14,6 @@ interface ConfirmationModalProps {
   onCancel: () => void;
   isDangerous?: boolean;
   hideCancel?: boolean;
-  zIndexClass?: string; // New prop for custom z-index
 }
 
 const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
@@ -26,7 +26,6 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   onCancel,
   isDangerous = false,
   hideCancel = false,
-  zIndexClass = "z-[110]", // [Fixed] Bumped from z-[60] to z-[110]
 }) => {
   const { t } = useCommonTranslation();
 
@@ -38,7 +37,8 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
   return (
     <div
-      className={`safe-area-screen-padding-6 fixed inset-0 ${zIndexClass} bg-modal-backdrop/60 backdrop-blur-sm flex items-center justify-center p-6 animate-in fade-in duration-200`}
+      className="safe-area-screen-padding-6 fixed inset-0 bg-modal-backdrop/60 backdrop-blur-sm flex items-center justify-center p-6 animate-in fade-in duration-200"
+      style={{ zIndex: LAYERS.confirm }}
       onClick={(e) => {
         // Allow clicking backdrop to cancel
         if (e.target === e.currentTarget) onCancel();

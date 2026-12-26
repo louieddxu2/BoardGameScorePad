@@ -7,7 +7,7 @@ import { useModalBackHandler } from './useModalBackHandler';
  * [Precautions for Global Confirmation Service]
  * 1. PWA Back Button: Must use `useModalBackHandler` to hook into browser history.
  *    Failure to do so will cause the app to close or history to break on mobile back press.
- * 2. Z-Index Layering: Must use `z-[110]` to appear ABOVE the Inspector (`z-[100]`).
+ * 2. Layering: `LAYERS.confirm` keeps it above every popup, whichever one asked.
  * 3. Atomic Updates: Ensure only one confirmation can be active at a time to prevent stack issues.
  */
 
@@ -86,7 +86,6 @@ export const ConfirmationProvider: React.FC<{ children: ReactNode }> = ({ childr
           cancelText={modalState.options.cancelText}
           isDangerous={modalState.options.isDangerous}
           hideCancel={modalState.options.hideCancel}
-          zIndexClass="z-[110]" // [Precaution] Must be above Inspector (z-100)
           onConfirm={() => handleClose(true)}
           onCancel={() => handleClose(false)}
         />
