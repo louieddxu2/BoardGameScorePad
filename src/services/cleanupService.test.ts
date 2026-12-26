@@ -114,10 +114,29 @@ describe('cleanupService.cleanupDisposableTemplate', () => {
         expect(db.templates.delete).not.toHaveBeenCalled();
     });
 
-    it('removes an unpinned simple template', async () => {
+    it.each([
+        ['custom colors', { supportedColors: ['#238564'] }],
+        ['a local image', { imageId: 'local-photo' }],
+        ['a cloud image', { cloudImageId: 'drive-photo' }],
+        ['an image awaiting download', { hasImage: true }],
+    ] as const)('preserves an unpinned board with no scoring rows but %s', async (_, customization) => {
+        const template = {
+            id: 'custom', name: 'Orchard', bggId: '123', createdAt: 1, columns: [], ...customization,
+        };
+        vi.mocked(db.templates.get).mockResolvedValue(template);
+
+        await cleanupService.cleanupDisposableTemplate(template.id, []);
+
+        expect(db.templates.delete).not.toHaveBeenCalled();
+        expect(db.templatePrefs.delete).not.toHaveBeenCalled();
+        expect(googleDriveService.softDeleteFolder).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, '123'])('removes an unpinned simple template with BGG ID %s', async (bggId) => {
         const template = {
             id: 'tpl_unpinned_simple',
             name: 'Unpinned Simple Game',
+            bggId,
             columns: [],
             createdAt: 1,
         };
