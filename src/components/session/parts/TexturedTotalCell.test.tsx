@@ -83,7 +83,7 @@ it('protects white total-input preview ink using the shared theme policy and pre
   }
 });
 
-it('keeps the total-input preview inside the session screen, below its input panel and popups', () => {
+it('keeps the total-input preview inside the session screen, between the score grid and the header', () => {
   const view = (isActive: boolean) => <LanguageProvider><div data-session-surface="true"><TexturedTotalCell
     player={player} playerIndex={0} isWinner={false} hasMultiplePlayers={false}
     baseImage="" isActive={isActive} previewValue="42"
@@ -93,7 +93,7 @@ it('keeps the total-input preview inside the session screen, below its input pan
 
   const preview = document.querySelector('[data-total-preview]')!;
   expect(preview.parentElement).toBe(container.querySelector('[data-session-surface]'));
-  const layer = Number(/z-\[(\d+)\]/.exec(preview.className)![1]);
-  expect(layer).toBeGreaterThan(30);
-  expect(layer).toBeLessThan(50);
+  const layer = Number(/\bz-(\d+)\b/.exec(preview.className)![1]);
+  expect(layer).toBeGreaterThan(0);
+  expect(layer).toBeLessThan(20);
 });

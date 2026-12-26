@@ -55,13 +55,13 @@ const FloatingBubble: React.FC<{
         return () => cancelAnimationFrame(frameId);
     }, [anchorRef]);
 
-    // Popups live inside the session screen, so the bubble joins them there: above the totals bar
-    // (z-30), below the input panel (z-50) and every popup. On the page body it would cover them all.
+    // Popups live inside the session screen, so the bubble joins them there: above the score grid
+    // (z-0), below the header with its share menu (z-20) and every popup. On the page body it would cover them all.
     return createPortal(
         <div
             ref={bubbleRef}
             data-total-preview="true"
-            className="fixed top-0 left-0 z-[45] pointer-events-none will-change-transform flex flex-col items-start"
+            className="fixed top-0 left-0 z-10 pointer-events-none will-change-transform flex flex-col items-start"
             style={{ 
                 transform: 'translate3d(-1000px, -1000px, 0)',
                 transition: 'opacity 0.1s' 
