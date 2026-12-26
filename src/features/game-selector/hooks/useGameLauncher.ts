@@ -10,13 +10,18 @@ import { ensureOfficialBoard } from '../../official-boards/officialBoards';
 import { useOfficialBoardsTranslation } from '../../../i18n/officialBoards';
 import { db } from '../../../db';
 
+const bggIdToFill = (template: GameTemplate, option: GameOption) =>
+  template.bggId?.trim() || option.ambiguousName || option.nameMatchPending
+    ? undefined
+    : option.bggId?.trim();
+
 /**
  * The BGG ID the start panel matched to a board that has none, when the match is
  * certain: one game by this name, already resolved. Built-in boards are left alone.
  */
 export const matchedBggIdFor = async (template: GameTemplate, option: GameOption): Promise<string | undefined> => {
-  const bggId = option.bggId?.trim();
-  if (!bggId || template.bggId?.trim() || option.ambiguousName || option.nameMatchPending) return undefined;
+  const bggId = bggIdToFill(template, option);
+  if (!bggId) return undefined;
   return (await db.builtins.get(template.id)) ? undefined : bggId;
 };
 
@@ -71,9 +76,12 @@ export const useGameLauncher = ({
       if (ensured.status === 'fallback') showToast({ message: tOfficial('official_using_local'), type: 'warning' });
       templateToStart = ensured.template;
     } else if (option.templateId) {
-      let found: GameTemplate | undefined | null = allVisibleTemplates.find(t => t.id === option.templateId);
-      if (!found) found = await onGetFullTemplate(option.templateId);
-      
+      // Library summaries omit scoring columns and settings. Only use one for a read-only launch.
+      const summary = allVisibleTemplates.find(t => t.id === option.templateId);
+      const found = summary && !injectedColumns?.length && !bggIdToFill(summary, option)
+        ? summary
+        : await onGetFullTemplate(option.templateId);
+
       if (found) {
         templateToStart = found;
       } else {
