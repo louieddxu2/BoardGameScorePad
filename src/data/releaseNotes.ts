@@ -22,6 +22,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    items: [
+      { kind: 'fixed', zh: '自動補上 BGG 編號後，計分項目不再消失，捨棄本局也會保留你的計分板。',
+        en: 'Automatically filling in the BGG ID no longer clears your scoring items or causes your scoreboard to disappear when you discard the game.' },
+    ],
+  },
+  {
     date: '2026-12-25',
     items: [
       { kind: 'new', zh: '單人遊玩可以加入虛擬對手，一起比勝負。',
