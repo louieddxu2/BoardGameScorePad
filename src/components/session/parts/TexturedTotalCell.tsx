@@ -10,12 +10,6 @@ import SmartTextureLayer from './SmartTextureLayer';
 import { COLORS } from '../../../colors';
 import { getRawValue } from '../../../utils/scoring';
 import { useTouchAction } from '../../shared/useTouchAction';
-// [Fix] 匯入堆疊查詢，用於判斷是否有「非輸入面板」的 Modal 正在開啟
-const INPUT_PANEL_IDS = ['session-input-panel', 'session-title-edit'];
-const hasOverlayModals = (): boolean => {
-    const stack: string[] = (window as any).__modalStack || [];
-    return stack.some(id => !INPUT_PANEL_IDS.includes(id));
-};
 
 // --- Floating Bubble Component ---
 const FloatingBubble: React.FC<{
@@ -61,10 +55,13 @@ const FloatingBubble: React.FC<{
         return () => cancelAnimationFrame(frameId);
     }, [anchorRef]);
 
+    // Popups live inside the session screen, so the bubble joins them there: above the totals bar
+    // (z-30), below the input panel (z-50) and every popup. On the page body it would cover them all.
     return createPortal(
         <div
             ref={bubbleRef}
-            className="fixed top-0 left-0 z-[9999] pointer-events-none will-change-transform flex flex-col items-start"
+            data-total-preview="true"
+            className="fixed top-0 left-0 z-[45] pointer-events-none will-change-transform flex flex-col items-start"
             style={{ 
                 transform: 'translate3d(-1000px, -1000px, 0)',
                 transition: 'opacity 0.1s' 
@@ -86,7 +83,7 @@ const FloatingBubble: React.FC<{
                 style={{ borderTopColor: color }}
             ></div>
         </div>,
-        document.body
+        anchorRef.current?.closest('[data-session-surface]') ?? document.body
     );
 };
 
@@ -286,8 +283,7 @@ const TexturedTotalCell: React.FC<TexturedTotalCellProps> = ({
       )}
 
       {/* Floating Preview Bubble (Anchored Portal) */}
-      {/* [Fix] 當有任何 Modal 開啟時隱藏氣泡，避免 Portal z-index 壓過彈窗 */}
-      {isActive && !hasOverlayModals() && (
+      {isActive && (
           <FloatingBubble 
               anchorRef={cellRef}
               displayValue={bubbleDisplay}

@@ -82,3 +82,18 @@ it('protects white total-input preview ink using the shared theme policy and pre
     else document.documentElement.setAttribute('data-theme', previous);
   }
 });
+
+it('keeps the total-input preview inside the session screen, below its input panel and popups', () => {
+  const view = (isActive: boolean) => <LanguageProvider><div data-session-surface="true"><TexturedTotalCell
+    player={player} playerIndex={0} isWinner={false} hasMultiplePlayers={false}
+    baseImage="" isActive={isActive} previewValue="42"
+  /></div></LanguageProvider>;
+  const { container, rerender } = render(view(false));
+  rerender(view(true));
+
+  const preview = document.querySelector('[data-total-preview]')!;
+  expect(preview.parentElement).toBe(container.querySelector('[data-session-surface]'));
+  const layer = Number(/z-\[(\d+)\]/.exec(preview.className)![1]);
+  expect(layer).toBeGreaterThan(30);
+  expect(layer).toBeLessThan(50);
+});
