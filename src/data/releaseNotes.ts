@@ -22,6 +22,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    items: [
+      { kind: 'fixed', zh: '輸入總分時，上方的數字不再蓋住其他視窗。',
+        en: 'The number shown while entering a total no longer covers other windows.' },
+      { kind: 'fixed', zh: '相機無法開啟時，原因不再被相機畫面蓋住。',
+        en: 'When the camera cannot open, the camera screen no longer hides the reason.' },
+    ],
+  },
+  {
     date: '2026-12-26',
     items: [
       { kind: 'improved', zh: '「小城市」計分板改放在雲端，連結雲端資料庫後，開局時會自動下載。' },
