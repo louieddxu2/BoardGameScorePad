@@ -43,6 +43,7 @@ const loadUnregisteredBuiltins = async (): Promise<BuiltinRegistration[]> => {
  * - Register stores bundled built-ins as version 0, sending only those the
  *   local catalog lacks, so pressing it again sends nothing.
  * - Rebuild publishes a new snapshot; an unchanged catalog is not rebuilt.
+ *   It also refreshes the bundled boards' content packs when they are behind.
  */
 const OfficialAdminCard: React.FC = () => {
   const { t } = useOfficialBoardsTranslation();
@@ -100,7 +101,9 @@ const OfficialAdminCard: React.FC = () => {
   const rebuild = () =>
     run('rebuild', async () => {
       const result = await rebuildOfficial();
-      return result.rebuilt ? t('official_admin_rebuild_yes', { generation: result.generation }) : t('official_admin_rebuild_no');
+      if (result.rebuilt) return t('official_admin_rebuild_yes', { generation: result.generation });
+      // Publishing already refreshes the catalog, so often only the bundled boards' packs were behind.
+      return t(result.packs?.rebuilt ? 'official_admin_rebuild_packs' : 'official_admin_rebuild_no');
     });
 
   const buttonClass = 'flex items-center justify-center gap-1.5 py-2 btn-modal-secondary rounded-lg text-xs font-bold disabled:opacity-60';

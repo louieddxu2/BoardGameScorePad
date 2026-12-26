@@ -166,7 +166,7 @@ export const rollbackOfficialTemplate = (id: string, version: number, expectedVe
   );
 
 export const rebuildCatalogSnapshot = (kind: CatalogKind) =>
-  adminRequest<{ rebuilt: boolean; generation: number; throughVersion: number }>(
+  adminRequest<{ rebuilt: boolean; generation: number; throughVersion: number; packs?: { rebuilt: boolean } }>(
     kind === 'games' ? '/api/admin/games/catalog/rebuild' : '/api/admin/share/catalog/rebuild',
     { method: 'POST' }
   );
