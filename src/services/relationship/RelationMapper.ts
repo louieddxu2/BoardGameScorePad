@@ -1,5 +1,8 @@
 
-import { PlayerRecommendationFactor, CountRecommendationFactor, LocationRecommendationFactor, ColorRecommendationFactor } from '../../features/recommendation/types';
+import type {
+    PlayerRecommendationFactor, CountRecommendationFactor, LocationRecommendationFactor,
+    ScoringRuleRecommendationFactor, ColorRecommendationFactor,
+} from '../../features/recommendation/types';
 import { EntityType } from './types';
 
 // [New] Prediction Strategy Configuration
@@ -99,6 +102,11 @@ export class RelationMapper {
             case 'sessionContext': return 'sessionContext';
         }
         return undefined;
+    }
+
+    public static getScoringRuleRecommendationFactor(type: EntityType): ScoringRuleRecommendationFactor | undefined {
+        const factor = RelationMapper.getRecommendationFactor(type);
+        return factor === 'gameMode' ? undefined : factor;
     }
 
     /**

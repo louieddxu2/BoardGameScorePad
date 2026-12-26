@@ -1,11 +1,18 @@
 
-import { RecommendationContext, SuggestedPlayer, DEFAULT_PLAYER_WEIGHTS, DEFAULT_COUNT_WEIGHTS, DEFAULT_LOCATION_WEIGHTS, DEFAULT_COLOR_WEIGHTS } from './types';
+import {
+    RecommendationContext, SuggestedPlayer, DEFAULT_PLAYER_WEIGHTS, DEFAULT_COUNT_WEIGHTS,
+    DEFAULT_LOCATION_WEIGHTS, DEFAULT_SCORING_RULE_WEIGHTS, DEFAULT_COLOR_WEIGHTS,
+} from './types';
 import { playerRecommendationEngine } from './PlayerRecommendationEngine';
 import { countRecommendationEngine } from './CountRecommendationEngine';
 import { locationRecommendationEngine } from './LocationRecommendationEngine';
+import { scoringRuleRecommendationEngine } from './ScoringRuleRecommendationEngine';
 import { colorRecommendationEngine } from './ColorRecommendationEngine';
-import { weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID, COLOR_WEIGHTS_ID } from './WeightAdjustmentEngine';
-import { GameTemplate } from '../../types';
+import {
+    weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID,
+    SCORING_RULE_WEIGHTS_ID, COLOR_WEIGHTS_ID,
+} from './WeightAdjustmentEngine';
+import { GameTemplate, ScoringRule } from '../../types';
 
 class RecommendationService {
 
@@ -46,6 +53,11 @@ class RecommendationService {
         const suggestions = await locationRecommendationEngine.generateSuggestions(context, weights);
 
         return suggestions;
+    }
+
+    public async getSuggestedScoringRules(context: RecommendationContext): Promise<ScoringRule[]> {
+        const weights = await weightAdjustmentEngine.getWeights(SCORING_RULE_WEIGHTS_ID, DEFAULT_SCORING_RULE_WEIGHTS);
+        return scoringRuleRecommendationEngine.generateSuggestions(context, weights);
     }
 
     /**

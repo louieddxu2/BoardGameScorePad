@@ -1,7 +1,10 @@
 
 import { db } from '../../db';
 import { COLORS } from '../../colors';
-import { PlayerRecommendationWeights, CountRecommendationWeights, LocationRecommendationWeights, ColorRecommendationWeights } from '../../features/recommendation/types';
+import type {
+    PlayerRecommendationWeights, CountRecommendationWeights, LocationRecommendationWeights,
+    ScoringRuleRecommendationWeights, ColorRecommendationWeights,
+} from '../../features/recommendation/types';
 import { weightAdjustmentEngine } from '../../features/recommendation/WeightAdjustmentEngine';
 import { ConfidenceCalculator } from '../../features/recommendation/ConfidenceCalculator';
 import { DATA_LIMITS } from '../../dataLimits';
@@ -26,11 +29,13 @@ export class RelationTrainer {
         globalPlayerWeights: PlayerRecommendationWeights,
         globalCountWeights: CountRecommendationWeights,
         globalLocationWeights?: LocationRecommendationWeights,
-        overridePoolSizes?: Record<string, number>
-    ): Promise<{ playerWeightsChanged: boolean, countWeightsChanged: boolean, locationWeightsChanged: boolean }> {
+        overridePoolSizes?: Record<string, number>,
+        globalScoringRuleWeights?: ScoringRuleRecommendationWeights,
+    ) {
         let playerWeightsChanged = false;
         let countWeightsChanged = false;
         let locationWeightsChanged = false;
+        let scoringRuleWeightsChanged = false;
 
         // 1. 將目標對象依類型分組
         const targetsByType = new Map<string, string[]>();
@@ -125,6 +130,16 @@ export class RelationTrainer {
                 }
             }
 
+            if (relKey === 'gameModes' && globalScoringRuleWeights) {
+                const factor = RelationMapper.getScoringRuleRecommendationFactor(source.type);
+                if (factor) {
+                    this.updateGlobalWeight(
+                        currentList, activeIds, globalScoringRuleWeights, factor, predictionWindow,
+                        correctPredictionIds, () => { scoringRuleWeightsChanged = true; }
+                    );
+                }
+            }
+
             // [LEARN 2] 計算新的信心值
             let newConfidence: number;
             if (source.item.id === 'current_session') {
@@ -149,7 +164,7 @@ export class RelationTrainer {
             source.item.meta!.rankWeights![relKey] = newRankWeights;
         }
 
-        return { playerWeightsChanged, countWeightsChanged, locationWeightsChanged };
+        return { playerWeightsChanged, countWeightsChanged, locationWeightsChanged, scoringRuleWeightsChanged };
     }
 
     // Helper to reduce code duplication in weight updates

@@ -25,6 +25,15 @@ export class ContextResolver {
         return this.resolveContextWithLifecycle(context);
     }
 
+    public async resolveScoringRuleContext(context: RecommendationContext): Promise<Voter[]> {
+        // A board's default is a fallback, never a vote for itself.
+        const [voters, players] = await Promise.all([
+            this.resolveContextWithLifecycle({ ...context, scoringRule: undefined }),
+            this.resolvePlayerVoters(context.knownPlayerIds ?? []),
+        ]);
+        return voters.concat(players);
+    }
+
     private async resolveContextWithLifecycle(context: RecommendationContext): Promise<Voter[]> {
         const voters = await this.resolveBaseContext(context);
         const gameVoter = voters.find(voter => voter.factor === 'game');

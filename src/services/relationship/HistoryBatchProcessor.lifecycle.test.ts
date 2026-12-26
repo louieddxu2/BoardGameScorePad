@@ -73,6 +73,7 @@ vi.mock('../../features/recommendation/WeightAdjustmentEngine', () => ({
     PLAYER_WEIGHTS_ID: 'player',
     COUNT_WEIGHTS_ID: 'count',
     LOCATION_WEIGHTS_ID: 'location',
+    SCORING_RULE_WEIGHTS_ID: 'scoringRule',
     COLOR_WEIGHTS_ID: 'color',
     DEFAULT_PLAYER_WEIGHTS: {},
     DEFAULT_COUNT_WEIGHTS: {},
@@ -89,7 +90,8 @@ vi.mock('./RelationTrainer', () => ({
         trainRelations: vi.fn(async () => ({
             playerWeightsChanged: false,
             countWeightsChanged: false,
-            locationWeightsChanged: false
+            locationWeightsChanged: false,
+            scoringRuleWeightsChanged: false
         })),
         trainColors: vi.fn(async () => ({ itemChanged: false, weightChanged: false }))
     }

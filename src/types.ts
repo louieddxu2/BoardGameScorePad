@@ -140,7 +140,8 @@ export interface Player {
   isForceLost?: boolean; // Cannot win regardless of score
 }
 
-export type ScoringRule = 'HIGHEST_WINS' | 'LOWEST_WINS' | 'COOP' | 'COMPETITIVE_NO_SCORE' | 'COOP_NO_SCORE';
+export const SCORING_RULES = ['HIGHEST_WINS', 'LOWEST_WINS', 'COOP', 'COMPETITIVE_NO_SCORE', 'COOP_NO_SCORE'] as const;
+export type ScoringRule = typeof SCORING_RULES[number];
 
 // [New Interface] Separate preferences from template definition
 export interface TemplatePreference {
@@ -378,7 +379,7 @@ export interface HistoryTemplateSnapshot {
 // [New Type] 資料處理狀態
 export type AnalyticsStatus = 'processed' | 'missing_location';
 
-export type PredictionModelKey = 'player' | 'count' | 'location' | 'color';
+export type PredictionModelKey = 'player' | 'count' | 'location' | 'scoringRule' | 'color';
 
 export interface PredictionModelOutcome {
   hits: number;

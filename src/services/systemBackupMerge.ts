@@ -2,6 +2,7 @@ import { BggGame, TemplatePreference, SystemWeightConfig } from '../types';
 import {
   COUNT_WEIGHTS_ID,
   LOCATION_WEIGHTS_ID,
+  SCORING_RULE_WEIGHTS_ID,
   PLAYER_WEIGHTS_ID
 } from '../features/recommendation/WeightAdjustmentEngine';
 
@@ -9,6 +10,7 @@ export interface SessionContextWeights {
   player?: number;
   count?: number;
   location?: number;
+  scoringRule?: number;
 }
 
 export interface SystemBackupV2 {
@@ -20,7 +22,8 @@ export interface SystemBackupV2 {
 export const SESSION_CONTEXT_WEIGHT_MODEL_IDS = {
   player: PLAYER_WEIGHTS_ID,
   count: COUNT_WEIGHTS_ID,
-  location: LOCATION_WEIGHTS_ID
+  location: LOCATION_WEIGHTS_ID,
+  scoringRule: SCORING_RULE_WEIGHTS_ID
 } as const;
 
 const hasTimestamp = (item: { updatedAt?: number } | undefined): item is { updatedAt: number } =>
@@ -89,7 +92,8 @@ export const extractSessionContextWeights = (
   return {
     player: byId.get(PLAYER_WEIGHTS_ID)?.weights?.sessionContext,
     count: byId.get(COUNT_WEIGHTS_ID)?.weights?.sessionContext,
-    location: byId.get(LOCATION_WEIGHTS_ID)?.weights?.sessionContext
+    location: byId.get(LOCATION_WEIGHTS_ID)?.weights?.sessionContext,
+    scoringRule: byId.get(SCORING_RULE_WEIGHTS_ID)?.weights?.sessionContext
   };
 };
 
@@ -99,7 +103,8 @@ export const mergeSessionContextWeights = (
 ): SessionContextWeights => ({
   player: local.player ?? cloud.player,
   count: local.count ?? cloud.count,
-  location: local.location ?? cloud.location
+  location: local.location ?? cloud.location,
+  scoringRule: local.scoringRule ?? cloud.scoringRule
 });
 
 export const getSessionContextWeightUpdates = (weights?: SessionContextWeights) => {

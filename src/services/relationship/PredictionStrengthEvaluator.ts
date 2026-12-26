@@ -1,10 +1,12 @@
 import { getHumans } from '../../utils/playerSeats';
 import { COLORS } from '../../colors';
 import { votingEngine, Voter } from '../../features/recommendation/VotingEngine';
+import { rankScoringRules } from '../../features/recommendation/ScoringRuleRecommendationEngine';
 import {
     ColorRecommendationWeights,
     CountRecommendationWeights,
     LocationRecommendationWeights,
+    ScoringRuleRecommendationWeights,
     PlayerRecommendationWeights
 } from '../../features/recommendation/types';
 import { AnalyticsLog, HistoryRecord, PredictionModelOutcome, PredictionModelKey, SavedListItem } from '../../types';
@@ -15,6 +17,7 @@ export interface PredictionStrengthWeights {
     player: PlayerRecommendationWeights;
     count: CountRecommendationWeights;
     location: LocationRecommendationWeights;
+    scoringRule: ScoringRuleRecommendationWeights;
     color: ColorRecommendationWeights;
 }
 
@@ -48,6 +51,13 @@ const sortScoreIds = (scores: Map<string, number>): string[] => Array.from(score
 
 const uniqueItems = (items: SavedListItem[]): SavedListItem[] =>
     Array.from(new Map(items.map(item => [item.id, item])).values());
+
+const voterFactors = {
+    player: RelationMapper.getRecommendationFactor,
+    count: RelationMapper.getCountRecommendationFactor,
+    location: RelationMapper.getLocationRecommendationFactor,
+    scoringRule: RelationMapper.getScoringRuleRecommendationFactor,
+};
 
 export class PredictionStrengthEvaluator {
     public evaluate(
@@ -88,19 +98,21 @@ export class PredictionStrengthEvaluator {
             if (ids.length > 0) result.location = { hits: ids.slice(0, limit).includes(actualLocationId) ? 1 : 0, total: 1 };
         }
 
+        const actualRule = entities.find(entity => entity.type === 'gameMode')?.item.id;
+        if (actualRule) {
+            const rules = rankScoringRules(this.getVoters(entities, 'scoringRule'), weights.scoringRule);
+            if (rules.length > 0) result.scoringRule = { hits: rules.some(rule => rule === actualRule) ? 1 : 0, total: 1 };
+        }
+
         const colorOutcome = this.evaluateColors(record, entities, actualPlayers, weights.color);
         if (colorOutcome) result.color = colorOutcome;
 
         return result;
     }
 
-    private getVoters(entities: ResolvedEntity[], model: 'player' | 'count' | 'location'): Voter[] {
+    private getVoters(entities: ResolvedEntity[], model: keyof typeof voterFactors): Voter[] {
         return entities.flatMap(entity => {
-            const factor = model === 'player'
-                ? RelationMapper.getRecommendationFactor(entity.type)
-                : model === 'count'
-                    ? RelationMapper.getCountRecommendationFactor(entity.type)
-                    : RelationMapper.getLocationRecommendationFactor(entity.type);
+            const factor = voterFactors[model](entity.type);
             if (!factor) return [];
             // Actual players are answers for player prediction, not context known in advance.
             if (model === 'player' && entity.type === 'player') return [];

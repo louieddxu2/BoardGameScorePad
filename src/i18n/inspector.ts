@@ -117,6 +117,9 @@ export const inspectorTranslations = {
     engine_location_title: "地點預測 (Context → Location)",
     engine_location_desc: "根據遊戲、人數、時間等因素，預測最可能的地點。",
 
+    engine_scoring_rule_title: "勝負規則預測 (Context → Scoring Rule)",
+    engine_scoring_rule_desc: "根據遊戲、地點、人數等因素，預測開局時要使用的勝負規則。",
+
     engine_color_title: "顏色預測 (Context → Color)",
     engine_color_desc: "根據遊戲設定、遊戲慣例、玩家偏好，預測玩家的代表色。",
 
@@ -189,6 +192,7 @@ export const inspectorTranslations = {
     confirm_reset_player: "確定要重置「玩家預測」模型為預設值嗎？",
     confirm_reset_count: "確定要重置「人數預測」模型為預設值嗎？",
     confirm_reset_location: "確定要重置「地點預測」模型為預設值嗎？",
+    confirm_reset_scoring_rule: "確定要重置「勝負規則預測」模型為預設值嗎？",
     confirm_reset_color: "確定要重置「顏色預測」模型為預設值嗎？",
   },
   'en': {
@@ -304,6 +308,9 @@ export const inspectorTranslations = {
     engine_location_title: "Location Predictor (Context → Location)",
     engine_location_desc: "Predicts likely locations based on game, count, and environment.",
 
+    engine_scoring_rule_title: "Scoring Rule Predictor (Context → Scoring Rule)",
+    engine_scoring_rule_desc: "Suggests a scoring rule for a new game based on the game, location, player count and other factors.",
+
     engine_color_title: "Color Predictor (Context → Color)",
     engine_color_desc: "Predicts player color based on game settings, game history, and player preference.",
 
@@ -376,6 +383,7 @@ export const inspectorTranslations = {
     confirm_reset_player: "Are you sure you want to reset the 'Player Predictor' model to defaults?",
     confirm_reset_count: "Are you sure you want to reset the 'Count Predictor' model to defaults?",
     confirm_reset_location: "Are you sure you want to reset the 'Location Predictor' model to defaults?",
+    confirm_reset_scoring_rule: "Reset the Scoring Rule Predictor to its default weights?",
     confirm_reset_color: "Are you sure you want to reset the 'Color Predictor' model to defaults?",
   }
 

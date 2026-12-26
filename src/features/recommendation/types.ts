@@ -110,6 +110,14 @@ export const DEFAULT_LOCATION_WEIGHTS: LocationRecommendationWeights = {
     relatedPlayer: 1.0 // 玩家 (特定團特定地點)
 };
 
+// All player-context factors can vote for a rule except the rule itself.
+export type ScoringRuleRecommendationFactor = Exclude<PlayerRecommendationFactor, 'gameMode'>;
+export type ScoringRuleRecommendationWeights = Record<ScoringRuleRecommendationFactor, number>;
+export const DEFAULT_SCORING_RULE_WEIGHTS: ScoringRuleRecommendationWeights = {
+    ...DEFAULT_LOCATION_WEIGHTS,
+    location: 1.0,
+};
+
 // --- Color Recommendation Types ---
 
 // 影響「顏色推薦」的因素

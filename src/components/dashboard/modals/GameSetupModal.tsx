@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { GameTemplate, GameSession, ScoringRule } from '../../../types';
 import { X, History, Play, Minus, Plus, Clock, Trophy, ChevronDown, Check } from 'lucide-react';
 import { useGameFlowTranslation } from '../../../i18n/game_flow'; // Changed Import
+import { useRecommendedScoringRule } from '../../../features/game-selector/hooks/useRecommendedScoringRule';
 
 interface GameSetupModalProps {
     template: GameTemplate;
@@ -46,9 +47,13 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
     // Options State
     const [startTimeStr, setStartTimeStr] = useState('');
 
-    const [scoringRule, setScoringRule] = useState<ScoringRule>(() => {
-        // Template object already contains the merged preference
-        return template.defaultScoringRule || 'HIGHEST_WINS';
+    const { scoringRule, setScoringRule } = useRecommendedScoringRule({
+        gameKey: template.id,
+        gameName: template.name,
+        bggId: template.bggId,
+        defaultScoringRule: template.defaultScoringRule,
+        playerCount,
+        startTimeStr,
     });
 
     // [New] Custom Dropdown State
@@ -69,7 +74,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
 
 
     // Memoize options to react to language changes
-    const scoringOptions = useMemo(() => [
+    const scoringOptions = useMemo<{ value: ScoringRule; label: string }[]>(() => [
         { value: 'HIGHEST_WINS', label: t('rule_highest') },
         { value: 'LOWEST_WINS', label: t('rule_lowest') },
         { value: 'COOP', label: t('rule_coop') },
@@ -172,7 +177,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
                                                             key={opt.value}
                                                             onClick={(e) => {
                                                                 e.stopPropagation(); // Prevent closing immediately
-                                                                setScoringRule(opt.value as any);
+                                                                setScoringRule(opt.value);
                                                                 setShowRuleMenu(false);
                                                             }}
                                                             className={`w-full text-left px-3 py-2.5 text-xs font-bold border-b border-surface-border last:border-0 hover:bg-surface-alt flex items-center justify-between ${scoringRule === opt.value ? 'text-brand-primary bg-brand-primary/10' : 'text-txt-secondary'}`}
@@ -266,7 +271,7 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
                                                             key={opt.value}
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                setScoringRule(opt.value as any);
+                                                                setScoringRule(opt.value);
                                                                 setShowRuleMenu(false);
                                                             }}
                                                             className={`w-full text-left px-3 py-3 text-xs font-bold border-b border-surface-border last:border-0 hover:bg-surface-alt flex items-center justify-between ${scoringRule === opt.value ? 'text-brand-primary bg-brand-primary/10' : 'text-txt-secondary'}`}

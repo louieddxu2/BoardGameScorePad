@@ -5,7 +5,6 @@ import Dexie from 'dexie';
 import { relationshipService } from '../../../../services/relationshipService';
 import { useToast } from '../../../../hooks/useToast';
 import { useInspectorTranslation } from '../shared/InspectorCommon';
-import { createLifecycleBucketItems } from '../../../../services/relationship/GameTemporalContextResolver';
 
 export const useMaintenance = () => {
     const [isProcessing, setIsProcessing] = useState(false);
@@ -17,18 +16,7 @@ export const useMaintenance = () => {
         if (isProcessing) return;
         setIsProcessing(true);
         try {
-            await (db as any).transaction('rw', db.savedPlayers, db.savedLocations, db.savedGames, db.savedWeekdays, db.savedTimeSlots, db.savedPlayerCounts, db.savedGameModes, db.savedGameLifecycleContexts, db.analyticsLogs, async () => {
-                await db.analyticsLogs.clear();
-                await db.savedPlayers.clear();
-                await db.savedLocations.clear();
-                await db.savedGames.clear();
-                await db.savedWeekdays.clear();
-                await db.savedTimeSlots.clear();
-                await db.savedPlayerCounts.clear();
-                await db.savedGameModes.clear();
-                await db.savedGameLifecycleContexts.clear();
-                await db.savedGameLifecycleContexts.bulkAdd(createLifecycleBucketItems());
-            });
+            await relationshipService.clearStatistics();
             showToast({ message: t('toast_reset_success'), type: 'success' });
         } catch (error) {
             console.error("Reset failed", error);

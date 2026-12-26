@@ -1,9 +1,15 @@
 
 import React from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { RotateCcw, Scale, BrainCircuit, Calculator, MapPin, Palette } from 'lucide-react';
-import { DEFAULT_PLAYER_WEIGHTS, PlayerRecommendationWeights, DEFAULT_COUNT_WEIGHTS, CountRecommendationWeights, DEFAULT_LOCATION_WEIGHTS, LocationRecommendationWeights, DEFAULT_COLOR_WEIGHTS, ColorRecommendationWeights } from '../../../../features/recommendation/types';
-import { weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID, COLOR_WEIGHTS_ID } from '../../../../features/recommendation/WeightAdjustmentEngine';
+import { RotateCcw, Scale, BrainCircuit, Calculator, MapPin, Trophy, Palette } from 'lucide-react';
+import {
+    DEFAULT_PLAYER_WEIGHTS, DEFAULT_COUNT_WEIGHTS, DEFAULT_LOCATION_WEIGHTS,
+    DEFAULT_SCORING_RULE_WEIGHTS, DEFAULT_COLOR_WEIGHTS,
+} from '../../../../features/recommendation/types';
+import {
+    weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID,
+    SCORING_RULE_WEIGHTS_ID, COLOR_WEIGHTS_ID,
+} from '../../../../features/recommendation/WeightAdjustmentEngine';
 import { useInspectorTranslation } from '../shared/InspectorCommon';
 import { useConfirm } from '../../../../hooks/useConfirm';
 import { db } from '../../../../db';
@@ -144,13 +150,18 @@ const WeightsInspector: React.FC = () => {
         return await weightAdjustmentEngine.getWeights(LOCATION_WEIGHTS_ID, DEFAULT_LOCATION_WEIGHTS);
     }, [], DEFAULT_LOCATION_WEIGHTS);
 
+    const scoringRuleWeights = useLiveQuery(
+        () => weightAdjustmentEngine.getWeights(SCORING_RULE_WEIGHTS_ID, DEFAULT_SCORING_RULE_WEIGHTS),
+        [], DEFAULT_SCORING_RULE_WEIGHTS,
+    );
+
     const colorWeights = useLiveQuery(async () => {
         return await weightAdjustmentEngine.getWeights(COLOR_WEIGHTS_ID, DEFAULT_COLOR_WEIGHTS);
     }, [], DEFAULT_COLOR_WEIGHTS);
 
     const predictionStrength = useLiveQuery(async () => {
         const logs = await db.analyticsLogs.toArray();
-        const models: PredictionModelKey[] = ['player', 'count', 'location', 'color'];
+        const models: PredictionModelKey[] = ['player', 'count', 'location', 'scoringRule', 'color'];
         return Object.fromEntries(models.map(model => [model, summarizeRecentPredictionStrength(logs, model)])) as Record<PredictionModelKey, PredictionStrengthSummary | undefined>;
     }, [], {} as Record<PredictionModelKey, PredictionStrengthSummary | undefined>);
 
@@ -183,6 +194,14 @@ const WeightsInspector: React.FC = () => {
                 LOCATION_WEIGHTS_ID,
                 DEFAULT_LOCATION_WEIGHTS,
                 ['sessionContext']
+            );
+        }
+    };
+
+    const handleResetScoringRule = async () => {
+        if (await confirm({ title: t('btn_reset_weights'), message: t('confirm_reset_scoring_rule'), isDangerous: true })) {
+            await weightAdjustmentEngine.resetWeightsExcept(
+                SCORING_RULE_WEIGHTS_ID, DEFAULT_SCORING_RULE_WEIGHTS, ['sessionContext']
             );
         }
     };
@@ -232,6 +251,15 @@ const WeightsInspector: React.FC = () => {
                     strength={predictionStrength.location}
                     onReset={handleResetLocation}
                     colorTheme="rose"
+                />
+
+                <EngineWeightSection
+                    title={t('engine_scoring_rule_title')}
+                    desc={t('engine_scoring_rule_desc')}
+                    icon={<Trophy size={16} />}
+                    weights={scoringRuleWeights}
+                    strength={predictionStrength.scoringRule}
+                    onReset={handleResetScoringRule}
                 />
 
                 <EngineWeightSection

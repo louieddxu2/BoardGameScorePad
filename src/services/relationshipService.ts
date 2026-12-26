@@ -3,8 +3,14 @@ import { getHumans } from '../utils/playerSeats';
 import { db } from '../db';
 import { getHistoryRecords } from './historySnapshots';
 import { HistoryRecord, AnalyticsLog } from '../types';
-import { weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID, COLOR_WEIGHTS_ID } from '../features/recommendation/WeightAdjustmentEngine';
-import { PlayerRecommendationWeights, DEFAULT_PLAYER_WEIGHTS, CountRecommendationWeights, DEFAULT_COUNT_WEIGHTS, LocationRecommendationWeights, DEFAULT_LOCATION_WEIGHTS, ColorRecommendationWeights, DEFAULT_COLOR_WEIGHTS } from '../features/recommendation/types';
+import {
+    weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID,
+    SCORING_RULE_WEIGHTS_ID, COLOR_WEIGHTS_ID,
+} from '../features/recommendation/WeightAdjustmentEngine';
+import {
+    DEFAULT_PLAYER_WEIGHTS, DEFAULT_COUNT_WEIGHTS, DEFAULT_LOCATION_WEIGHTS,
+    DEFAULT_SCORING_RULE_WEIGHTS, DEFAULT_COLOR_WEIGHTS,
+} from '../features/recommendation/types';
 
 import { ResolvedEntity } from './relationship/types';
 import { trainingContextResolver } from './relationship/TrainingContextResolver';
@@ -15,23 +21,13 @@ import { predictionStrengthEvaluator } from './relationship/PredictionStrengthEv
 
 class RelationshipService {
 
-    /**
-     * 批次處理歷史紀錄
-     * 將邏輯委派給 HistoryBatchProcessor
-     */
-    public async rebuildAllModelsFromHistory(): Promise<void> {
-        const records = sortHistoryRecordsStable(await getHistoryRecords());
-        await (db as any).transaction(
-            'rw',
-            db.savedPlayers,
-            db.savedLocations,
-            db.savedGames,
-            db.savedWeekdays,
-            db.savedTimeSlots,
-            db.savedPlayerCounts,
-            db.savedGameModes,
-            db.savedGameLifecycleContexts,
-            db.analyticsLogs,
+    public async clearStatistics(): Promise<void> {
+        await db.transaction(
+            'rw', [
+                db.savedPlayers, db.savedLocations, db.savedGames, db.savedWeekdays,
+                db.savedTimeSlots, db.savedPlayerCounts, db.savedGameModes,
+                db.savedGameLifecycleContexts, db.analyticsLogs, db.savedCurrentSession,
+            ],
             async () => {
                 await Promise.all([
                     db.analyticsLogs.clear(),
@@ -42,16 +38,28 @@ class RelationshipService {
                     db.savedTimeSlots.clear(),
                     db.savedPlayerCounts.clear(),
                     db.savedGameModes.clear(),
-                    db.savedGameLifecycleContexts.clear()
+                    db.savedGameLifecycleContexts.clear(),
+                    // Replay skips short-term memory. Its pre-correction rule must not vote
+                    // against the rebuilt history. Leave all other session signals intact.
+                    db.savedCurrentSession.update('current_session', {
+                        'meta.relations.gameModes': undefined,
+                        'meta.confidence.gameModes': undefined,
+                        'meta.rankWeights.gameModes': undefined,
+                    }),
                 ]);
                 await db.savedGameLifecycleContexts.bulkAdd(createLifecycleBucketItems());
             }
         );
+    }
 
+    public async rebuildAllModelsFromHistory(): Promise<void> {
+        const records = sortHistoryRecordsStable(await getHistoryRecords());
+        await this.clearStatistics();
         await Promise.all([
             weightAdjustmentEngine.resetWeightsExcept(PLAYER_WEIGHTS_ID, DEFAULT_PLAYER_WEIGHTS, ['sessionContext']),
             weightAdjustmentEngine.resetWeightsExcept(COUNT_WEIGHTS_ID, DEFAULT_COUNT_WEIGHTS, ['sessionContext']),
             weightAdjustmentEngine.resetWeightsExcept(LOCATION_WEIGHTS_ID, DEFAULT_LOCATION_WEIGHTS, ['sessionContext']),
+            weightAdjustmentEngine.resetWeightsExcept(SCORING_RULE_WEIGHTS_ID, DEFAULT_SCORING_RULE_WEIGHTS, ['sessionContext']),
             weightAdjustmentEngine.saveWeights(COLOR_WEIGHTS_ID, DEFAULT_COLOR_WEIGHTS)
         ]);
 
@@ -105,14 +113,16 @@ class RelationshipService {
                 // --- 3. 執行統計更新 ---
                 
                 // Load Current Global Weights (All types)
-                const globalPlayerWeights = await weightAdjustmentEngine.getWeights<PlayerRecommendationWeights>(PLAYER_WEIGHTS_ID, DEFAULT_PLAYER_WEIGHTS);
-                const globalCountWeights = await weightAdjustmentEngine.getWeights<CountRecommendationWeights>(COUNT_WEIGHTS_ID, DEFAULT_COUNT_WEIGHTS);
-                const globalLocationWeights = await weightAdjustmentEngine.getWeights<LocationRecommendationWeights>(LOCATION_WEIGHTS_ID, DEFAULT_LOCATION_WEIGHTS);
-                const globalColorWeights = await weightAdjustmentEngine.getWeights<ColorRecommendationWeights>(COLOR_WEIGHTS_ID, DEFAULT_COLOR_WEIGHTS);
+                const globalPlayerWeights = await weightAdjustmentEngine.getWeights(PLAYER_WEIGHTS_ID, DEFAULT_PLAYER_WEIGHTS);
+                const globalCountWeights = await weightAdjustmentEngine.getWeights(COUNT_WEIGHTS_ID, DEFAULT_COUNT_WEIGHTS);
+                const globalLocationWeights = await weightAdjustmentEngine.getWeights(LOCATION_WEIGHTS_ID, DEFAULT_LOCATION_WEIGHTS);
+                const globalScoringRuleWeights = await weightAdjustmentEngine.getWeights(SCORING_RULE_WEIGHTS_ID, DEFAULT_SCORING_RULE_WEIGHTS);
+                const globalColorWeights = await weightAdjustmentEngine.getWeights(COLOR_WEIGHTS_ID, DEFAULT_COLOR_WEIGHTS);
                 
                 let playerWeightsDirty = false;
                 let countWeightsDirty = false;
                 let locationWeightsDirty = false;
+                let scoringRuleWeightsDirty = false;
                 let colorWeightsDirty = false;
 
                 const predictionStrength = mode === 'full' ? predictionStrengthEvaluator.evaluate(
@@ -124,6 +134,7 @@ class RelationshipService {
                         player: globalPlayerWeights,
                         count: globalCountWeights,
                         location: globalLocationWeights,
+                        scoringRule: globalScoringRuleWeights,
                         color: globalColorWeights
                     }
                 ) : log?.predictionStrength;
@@ -149,18 +160,20 @@ class RelationshipService {
 
                         if (targetCandidates.length > 0) {
                             // [Refactor] 委派給 RelationTrainer
-                            // 傳入三組權重，Trainer 會自動判斷要更新哪一組
                             const result = await relationTrainer.trainRelations(
                                 source, 
                                 targetCandidates, 
                                 globalPlayerWeights, 
                                 globalCountWeights,
-                                globalLocationWeights
+                                globalLocationWeights,
+                                undefined,
+                                globalScoringRuleWeights
                             );
                             
                             if (result.playerWeightsChanged) playerWeightsDirty = true;
                             if (result.countWeightsChanged) countWeightsDirty = true;
                             if (result.locationWeightsChanged) locationWeightsDirty = true;
+                            if (result.scoringRuleWeightsChanged) scoringRuleWeightsDirty = true;
                             
                             hasChanges = true;
                         }
@@ -192,6 +205,9 @@ class RelationshipService {
                 }
                 if (locationWeightsDirty) {
                     await weightAdjustmentEngine.saveWeights(LOCATION_WEIGHTS_ID, globalLocationWeights);
+                }
+                if (scoringRuleWeightsDirty) {
+                    await weightAdjustmentEngine.saveWeights(SCORING_RULE_WEIGHTS_ID, globalScoringRuleWeights);
                 }
                 if (colorWeightsDirty) {
                     await weightAdjustmentEngine.saveWeights(COLOR_WEIGHTS_ID, globalColorWeights);

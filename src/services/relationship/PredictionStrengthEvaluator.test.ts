@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { HistoryRecord, SavedListItem } from '../../types';
-import { DEFAULT_COLOR_WEIGHTS, DEFAULT_COUNT_WEIGHTS, DEFAULT_LOCATION_WEIGHTS, DEFAULT_PLAYER_WEIGHTS } from '../../features/recommendation/types';
+import { DEFAULT_COLOR_WEIGHTS, DEFAULT_COUNT_WEIGHTS, DEFAULT_LOCATION_WEIGHTS, DEFAULT_PLAYER_WEIGHTS, DEFAULT_SCORING_RULE_WEIGHTS } from '../../features/recommendation/types';
 import { PredictionStrengthEvaluator, summarizeRecentPredictionStrength } from './PredictionStrengthEvaluator';
 import { ResolvedEntity } from './types';
 
 const table = {} as ResolvedEntity['table'];
+const weights = {
+    player: DEFAULT_PLAYER_WEIGHTS,
+    count: DEFAULT_COUNT_WEIGHTS,
+    location: DEFAULT_LOCATION_WEIGHTS,
+    scoringRule: DEFAULT_SCORING_RULE_WEIGHTS,
+    color: DEFAULT_COLOR_WEIGHTS,
+};
 const item = (id: string, relations: Record<string, unknown> = {}, usageCount = 1): SavedListItem => ({
     id,
     name: id,
@@ -39,7 +46,7 @@ describe('PredictionStrengthEvaluator', () => {
             [entity(game, 'game'), entity(p1, 'player'), entity(p2, 'player')],
             [p1, p2, p3],
             [],
-            { player: DEFAULT_PLAYER_WEIGHTS, count: DEFAULT_COUNT_WEIGHTS, location: DEFAULT_LOCATION_WEIGHTS, color: DEFAULT_COLOR_WEIGHTS }
+            weights
         );
 
         expect(outcome.player).toEqual({ hits: 1, total: 2 });
@@ -57,9 +64,22 @@ describe('PredictionStrengthEvaluator', () => {
             [entity(item('game'), 'game'), entity(p1, 'player')],
             [p1],
             [],
-            { player: DEFAULT_PLAYER_WEIGHTS, count: DEFAULT_COUNT_WEIGHTS, location: DEFAULT_LOCATION_WEIGHTS, color: DEFAULT_COLOR_WEIGHTS }
+            weights
         );
         expect(outcome).toEqual({});
+    });
+
+    it('evaluates the rule from prior votes without letting the recorded answer vote for itself', () => {
+        const record: HistoryRecord = {
+            id: 'play', startTime: 10, endTime: 20, templateId: 'board', gameName: 'G',
+            players: [], winnerIds: [], scoringRule: 'COOP',
+        };
+        const game = entity(item('game', { gameModes: [{ id: 'LOWEST_WINS' }] }), 'game');
+        const answer = entity(item('COOP', { gameModes: [{ id: 'COOP' }] }), 'gameMode');
+        const evaluator = new PredictionStrengthEvaluator();
+        expect(evaluator.evaluate(record, [answer], [], [], weights).scoringRule).toBeUndefined();
+        expect(evaluator.evaluate(record, [game, answer], [], [], weights).scoringRule)
+            .toEqual({ hits: 0, total: 1 });
     });
 
     it('evaluates count, location, and per-player color with their live voting windows', () => {
@@ -79,7 +99,7 @@ describe('PredictionStrengthEvaluator', () => {
             [entity(game, 'game'), entity(player, 'player'), entity(item('count_3'), 'playerCount'), entity(home, 'location')],
             [player],
             [home],
-            { player: DEFAULT_PLAYER_WEIGHTS, count: DEFAULT_COUNT_WEIGHTS, location: DEFAULT_LOCATION_WEIGHTS, color: DEFAULT_COLOR_WEIGHTS }
+            weights
         );
         expect(outcome.count).toEqual({ hits: 1, total: 1 });
         expect(outcome.location).toEqual({ hits: 1, total: 1 });

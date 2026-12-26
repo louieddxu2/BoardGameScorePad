@@ -9,6 +9,7 @@ import {
 import {
   COUNT_WEIGHTS_ID,
   LOCATION_WEIGHTS_ID,
+  SCORING_RULE_WEIGHTS_ID,
   PLAYER_WEIGHTS_ID
 } from '../features/recommendation/WeightAdjustmentEngine';
 import { BggGame, TemplatePreference, SystemWeightConfig } from '../types';
@@ -54,13 +55,15 @@ describe('systemBackupMerge', () => {
     const configs: SystemWeightConfig[] = [
       { id: PLAYER_WEIGHTS_ID, weights: { game: 9, sessionContext: 1.2 }, updatedAt: 100 },
       { id: COUNT_WEIGHTS_ID, weights: { location: 8, sessionContext: 2.3 }, updatedAt: 100 },
-      { id: LOCATION_WEIGHTS_ID, weights: { relatedPlayer: 7, sessionContext: 3.4 }, updatedAt: 100 }
+      { id: LOCATION_WEIGHTS_ID, weights: { relatedPlayer: 7, sessionContext: 3.4 }, updatedAt: 100 },
+      { id: SCORING_RULE_WEIGHTS_ID, weights: { game: 4, sessionContext: 2.7 }, updatedAt: 100 }
     ];
 
     expect(extractSessionContextWeights(configs)).toEqual({
       player: 1.2,
       count: 2.3,
-      location: 3.4
+      location: 3.4,
+      scoringRule: 2.7
     });
   });
 
@@ -68,9 +71,9 @@ describe('systemBackupMerge', () => {
     expect(
       mergeSessionContextWeights(
         { player: 1.5, location: 2.5 },
-        { player: 4.5, count: 3.5, location: 5 }
+        { player: 4.5, count: 3.5, location: 5, scoringRule: 2.7 }
       )
-    ).toEqual({ player: 1.5, count: 3.5, location: 2.5 });
+    ).toEqual({ player: 1.5, count: 3.5, location: 2.5, scoringRule: 2.7 });
   });
 
   it('builds patch updates only for valid sessionContext weight values', () => {
@@ -78,8 +81,9 @@ describe('systemBackupMerge', () => {
       getSessionContextWeightUpdates({
         player: 1.1,
         count: undefined,
-        location: Number.NaN
+        location: Number.NaN,
+        scoringRule: 2.7
       })
-    ).toEqual([{ id: PLAYER_WEIGHTS_ID, value: 1.1 }]);
+    ).toEqual([{ id: PLAYER_WEIGHTS_ID, value: 1.1 }, { id: SCORING_RULE_WEIGHTS_ID, value: 2.7 }]);
   });
 });

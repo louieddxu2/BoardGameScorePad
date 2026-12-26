@@ -9,6 +9,7 @@ vi.mock('../../recommendation/RecommendationService', () => ({
     recommendationService: {
         getSuggestedLocations: async () => [],
         getSuggestedPlayerCounts: async () => [],
+        getSuggestedScoringRules: async () => [],
     },
 }));
 

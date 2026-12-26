@@ -3,8 +3,14 @@ import { countHumans, getHumans } from '../../utils/playerSeats';
 import { db } from '../../db';
 import Dexie, { Table } from 'dexie';
 import { HistoryRecord, AnalyticsLog, SavedListItem, Player } from '../../types';
-import { weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID, COLOR_WEIGHTS_ID } from '../../features/recommendation/WeightAdjustmentEngine';
-import { PlayerRecommendationWeights, DEFAULT_PLAYER_WEIGHTS, CountRecommendationWeights, DEFAULT_COUNT_WEIGHTS, LocationRecommendationWeights, DEFAULT_LOCATION_WEIGHTS, ColorRecommendationWeights, DEFAULT_COLOR_WEIGHTS } from '../../features/recommendation/types';
+import {
+    weightAdjustmentEngine, PLAYER_WEIGHTS_ID, COUNT_WEIGHTS_ID, LOCATION_WEIGHTS_ID,
+    SCORING_RULE_WEIGHTS_ID, COLOR_WEIGHTS_ID,
+} from '../../features/recommendation/WeightAdjustmentEngine';
+import {
+    DEFAULT_PLAYER_WEIGHTS, DEFAULT_COUNT_WEIGHTS, DEFAULT_LOCATION_WEIGHTS,
+    DEFAULT_SCORING_RULE_WEIGHTS, DEFAULT_COLOR_WEIGHTS,
+} from '../../features/recommendation/types';
 import { relationTrainer } from './RelationTrainer';
 import { COLORS } from '../../colors';
 import { ResolvedEntity, EntityType } from './types';
@@ -200,14 +206,16 @@ export class HistoryBatchProcessor {
             };
 
             // Global Weights
-            const globalPlayerWeights = await weightAdjustmentEngine.getWeights<PlayerRecommendationWeights>(PLAYER_WEIGHTS_ID, DEFAULT_PLAYER_WEIGHTS);
-            const globalCountWeights = await weightAdjustmentEngine.getWeights<CountRecommendationWeights>(COUNT_WEIGHTS_ID, DEFAULT_COUNT_WEIGHTS);
-            const globalLocationWeights = await weightAdjustmentEngine.getWeights<LocationRecommendationWeights>(LOCATION_WEIGHTS_ID, DEFAULT_LOCATION_WEIGHTS);
-            const globalColorWeights = await weightAdjustmentEngine.getWeights<ColorRecommendationWeights>(COLOR_WEIGHTS_ID, DEFAULT_COLOR_WEIGHTS);
+            const globalPlayerWeights = await weightAdjustmentEngine.getWeights(PLAYER_WEIGHTS_ID, DEFAULT_PLAYER_WEIGHTS);
+            const globalCountWeights = await weightAdjustmentEngine.getWeights(COUNT_WEIGHTS_ID, DEFAULT_COUNT_WEIGHTS);
+            const globalLocationWeights = await weightAdjustmentEngine.getWeights(LOCATION_WEIGHTS_ID, DEFAULT_LOCATION_WEIGHTS);
+            const globalScoringRuleWeights = await weightAdjustmentEngine.getWeights(SCORING_RULE_WEIGHTS_ID, DEFAULT_SCORING_RULE_WEIGHTS);
+            const globalColorWeights = await weightAdjustmentEngine.getWeights(COLOR_WEIGHTS_ID, DEFAULT_COLOR_WEIGHTS);
 
             let playerWeightsDirty = false;
             let countWeightsDirty = false;
             let locationWeightsDirty = false;
+            let scoringRuleWeightsDirty = false;
             let colorWeightsDirty = false;
 
             const logUpdates: AnalyticsLog[] = [];
@@ -365,6 +373,7 @@ export class HistoryBatchProcessor {
                         player: globalPlayerWeights,
                         count: globalCountWeights,
                         location: globalLocationWeights,
+                        scoringRule: globalScoringRuleWeights,
                         color: globalColorWeights
                     }
                 ) : undefined;
@@ -399,12 +408,14 @@ export class HistoryBatchProcessor {
                                 globalPlayerWeights,
                                 globalCountWeights,
                                 globalLocationWeights,
-                                poolSizes // Use current pool sizes
+                                poolSizes,
+                                globalScoringRuleWeights
                             ));
 
                             if (result.playerWeightsChanged) playerWeightsDirty = true;
                             if (result.countWeightsChanged) countWeightsDirty = true;
                             if (result.locationWeightsChanged) locationWeightsDirty = true;
+                            if (result.scoringRuleWeightsChanged) scoringRuleWeightsDirty = true;
 
                             entityChanged = true;
                         }
@@ -460,6 +471,7 @@ export class HistoryBatchProcessor {
             if (playerWeightsDirty) await weightAdjustmentEngine.saveWeights(PLAYER_WEIGHTS_ID, globalPlayerWeights);
             if (countWeightsDirty) await weightAdjustmentEngine.saveWeights(COUNT_WEIGHTS_ID, globalCountWeights);
             if (locationWeightsDirty) await weightAdjustmentEngine.saveWeights(LOCATION_WEIGHTS_ID, globalLocationWeights);
+            if (scoringRuleWeightsDirty) await weightAdjustmentEngine.saveWeights(SCORING_RULE_WEIGHTS_ID, globalScoringRuleWeights);
             if (colorWeightsDirty) await weightAdjustmentEngine.saveWeights(COLOR_WEIGHTS_ID, globalColorWeights);
 
         });
