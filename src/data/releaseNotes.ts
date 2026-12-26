@@ -22,7 +22,9 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2026-12-26',
     items: [
+      { kind: 'improved', zh: '「小城市」計分板改放在雲端，連結雲端資料庫後，開局時會自動下載。' },
       { kind: 'fixed', zh: '自動補上 BGG 編號後，計分項目不再消失，捨棄本局也會保留你的計分板。',
         en: 'Automatically filling in the BGG ID no longer clears your scoring items or causes your scoreboard to disappear when you discard the game.' },
     ],
