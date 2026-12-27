@@ -6,7 +6,6 @@ import { useIntegrationTranslation } from '../../../i18n/integration';
 import { useCommonTranslation } from '../../../i18n/common';
 import { useGameSelectorLogic } from './useGameSelectorLogic';
 import { useRecommendedGameSetup } from './useRecommendedGameSetup';
-import { useRecommendedScoringRule } from './useRecommendedScoringRule';
 
 const EMPTY_ACTIVE_SESSION_IDS: string[] = [];
 
@@ -53,7 +52,7 @@ export const useStartGamePanelController = ({
         location, setLocation,
         isLocationManual,
         locationId, setLocationId,
-        scoringRule: defaultScoringRule,
+        scoringRule, setScoringRule,
         startTimeStr, setStartTimeStr
     } = useRecommendedGameSetup(activePredictionTarget);
 
@@ -95,15 +94,6 @@ export const useStartGamePanelController = ({
         ? 'new:' + dockedItem.displayName
         : dockedItem?.templateId ?? dockedItem?.uid;
     const opponents = useSoloOpponents(opponentKey);
-
-    const { scoringRule, setScoringRule } = useRecommendedScoringRule({
-        gameKey: opponentKey,
-        gameName: dockedItem?.displayName,
-        bggId: dockedItem?.bggId,
-        defaultScoringRule: dockedItem?.defaultScoringRule ?? defaultScoringRule,
-        playerCount,
-        locationName: location,
-    });
 
     // --- UI Effects ---
 

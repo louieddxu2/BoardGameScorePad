@@ -58,16 +58,23 @@ it('preserves the original location and count inputs on initial selection, a cou
     }));
     expect(counts).toHaveBeenCalledOnce();
     expect(result.current.playerCount).toBe(2);
-    expect(recommendationService.getSuggestedScoringRules).not.toHaveBeenCalled();
+    expect(recommendationService.getSuggestedScoringRules).toHaveBeenCalledTimes(3);
+    expect(recommendationService.getSuggestedScoringRules).toHaveBeenLastCalledWith(expect.objectContaining({
+        gameName: other.displayName, locationName: 'Cafe', playerCount: 2,
+    }));
+    for (const [context] of [...locations.mock.calls, ...counts.mock.calls]) {
+        expect(context).not.toHaveProperty('scoringRule');
+    }
 });
 
-it('reads the displayed values for scoring rules without writing to the setup fields', async () => {
+it('predicts the rule once per setup flow and never feeds it back into location or count', async () => {
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockResolvedValue(['COOP', 'LOWEST_WINS']);
     const { result } = renderPanel();
     expect(result.current.scoringRule).toBe('LOWEST_WINS');
     await waitFor(() => expect(result.current).toMatchObject({
         scoringRule: 'COOP', location: 'Cafe', playerCount: 3, isLocationManual: false, isPlayerCountManual: false,
     }));
+    expect(rules).toHaveBeenCalledOnce();
     expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({
         gameName: board.displayName, bggId: board.bggId, locationName: 'Cafe', playerCount: 3,
     }));
@@ -84,6 +91,21 @@ it('reads the displayed values for scoring rules without writing to the setup fi
     expect(recommendationService.getSuggestedLocations).toHaveBeenCalledOnce();
     expect(recommendationService.getSuggestedPlayerCounts).toHaveBeenCalledTimes(2);
     expect(result.current.locationId).toBe('loc-id');
+    for (const [context] of vi.mocked(recommendationService.getSuggestedPlayerCounts).mock.calls) {
+        expect(context).not.toHaveProperty('scoringRule');
+    }
+});
+
+it('votes only once when the first location renders while the count is still loading', async () => {
+    const count = pending<number[]>();
+    vi.mocked(recommendationService.getSuggestedPlayerCounts).mockReturnValue(count.promise);
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules);
+    const { result } = renderPanel();
+    await waitFor(() => expect(result.current.location).toBe('Cafe'));
+    expect(rules).not.toHaveBeenCalled();
+    await act(async () => count.resolve([3]));
+    expect(rules).toHaveBeenCalledOnce();
+    expect(rules).toHaveBeenCalledWith(expect.objectContaining({ locationName: 'Cafe', playerCount: 3 }));
 });
 
 it('locks a manual rule even when the pending vote finishes and resets the lock only on a different game', async () => {
@@ -109,6 +131,19 @@ it('locks a manual rule even when the pending vote finishes and resets the lock 
     expect(result.current).toMatchObject({ playerCount: 1, location: 'Home' });
 });
 
+it('keeps the rule for the updated count if the first rule request finishes late', async () => {
+    const slow = pending<ScoringRule[]>();
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules)
+        .mockReturnValueOnce(slow.promise).mockResolvedValue(['COOP']);
+    const { result } = renderPanel();
+    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
+    await act(async () => result.current.setPlayerCount(2));
+    expect(rules).toHaveBeenCalledTimes(2);
+    expect(result.current.scoringRule).toBe('COOP');
+    await act(async () => slow.resolve(['HIGHEST_WINS']));
+    expect(result.current.scoringRule).toBe('COOP');
+});
+
 it('ignores a late rule after switching boards and falls back when there is no prediction', async () => {
     const slow = pending<ScoringRule[]>();
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValue(slow.promise);
@@ -121,7 +156,22 @@ it('ignores a late rule after switching boards and falls back when there is no p
     expect(result.current.scoringRule).toBe('COOP');
 });
 
-it('observes the original location-then-count sequence and only applies the rule for the latest values', async () => {
+it('does not let a previous game finishing its count invalidate the new game rule', async () => {
+    const { result, rerender } = renderPanel();
+    await waitFor(() => expect(result.current.playerCount).toBe(3));
+    const oldCount = pending<number[]>();
+    const newRule = pending<ScoringRule[]>();
+    vi.mocked(recommendationService.getSuggestedPlayerCounts).mockReturnValueOnce(oldCount.promise);
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValueOnce(newRule.promise);
+    act(() => result.current.handleLocationChange('Home'));
+    rerender([other]);
+    await waitFor(() => expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({ bggId: other.bggId })));
+    await act(async () => oldCount.resolve([3]));
+    await act(async () => newRule.resolve(['COOP_NO_SCORE']));
+    expect(result.current.scoringRule).toBe('COOP_NO_SCORE');
+});
+
+it('waits for the existing location and count predictions before voting once on a game switch', async () => {
     const locations = vi.mocked(recommendationService.getSuggestedLocations);
     const counts = vi.mocked(recommendationService.getSuggestedPlayerCounts);
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules);
@@ -130,19 +180,19 @@ it('observes the original location-then-count sequence and only applies the rule
 
     const nextLocation = pending<string[]>();
     const nextCount = pending<number[]>();
-    const oldRule = pending<ScoringRule[]>();
-    rules.mockReturnValue(oldRule.promise);
+    rules.mockClear().mockResolvedValue(['COOP_NO_SCORE']);
     locations.mockReturnValueOnce(nextLocation.promise);
     counts.mockReturnValueOnce(nextCount.promise);
     rerender([other]);
     expect(counts).toHaveBeenCalledOnce();
+    expect(rules).not.toHaveBeenCalled();
     await act(async () => nextLocation.resolve(['Club']));
     expect(counts).toHaveBeenLastCalledWith(expect.objectContaining({
         gameName: other.displayName, locationName: 'Club',
     }));
-    rules.mockResolvedValue(['COOP_NO_SCORE']);
+    expect(rules).not.toHaveBeenCalled();
     await act(async () => nextCount.resolve([5]));
-    await act(async () => oldRule.resolve(['HIGHEST_WINS']));
+    expect(rules).toHaveBeenCalledOnce();
     expect(result.current).toMatchObject({ location: 'Club', playerCount: 5, scoringRule: 'COOP_NO_SCORE' });
     expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({
         gameName: other.displayName, bggId: other.bggId, locationName: 'Club', playerCount: 5,
@@ -158,10 +208,13 @@ it('reuses the original field locks and passes the resulting values to the rule 
 
     locations.mockResolvedValueOnce(['Club']);
     await act(async () => result.current.setPlayerCount(2));
+    expect(locations.mock.calls[1][0]).not.toHaveProperty('scoringRule');
+    expect(rules).toHaveBeenCalledTimes(2);
     expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({ playerCount: 2, locationName: 'Club' }));
     await act(async () => result.current.handleLocationSelect({ name: 'Home', id: 'id', lastUsed: 0, usageCount: 0 }));
     expect(counts).toHaveBeenCalledOnce();
     expect(locations).toHaveBeenCalledTimes(2);
+    expect(rules).toHaveBeenCalledTimes(3);
     expect(result.current).toMatchObject({ playerCount: 2, location: 'Home', locationId: 'id' });
     expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({ playerCount: 2, locationName: 'Home' }));
 });
