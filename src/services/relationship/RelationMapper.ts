@@ -27,10 +27,11 @@ export const RELATION_PREDICTION_CONFIG: Record<string, PredictionStrategy> = {
     locations: { strategy: 'dynamic', limit: 5, ratio: 0.25 },
     games: { strategy: 'dynamic', limit: 5, ratio: 0.25 },
     
-    // 時間/模式：母群體小，固定取前 2 名即可覆蓋主要習慣
+    // 時間：母群體小，固定取前 2 名即可覆蓋主要習慣
     weekdays: { strategy: 'fixed', limit: 2 },
     timeSlots: { strategy: 'fixed', limit: 2 },
-    gameModes: { strategy: 'fixed', limit: 2 },
+    // 勝負規則保留原有投票範圍，只有加權第一名算命中。
+    gameModes: { strategy: 'fixed', limit: 1, votingLimit: 2 },
     
     // 顏色
     colors: { strategy: 'fixed', limit: 4, votingLimit: 20 },

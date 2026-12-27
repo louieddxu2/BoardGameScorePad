@@ -82,6 +82,22 @@ describe('PredictionStrengthEvaluator', () => {
             .toEqual({ hits: 0, total: 1 });
     });
 
+    it.each([
+        { votes: [5, 4, 0, 0], hits: 0 },
+        { votes: [4.5, 4.5, 0, 0], hits: 0 },
+        { votes: [4, 5, 0, 0], hits: 1 },
+    ])('scores only the first rule in panel vote order ($votes)', ({ votes, hits }) => {
+        const record: HistoryRecord = {
+            id: 'play', startTime: 10, endTime: 20, templateId: 'board', gameName: 'G',
+            players: [], winnerIds: [], scoringRule: 'COOP',
+        };
+        const game = item('game', { gameModes: [{ id: 'HIGHEST_WINS' }, { id: 'COOP' }] });
+        game.meta!.rankWeights = { gameModes: votes };
+        const outcome = new PredictionStrengthEvaluator().evaluate(record,
+            [entity(game, 'game'), entity(item('COOP'), 'gameMode')], [], [], weights);
+        expect(outcome.scoringRule).toEqual({ hits, total: 1 });
+    });
+
     it('evaluates count, location, and per-player color with their live voting windows', () => {
         const player = item('p1', { colors: [{ id: 'blue' }] });
         const game = item('game', {

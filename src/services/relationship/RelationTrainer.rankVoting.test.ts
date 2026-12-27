@@ -3,13 +3,49 @@ import { db } from '../../db';
 import {
     DEFAULT_COUNT_WEIGHTS,
     DEFAULT_LOCATION_WEIGHTS,
-    DEFAULT_PLAYER_WEIGHTS
+    DEFAULT_PLAYER_WEIGHTS,
+    DEFAULT_SCORING_RULE_WEIGHTS
 } from '../../features/recommendation/types';
 import { SavedListItem } from '../../types';
 import { RelationTrainer } from './RelationTrainer';
 import { ResolvedEntity } from './types';
 
 describe('RelationTrainer rank voting integration', () => {
+    it.each([
+        { votes: [5, 4, 0, 0], actual: 'COOP', hit: false },
+        { votes: [4, 5, 0, 0], actual: 'HIGHEST_WINS', hit: false },
+        { votes: [4, 5, 0, 0], actual: 'COOP', hit: true },
+        { votes: [4.5, 4.5, 0, 0], actual: 'COOP', hit: false },
+    ])('only rewards the top scoring rule before training ($votes, $actual)', async ({ votes, actual, hit }) => {
+        const source: SavedListItem = {
+            id: 'game', name: 'Game', usageCount: 4, lastUsed: 1,
+            meta: {
+                relations: {
+                    gameModes: [{ id: 'HIGHEST_WINS', count: 3 }, { id: 'COOP', count: 1 }],
+                    playerCounts: [{ id: 'count_2', count: 3 }, { id: 'count_3', count: 1 }],
+                },
+                rankWeights: { gameModes: votes },
+            },
+        };
+        const rules = { ...DEFAULT_SCORING_RULE_WEIGHTS };
+        const counts = { ...DEFAULT_COUNT_WEIGHTS };
+        await new RelationTrainer().trainRelations(
+            { item: source, table: db.savedGames, type: 'game', isNewContext: true },
+            [
+                { item: { id: actual, name: actual, usageCount: 1, lastUsed: 1 },
+                    table: db.savedGameModes, type: 'gameMode', isNewContext: true },
+                { item: { id: 'count_3', name: '3', usageCount: 1, lastUsed: 1 },
+                    table: db.savedPlayerCounts, type: 'playerCount', isNewContext: true },
+            ],
+            { ...DEFAULT_PLAYER_WEIGHTS }, counts, { ...DEFAULT_LOCATION_WEIGHTS },
+            { gameModes: 5, playerCounts: 24 }, rules
+        );
+        expect(rules.game).toBe(hit ? 1.1 : 0.8);
+        expect(source.meta!.confidence!.gameModes).toBe(hit ? 1.5 : 0.8);
+        expect(counts.game).toBe(1.1);
+        expect(source.meta!.rankWeights!.gameModes).toHaveLength(4);
+    });
+
     it('keeps an original top-N candidate correct when weighted top N excludes it', async () => {
         const sourceItem: SavedListItem = {
             id: 'game-union-hit',

@@ -70,15 +70,14 @@ export class RelationTrainer {
                 totalPoolSize = await this.getTotalPoolSize(relKey);
             }
 
-            // N is shared by training and voting. Dynamic relations therefore use
-            // the same pool-based window (for example, 25% capped at five).
+            // Keep the existing voting window for learning rates and rank updates.
             const votingLimit = RelationMapper.getVotingLimit(relKey, totalPoolSize);
-            const predictionWindow = votingLimit;
-            const correctPredictionIds = RankVotingPolicy.getCorrectPredictionIds(
-                currentList,
-                currentRankWeights,
-                votingLimit
-            );
+            // A scoring rule must win the weighted vote. The original rank alone cannot earn a hit.
+            const correctPredictionIds = relKey === 'gameModes'
+                ? new Set(RankVotingPolicy.rankCandidates(currentList, currentRankWeights, votingLimit)
+                    .slice(0, RelationMapper.getPredictionWindow(relKey, totalPoolSize))
+                    .map(item => item.id))
+                : RankVotingPolicy.getCorrectPredictionIds(currentList, currentRankWeights, votingLimit);
 
             // [LEARN 1] 調整全域權重 (Evaluate Prediction)
 
@@ -91,7 +90,7 @@ export class RelationTrainer {
                         activeIds,
                         globalPlayerWeights as any,
                         factor,
-                        predictionWindow,
+                        votingLimit,
                         correctPredictionIds,
                         () => { playerWeightsChanged = true; }
                     );
@@ -107,7 +106,7 @@ export class RelationTrainer {
                         activeIds,
                         globalCountWeights as any,
                         factor,
-                        predictionWindow,
+                        votingLimit,
                         correctPredictionIds,
                         () => { countWeightsChanged = true; }
                     );
@@ -123,7 +122,7 @@ export class RelationTrainer {
                         activeIds,
                         globalLocationWeights as any,
                         factor,
-                        predictionWindow,
+                        votingLimit,
                         correctPredictionIds,
                         () => { locationWeightsChanged = true; }
                     );
@@ -134,7 +133,7 @@ export class RelationTrainer {
                 const factor = RelationMapper.getScoringRuleRecommendationFactor(source.type);
                 if (factor) {
                     this.updateGlobalWeight(
-                        currentList, activeIds, globalScoringRuleWeights, factor, predictionWindow,
+                        currentList, activeIds, globalScoringRuleWeights, factor, votingLimit,
                         correctPredictionIds, () => { scoringRuleWeightsChanged = true; }
                     );
                 }
@@ -149,7 +148,7 @@ export class RelationTrainer {
                     currentList,
                     activeIds,
                     currentConfidence,
-                    predictionWindow,
+                    votingLimit,
                     correctPredictionIds
                 );
             }
