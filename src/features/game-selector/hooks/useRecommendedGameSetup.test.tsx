@@ -1,9 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LanguageProvider } from '../../../i18n';
 import type { ScoringRule } from '../../../types';
 import { recommendationService } from '../../recommendation/RecommendationService';
 import type { GameOption } from '../types';
 import { useRecommendedGameSetup } from './useRecommendedGameSetup';
+import { useStartGamePanelController } from './useStartGamePanelController';
 
 const board: GameOption = {
     uid: 'alpha', displayName: 'Alpha (English)', cleanName: 'Alpha', bggId: '123',
@@ -18,6 +20,14 @@ function pending<T>() {
     let resolve!: (value: T) => void;
     const promise = new Promise<T>(complete => { resolve = complete; });
     return { promise, resolve };
+}
+
+function renderPanel(game = board) {
+    const onStart = vi.fn();
+    return renderHook((options: GameOption[]) => useStartGamePanelController({ options, onStart }), {
+        initialProps: [game],
+        wrapper: LanguageProvider,
+    });
 }
 
 beforeEach(() => {
@@ -48,26 +58,29 @@ it('preserves the original location and count inputs on initial selection, a cou
     }));
     expect(counts).toHaveBeenCalledOnce();
     expect(result.current.playerCount).toBe(2);
+    expect(recommendationService.getSuggestedScoringRules).not.toHaveBeenCalled();
 });
 
-it('uses the first board default immediately and votes once with the settled location and count', async () => {
+it('reads the displayed values for scoring rules without writing to the setup fields', async () => {
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockResolvedValue(['COOP', 'LOWEST_WINS']);
-    const { result } = renderHook(() => useRecommendedGameSetup(board));
+    const { result } = renderPanel();
     expect(result.current.scoringRule).toBe('LOWEST_WINS');
-    await waitFor(() => expect(result.current.scoringRule).toBe('COOP'));
-    expect(rules).toHaveBeenCalledTimes(1);
-    expect(rules).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(result.current).toMatchObject({
+        scoringRule: 'COOP', location: 'Cafe', playerCount: 3, isLocationManual: false, isPlayerCountManual: false,
+    }));
+    expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({
         gameName: board.displayName, bggId: board.bggId, locationName: 'Cafe', playerCount: 3,
     }));
-    expect(rules.mock.calls[0][0]).not.toHaveProperty('scoringRule');
+    for (const [context] of rules.mock.calls) expect(context).not.toHaveProperty('scoringRule');
 
-    await act(async () => result.current.setLocation('Park', 'loc-id'));
+    rules.mockClear();
+    await act(async () => result.current.handleLocationSelect({ name: 'Park', id: 'loc-id', lastUsed: 0, usageCount: 0 }));
     await act(async () => result.current.setPlayerCount(2));
-    expect(rules).toHaveBeenCalledTimes(3);
+    expect(rules).toHaveBeenCalledTimes(2);
     const last = rules.mock.calls[rules.mock.calls.length - 1][0];
     expect(last).toMatchObject({ locationName: 'Park', playerCount: 2 });
     await act(async () => result.current.setStartTimeStr('12:30'));
-    expect(rules).toHaveBeenCalledTimes(3);
+    expect(rules).toHaveBeenCalledTimes(2);
     expect(recommendationService.getSuggestedLocations).toHaveBeenCalledOnce();
     expect(recommendationService.getSuggestedPlayerCounts).toHaveBeenCalledTimes(2);
     expect(result.current.locationId).toBe('loc-id');
@@ -75,55 +88,62 @@ it('uses the first board default immediately and votes once with the settled loc
 
 it('locks a manual rule even when the pending vote finishes and resets the lock only on a different game', async () => {
     const slow = pending<ScoringRule[]>();
-    const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValueOnce(slow.promise);
-    const { result, rerender } = renderHook(useRecommendedGameSetup, { initialProps: board });
-    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValue(slow.promise);
+    const { result, rerender } = renderPanel();
+    await waitFor(() => expect(result.current.playerCount).toBe(3));
+    expect(rules).toHaveBeenCalled();
+    rules.mockClear().mockResolvedValue([]);
     act(() => result.current.setScoringRule('COOP_NO_SCORE'));
     await act(async () => slow.resolve(['HIGHEST_WINS']));
+    expect(result.current).toMatchObject({ playerCount: 3, location: 'Cafe', isPlayerCountManual: false, isLocationManual: false });
+    expect(recommendationService.getSuggestedLocations).toHaveBeenCalledOnce();
+    expect(recommendationService.getSuggestedPlayerCounts).toHaveBeenCalledOnce();
     await act(async () => result.current.setPlayerCount(1));
-    await act(async () => result.current.setLocation('Home'));
-    rerender({ ...board });
+    await act(async () => result.current.handleLocationChange('Home'));
+    rerender([{ ...board }]);
     expect(result.current.scoringRule).toBe('COOP_NO_SCORE');
-    expect(rules).toHaveBeenCalledOnce();
-    rerender(other);
-    await waitFor(() => expect(rules).toHaveBeenCalledTimes(2));
+    expect(rules).not.toHaveBeenCalled();
+    rerender([other]);
+    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
     expect(result.current.scoringRule).toBe('COOP');
     expect(result.current).toMatchObject({ playerCount: 1, location: 'Home' });
 });
 
 it('ignores a late rule after switching boards and falls back when there is no prediction', async () => {
     const slow = pending<ScoringRule[]>();
-    const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValueOnce(slow.promise);
-    const { result, rerender } = renderHook(useRecommendedGameSetup, { initialProps: board });
-    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
-    rerender(other);
-    await waitFor(() => expect(rules).toHaveBeenCalledTimes(2));
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValue(slow.promise);
+    const { result, rerender } = renderPanel();
+    await waitFor(() => expect(result.current.playerCount).toBe(3));
+    rules.mockResolvedValue([]);
+    rerender([other]);
+    await waitFor(() => expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({ bggId: other.bggId })));
     await act(async () => slow.resolve(['COMPETITIVE_NO_SCORE']));
     expect(result.current.scoringRule).toBe('COOP');
 });
 
-it('passes the new location to the count prediction before requesting a rule on a game switch', async () => {
+it('observes the original location-then-count sequence and only applies the rule for the latest values', async () => {
     const locations = vi.mocked(recommendationService.getSuggestedLocations);
     const counts = vi.mocked(recommendationService.getSuggestedPlayerCounts);
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules);
-    const { result, rerender } = renderHook(useRecommendedGameSetup, { initialProps: board });
-    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
+    const { result, rerender } = renderPanel();
+    await waitFor(() => expect(result.current.playerCount).toBe(3));
 
     const nextLocation = pending<string[]>();
     const nextCount = pending<number[]>();
+    const oldRule = pending<ScoringRule[]>();
+    rules.mockReturnValue(oldRule.promise);
     locations.mockReturnValueOnce(nextLocation.promise);
     counts.mockReturnValueOnce(nextCount.promise);
-    rerender(other);
+    rerender([other]);
     expect(counts).toHaveBeenCalledOnce();
-    expect(rules).toHaveBeenCalledOnce();
     await act(async () => nextLocation.resolve(['Club']));
     expect(counts).toHaveBeenLastCalledWith(expect.objectContaining({
         gameName: other.displayName, locationName: 'Club',
     }));
-    expect(rules).toHaveBeenCalledOnce();
+    rules.mockResolvedValue(['COOP_NO_SCORE']);
     await act(async () => nextCount.resolve([5]));
-    expect(result.current).toMatchObject({ location: 'Club', playerCount: 5 });
-    expect(rules).toHaveBeenCalledTimes(2);
+    await act(async () => oldRule.resolve(['HIGHEST_WINS']));
+    expect(result.current).toMatchObject({ location: 'Club', playerCount: 5, scoringRule: 'COOP_NO_SCORE' });
     expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({
         gameName: other.displayName, bggId: other.bggId, locationName: 'Club', playerCount: 5,
     }));
@@ -133,13 +153,13 @@ it('reuses the original field locks and passes the resulting values to the rule 
     const locations = vi.mocked(recommendationService.getSuggestedLocations);
     const counts = vi.mocked(recommendationService.getSuggestedPlayerCounts);
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules);
-    const { result } = renderHook(() => useRecommendedGameSetup(board));
-    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
+    const { result } = renderPanel();
+    await waitFor(() => expect(result.current.playerCount).toBe(3));
 
     locations.mockResolvedValueOnce(['Club']);
     await act(async () => result.current.setPlayerCount(2));
     expect(rules).toHaveBeenLastCalledWith(expect.objectContaining({ playerCount: 2, locationName: 'Club' }));
-    await act(async () => result.current.setLocation('Home', 'id'));
+    await act(async () => result.current.handleLocationSelect({ name: 'Home', id: 'id', lastUsed: 0, usageCount: 0 }));
     expect(counts).toHaveBeenCalledOnce();
     expect(locations).toHaveBeenCalledTimes(2);
     expect(result.current).toMatchObject({ playerCount: 2, location: 'Home', locationId: 'id' });
@@ -148,16 +168,16 @@ it('reuses the original field locks and passes the resulting values to the rule 
 
 it('releases a manual override between two new games even though both have the same placeholder ID', async () => {
     const first = { ...board, uid: '__CREATE_NEW__', cleanName: undefined, displayName: 'First', bggId: undefined };
-    const { result, rerender } = renderHook(useRecommendedGameSetup, { initialProps: first });
+    const { result, rerender } = renderPanel(first);
     act(() => result.current.setScoringRule('COOP_NO_SCORE'));
-    await act(async () => rerender({ ...first, displayName: 'Second' }));
+    await act(async () => rerender([{ ...first, displayName: 'Second' }]));
     expect(result.current.scoringRule).toBe('LOWEST_WINS');
 });
 
 it('falls back to the current board when a rule lookup fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.mocked(recommendationService.getSuggestedScoringRules).mockRejectedValueOnce(new Error('read failed'));
-    const { result } = renderHook(() => useRecommendedGameSetup(other));
+    vi.mocked(recommendationService.getSuggestedScoringRules).mockRejectedValue(new Error('read failed'));
+    const { result } = renderPanel(other);
     await waitFor(() => expect(warn).toHaveBeenCalledWith('Scoring rule prediction failed', expect.any(Error)));
     expect(result.current.scoringRule).toBe('COOP');
 });

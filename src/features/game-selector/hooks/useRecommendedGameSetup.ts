@@ -1,9 +1,9 @@
 
 import { toHumanCount } from '../../../utils/playerSeats';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { GameOption } from '../types';
+import { ScoringRule } from '../../../types';
 import { recommendationService } from '../../recommendation/RecommendationService';
-import { useRecommendedScoringRule } from './useRecommendedScoringRule';
 
 // 定義鎖定狀態介面
 interface FieldLocks {
@@ -17,24 +17,19 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
   const [playerCount, setPlayerCountState] = useState(4);
   const [location, setLocationState] = useState('');
   const [locationId, setLocationId] = useState<string | undefined>(undefined);
-  const { scoringRule, setScoringRule, recommendScoringRule } = useRecommendedScoringRule({
-      gameKey: activeGame?.uid === '__CREATE_NEW__' ? 'new:' + activeGame.displayName : activeGame?.uid,
-      gameName: activeGame?.displayName,
-      bggId: activeGame?.bggId,
-      defaultScoringRule: activeGame?.defaultScoringRule,
-  });
+  const [scoringRule, setScoringRule] = useState<ScoringRule>('HIGHEST_WINS');
   const [startTimeStr, setStartTimeStr] = useState('');
 
   // --- Lock State (User Intent Tracking) ---
   const [locks, setLocks] = useState<FieldLocks>({
-      game: false,
+      game: false,     
       location: false,
       count: false
   });
 
   // Refs for logic control
   const prevGameIdRef = useRef<string | null>(null);
-  const isColdStartRef = useRef(true);
+  const isColdStartRef = useRef(true); 
 
   // 1. Initialize Time (Once)
   useEffect(() => {
@@ -77,7 +72,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
           //    locationName, playerCount: currentCount, timestamp: Date.now()
           // });
           // return suggestions.length > 0 ? suggestions[0] : null;
-          return null;
+          return null; 
       } catch (e) { console.warn("Game Rec failed", e); return null; }
   };
 
@@ -92,7 +87,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
   const flowColdStart = async () => {
       // 1. 推測地點 (Based on Time/Context)
       let nextLoc = await recommendLocation(undefined, undefined, undefined);
-
+      
       if (nextLoc) {
           setLocationState(nextLoc);
           setLocationId(undefined);
@@ -102,23 +97,18 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
 
       // 2. 推測遊戲 (Based on Location + Time) - [Future]
       // const nextGameId = await recommendGame(nextLoc, undefined);
-      // if (nextGameId) { onSwitchGame(nextGameId); }
+      // if (nextGameId) { onSwitchGame(nextGameId); } 
       // 目前因為 activeGame 是由上層傳入，這裡無法直接切換遊戲，僅保留邏輯位置。
-      const currentGame = activeGame;
+      const currentGame = activeGame; 
 
       // 3. 推測人數 (Based on Game + Location)
-      let nextCount = playerCount;
       if (currentGame) {
-          const suggestedCount = await recommendCount(currentGame.displayName, currentGame.bggId, nextLoc);
-          if (suggestedCount) {
-              nextCount = suggestedCount;
-              setPlayerCountState(nextCount);
-          }
+          const nextCount = await recommendCount(currentGame.displayName, currentGame.bggId, nextLoc);
+          if (nextCount) setPlayerCountState(nextCount);
       }
-
+      
       // Mark as handled
       isColdStartRef.current = false;
-      await recommendScoringRule(nextCount, nextLoc);
   };
 
   /**
@@ -127,8 +117,14 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
    * 順序: 遊戲 -> 地點 -> 人數
    */
   const flowGameLocked = async (game: GameOption) => {
+      // 0. Update Rules (Immediate side-effect of game)
+      if (game.defaultScoringRule) {
+          setScoringRule(game.defaultScoringRule as ScoringRule);
+      } else {
+          setScoringRule('HIGHEST_WINS');
+      }
+
       let nextLoc = location;
-      let nextCount = playerCount;
 
       // 1. 推測地點 (若未鎖定)
       if (!locks.location) {
@@ -144,11 +140,9 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       if (!locks.count) {
           const suggestedCount = await recommendCount(game.displayName, game.bggId, nextLoc);
           if (suggestedCount) {
-              nextCount = suggestedCount;
-              setPlayerCountState(nextCount);
+              setPlayerCountState(suggestedCount);
           }
       }
-      await recommendScoringRule(nextCount, nextLoc);
   };
 
   /**
@@ -160,9 +154,9 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       // 0. Update State & Lock
       setLocationState(newLocation);
       setLocationId(newLocationId);
-
+      
       // Update Locks locally for this flow context
-      const currentLocks = { ...locks, location: true };
+      const currentLocks = { ...locks, location: true }; 
       setLocks(currentLocks); // Persist lock
 
       // 1. 推測遊戲 (若未鎖定 - 雖然目前 UI 很難鎖定遊戲以外的狀態) - [Future]
@@ -171,15 +165,12 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       const currentGame = activeGame;
 
       // 2. 推測人數 (若未鎖定)
-      let nextCount = playerCount;
       if (!currentLocks.count && currentGame) {
           const suggestedCount = await recommendCount(currentGame.displayName, currentGame.bggId, newLocation);
           if (suggestedCount) {
-              nextCount = suggestedCount;
-              setPlayerCountState(nextCount);
+              setPlayerCountState(suggestedCount);
           }
       }
-      await recommendScoringRule(nextCount, newLocation);
   };
 
   /**
@@ -190,7 +181,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
   const flowCountLocked = async (newCount: number) => {
       // 0. Update State & Lock
       setPlayerCountState(newCount);
-
+      
       // Update Locks locally
       const currentLocks = { ...locks, count: true };
       setLocks(currentLocks); // Persist lock
@@ -200,22 +191,19 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       const currentGame = activeGame;
 
       // 2. 推測地點 (若未鎖定)
-      let nextLoc = location;
       if (!currentLocks.location) {
           // 注意：這裡我們不傳入 Game，或者視策略而定。
           // 根據您的需求 "鎖定人數：遊戲、地點"，應該是根據人數推測遊戲，再根據人數+遊戲推測地點。
           const suggestedLoc = await recommendLocation(
-              currentGame?.displayName,
-              currentGame?.bggId,
+              currentGame?.displayName, 
+              currentGame?.bggId, 
               newCount
           );
           if (suggestedLoc) {
-              nextLoc = suggestedLoc;
-              setLocationState(nextLoc);
+              setLocationState(suggestedLoc);
               setLocationId(undefined);
           }
       }
-      await recommendScoringRule(newCount, nextLoc);
   };
 
   // =================================================================
@@ -225,15 +213,15 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
   // Trigger: Game Changed OR Cold Start
   useEffect(() => {
       if (!activeGame) return;
-
+      
       const isGameSwitch = prevGameIdRef.current !== activeGame.uid;
-
+      
       if (isColdStartRef.current) {
           flowColdStart();
       } else if (isGameSwitch) {
           flowGameLocked(activeGame);
       }
-
+      
       prevGameIdRef.current = activeGame.uid;
   }, [activeGame, locks.location, locks.count, location]); // Dependencies ensure we access latest state
 
@@ -248,14 +236,14 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
   };
 
   return {
-      playerCount,
+      playerCount, 
       setPlayerCount: handleManualCountChange,
       isPlayerCountManual: locks.count,
-
-      location,
+      
+      location, 
       setLocation: handleManualLocationChange,
       isLocationManual: locks.location,
-
+      
       locationId, setLocationId,
       scoringRule, setScoringRule,
       startTimeStr, setStartTimeStr

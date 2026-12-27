@@ -47,15 +47,13 @@ const GameSetupModal: React.FC<GameSetupModalProps> = ({
     // Options State
     const [startTimeStr, setStartTimeStr] = useState('');
 
-    const { scoringRule, setScoringRule, recommendScoringRule } = useRecommendedScoringRule({
+    const { scoringRule, setScoringRule } = useRecommendedScoringRule({
         gameKey: template.id,
         gameName: template.name,
         bggId: template.bggId,
         defaultScoringRule: template.defaultScoringRule,
+        playerCount,
     });
-    useEffect(() => {
-        void recommendScoringRule(playerCount);
-    }, [playerCount, recommendScoringRule]);
 
     // [New] Custom Dropdown State
     const [showRuleMenu, setShowRuleMenu] = useState(false);
