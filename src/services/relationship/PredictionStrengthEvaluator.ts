@@ -1,7 +1,6 @@
 import { getHumans } from '../../utils/playerSeats';
 import { COLORS } from '../../colors';
 import { votingEngine, Voter } from '../../features/recommendation/VotingEngine';
-import { rankScoringRules } from '../../features/recommendation/ScoringRuleRecommendationEngine';
 import {
     ColorRecommendationWeights,
     CountRecommendationWeights,
@@ -100,8 +99,9 @@ export class PredictionStrengthEvaluator {
 
         const actualRule = entities.find(entity => entity.type === 'gameMode')?.item.id;
         if (actualRule) {
-            const rules = rankScoringRules(this.getVoters(entities, 'scoringRule'), weights.scoringRule);
-            if (rules.length > 0) result.scoringRule = { hits: rules.some(rule => rule === actualRule) ? 1 : 0, total: 1 };
+            const limit = RelationMapper.getVotingLimit('gameModes');
+            const ids = this.predictIds(this.getVoters(entities, 'scoringRule'), weights.scoringRule, 'gameModes', limit);
+            if (ids.length > 0) result.scoringRule = { hits: ids.slice(0, limit).includes(actualRule) ? 1 : 0, total: 1 };
         }
 
         const colorOutcome = this.evaluateColors(record, entities, actualPlayers, weights.color);

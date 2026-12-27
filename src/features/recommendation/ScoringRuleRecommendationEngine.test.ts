@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { db } from '../../db';
-import type { SavedListItem, ScoringRule } from '../../types';
+import { SCORING_RULES, type SavedListItem, type ScoringRule } from '../../types';
 import { getTimeSlot } from '../../utils/playContext';
 import { toHumanCount } from '../../utils/playerSeats';
 import { recommendationService } from './RecommendationService';
@@ -16,8 +16,21 @@ function voter(id: string, rule: string): SavedListItem {
     };
 }
 
-beforeEach(async () => { await db.open(); });
+beforeEach(async () => {
+    await db.open();
+    await db.savedGameModes.bulkPut(SCORING_RULES.map(id => ({ id, name: id, lastUsed: 0, usageCount: 0 })));
+});
 afterEach(async () => { await db.delete(); });
+
+it.each([
+    ['COOP', 'HIGHEST_WINS'],
+    ['HIGHEST_WINS', 'COOP'],
+])('keeps the voting order for tied scores of %s and %s', async (first, second) => {
+    await db.savedGames.put(voter('game', first));
+    await db.savedLocations.put(voter('Club', second));
+    expect(await recommendationService.getSuggestedScoringRules({ gameName: 'game', locationName: 'Club' }))
+        .toEqual([first, second]);
+});
 
 it('uses the stored rule weights and includes only the players known at setup', async () => {
     await db.savedGames.put({ ...voter('game', 'COOP'), bggId: '1' });
@@ -30,6 +43,13 @@ it('uses the stored rule weights and includes only the players known at setup', 
     expect(await recommendationService.getSuggestedScoringRules(context)).toEqual(['LOWEST_WINS', 'COOP']);
     expect(await recommendationService.getSuggestedScoringRules({ ...context, knownPlayerIds: ['p'] }))
         .toEqual(['HIGHEST_WINS', 'LOWEST_WINS']);
+});
+
+it('keeps valid short-term votes and ignores references to missing rules', async () => {
+    await db.savedCurrentSession.put(voter('current_session', 'HIGHEST_WINS'));
+    expect(await recommendationService.getSuggestedScoringRules({})).toEqual(['HIGHEST_WINS']);
+    await db.savedGameModes.delete('HIGHEST_WINS');
+    expect(await recommendationService.getSuggestedScoringRules({})).toEqual([]);
 });
 
 it('resolves all rule voters while excluding the target rule from its own prediction', async () => {
@@ -56,6 +76,7 @@ it.each<ScoringRule>(['COOP', 'COOP_NO_SCORE', 'COMPETITIVE_NO_SCORE', 'LOWEST_W
     'supports %s and never returns unrecognized relation IDs', async rule => {
         await db.savedGames.put(voter('game', rule));
         await db.savedLocations.put(voter('Club', 'invalid'));
+        await db.savedGameModes.put(voter('invalid', 'invalid'));
         await db.savedGameModes.put(voter('COOP', 'HIGHEST_WINS'));
         const suggested = await recommendationService.getSuggestedScoringRules({
             gameName: 'game', locationName: 'Club', scoringRule: 'COOP',

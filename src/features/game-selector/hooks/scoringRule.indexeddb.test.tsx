@@ -47,9 +47,10 @@ it('uses the corrected cooperative rule on the first game in the panel and the b
     await putHistoryRecord({ ...record, scoringRule: 'COOP' });
     await relationshipService.rebuildAllModelsFromHistory();
     const after = await db.savedCurrentSession.get('current_session');
-    expect(after?.meta?.relations?.gameModes).toBeUndefined();
-    expect(after?.meta?.relations?.playerCounts).toEqual(prior?.meta?.relations?.playerCounts);
+    expect(after).toEqual(prior);
+    expect(await db.savedGameModes.toArray()).toMatchObject([{ id: 'COOP' }]);
     const games = await db.savedGames.toArray();
+    expect(games[0].meta?.relations?.gameModes).toMatchObject([{ id: 'COOP' }]);
     const { result: options } = renderHook(() => useGameOptionAggregator([board], games));
     const onStart = vi.fn();
     const { result } = renderHook(() => useStartGamePanelController({ options: options.current, onStart }),
@@ -86,7 +87,9 @@ it('learns a separate model during play and replays saved games without learning
     await weightAdjustmentEngine.saveWeights(SCORING_RULE_WEIGHTS_ID, {
         ...DEFAULT_SCORING_RULE_WEIGHTS, game: 5, sessionContext: 2.7,
     });
+    const session = await db.savedCurrentSession.get('current_session');
     await relationshipService.rebuildAllModelsFromHistory();
+    expect(await db.savedCurrentSession.get('current_session')).toEqual(session);
     const replayed = (await db.weights.get(SCORING_RULE_WEIGHTS_ID))!.weights;
     expect(replayed).toMatchObject({ game: learned.game, relatedPlayer: learned.relatedPlayer, sessionContext: 2.7 });
     expect((await db.analyticsLogs.get('a'))?.predictionStrength?.scoringRule).toBeUndefined();

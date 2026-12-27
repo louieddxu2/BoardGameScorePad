@@ -10,7 +10,9 @@ const board: GameOption = {
     lastUsed: 0, usageCount: 0, isPinned: false, defaultPlayerCount: 4,
     defaultScoringRule: 'LOWEST_WINS', _searchTokens: [],
 };
-const other: GameOption = { ...board, uid: 'beta', cleanName: 'Beta', bggId: '456', defaultScoringRule: 'COOP' };
+const other: GameOption = {
+    ...board, uid: 'beta', displayName: 'Beta (English)', cleanName: 'Beta', bggId: '456', defaultScoringRule: 'COOP',
+};
 
 function pending<T>() {
     let resolve!: (value: T) => void;
@@ -24,6 +26,29 @@ beforeEach(() => {
     vi.spyOn(recommendationService, 'getSuggestedScoringRules').mockResolvedValue([]);
 });
 afterEach(() => { vi.restoreAllMocks(); });
+
+it('preserves the original location and count inputs on initial selection, a count edit and a game switch', async () => {
+    const locations = vi.mocked(recommendationService.getSuggestedLocations);
+    const counts = vi.mocked(recommendationService.getSuggestedPlayerCounts);
+    const { result, rerender } = renderHook(useRecommendedGameSetup, { initialProps: board });
+    await waitFor(() => expect(result.current.playerCount).toBe(3));
+    expect(locations).toHaveBeenCalledWith(expect.objectContaining({
+        gameName: undefined, bggId: undefined, playerCount: undefined,
+    }));
+    expect(counts).toHaveBeenCalledWith(expect.objectContaining({
+        gameName: board.displayName, bggId: board.bggId, locationName: 'Cafe',
+    }));
+    await act(async () => result.current.setPlayerCount(2));
+    expect(locations).toHaveBeenLastCalledWith(expect.objectContaining({
+        gameName: board.displayName, bggId: board.bggId, playerCount: 2,
+    }));
+    await act(async () => rerender(other));
+    expect(locations).toHaveBeenLastCalledWith(expect.objectContaining({
+        gameName: other.displayName, bggId: other.bggId, playerCount: undefined,
+    }));
+    expect(counts).toHaveBeenCalledOnce();
+    expect(result.current.playerCount).toBe(2);
+});
 
 it('uses the first board default immediately and votes once with the settled location and count', async () => {
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockResolvedValue(['COOP', 'LOWEST_WINS']);
@@ -86,6 +111,19 @@ it('drops stale location results before they can start another vote for the wron
     expect(result.current.location).toBe('Cafe');
     expect(rules).toHaveBeenCalledOnce();
     expect(rules).toHaveBeenCalledWith(expect.objectContaining({ gameName: 'Beta', locationName: 'Cafe' }));
+});
+
+it('keeps a manually chosen count when the initial count prediction finishes late', async () => {
+    const slow = pending<number[]>();
+    const counts = vi.mocked(recommendationService.getSuggestedPlayerCounts).mockReturnValueOnce(slow.promise);
+    const { result } = renderHook(() => useRecommendedGameSetup(board));
+    await waitFor(() => expect(counts).toHaveBeenCalled());
+    await act(async () => result.current.setPlayerCount(2));
+    await act(async () => slow.resolve([5]));
+    expect(result.current.playerCount).toBe(2);
+    expect(recommendationService.getSuggestedScoringRules).toHaveBeenLastCalledWith(
+        expect.objectContaining({ playerCount: 2 })
+    );
 });
 
 it('releases a manual override between two new games even though both have the same placeholder ID', async () => {

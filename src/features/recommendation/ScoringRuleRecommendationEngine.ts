@@ -1,25 +1,25 @@
+import { db } from '../../db';
 import { SCORING_RULES, type ScoringRule } from '../../types';
 import { RelationMapper } from '../../services/relationship/RelationMapper';
 import { contextResolver } from './ContextResolver';
-import { votingEngine, type Voter } from './VotingEngine';
-import { DEFAULT_SCORING_RULE_WEIGHTS, type RecommendationContext, type ScoringRuleRecommendationWeights } from './types';
-
-/** Live suggestions and pre-training evaluation must rank the same five rules, including ties. */
-export function rankScoringRules(voters: Voter[], weights: ScoringRuleRecommendationWeights): ScoringRule[] {
-    const limit = RelationMapper.getVotingLimit('gameModes');
-    const scores = votingEngine.calculateScores(voters, weights, 'gameModes', [], limit);
-    return SCORING_RULES
-        .filter(rule => (scores.get(rule) ?? 0) > 0)
-        .sort((a, b) => scores.get(b)! - scores.get(a)!)
-        .slice(0, limit);
-}
+import { votingEngine } from './VotingEngine';
+import { DEFAULT_SCORING_RULE_WEIGHTS, type RecommendationContext } from './types';
 
 export class ScoringRuleRecommendationEngine {
     public async generateSuggestions(
         context: RecommendationContext,
         weights = DEFAULT_SCORING_RULE_WEIGHTS,
     ): Promise<ScoringRule[]> {
-        return rankScoringRules(await contextResolver.resolveScoringRuleContext(context), weights);
+        const voters = await contextResolver.resolveScoringRuleContext(context);
+        const modeIds = new Set(await db.savedGameModes.toCollection().primaryKeys());
+        const limit = RelationMapper.getVotingLimit('gameModes', modeIds.size);
+        const scores = votingEngine.calculateScores(voters, weights, 'gameModes', [], limit);
+        // Like locations, only resolve votes for entries present in the current model.
+        return Array.from(scores.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([id]) => id)
+            .filter((id): id is ScoringRule => modeIds.has(id) && SCORING_RULES.some(rule => rule === id))
+            .slice(0, limit);
     }
 }
 

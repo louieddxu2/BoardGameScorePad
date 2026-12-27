@@ -21,13 +21,23 @@ import { predictionStrengthEvaluator } from './relationship/PredictionStrengthEv
 
 class RelationshipService {
 
-    public async clearStatistics(): Promise<void> {
-        await db.transaction(
-            'rw', [
-                db.savedPlayers, db.savedLocations, db.savedGames, db.savedWeekdays,
-                db.savedTimeSlots, db.savedPlayerCounts, db.savedGameModes,
-                db.savedGameLifecycleContexts, db.analyticsLogs, db.savedCurrentSession,
-            ],
+    /**
+     * 批次處理歷史紀錄
+     * 將邏輯委派給 HistoryBatchProcessor
+     */
+    public async rebuildAllModelsFromHistory(): Promise<void> {
+        const records = sortHistoryRecordsStable(await getHistoryRecords());
+        await (db as any).transaction(
+            'rw',
+            db.savedPlayers,
+            db.savedLocations,
+            db.savedGames,
+            db.savedWeekdays,
+            db.savedTimeSlots,
+            db.savedPlayerCounts,
+            db.savedGameModes,
+            db.savedGameLifecycleContexts,
+            db.analyticsLogs,
             async () => {
                 await Promise.all([
                     db.analyticsLogs.clear(),
@@ -38,23 +48,12 @@ class RelationshipService {
                     db.savedTimeSlots.clear(),
                     db.savedPlayerCounts.clear(),
                     db.savedGameModes.clear(),
-                    db.savedGameLifecycleContexts.clear(),
-                    // Replay skips short-term memory. Its pre-correction rule must not vote
-                    // against the rebuilt history. Leave all other session signals intact.
-                    db.savedCurrentSession.update('current_session', {
-                        'meta.relations.gameModes': undefined,
-                        'meta.confidence.gameModes': undefined,
-                        'meta.rankWeights.gameModes': undefined,
-                    }),
+                    db.savedGameLifecycleContexts.clear()
                 ]);
                 await db.savedGameLifecycleContexts.bulkAdd(createLifecycleBucketItems());
             }
         );
-    }
 
-    public async rebuildAllModelsFromHistory(): Promise<void> {
-        const records = sortHistoryRecordsStable(await getHistoryRecords());
-        await this.clearStatistics();
         await Promise.all([
             weightAdjustmentEngine.resetWeightsExcept(PLAYER_WEIGHTS_ID, DEFAULT_PLAYER_WEIGHTS, ['sessionContext']),
             weightAdjustmentEngine.resetWeightsExcept(COUNT_WEIGHTS_ID, DEFAULT_COUNT_WEIGHTS, ['sessionContext']),
