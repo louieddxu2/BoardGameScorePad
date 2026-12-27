@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../../db';
 import { SCORING_RULES, type SavedListItem, type ScoringRule } from '../../types';
 import { getTimeSlot } from '../../utils/playContext';
 import { toHumanCount } from '../../utils/playerSeats';
 import { recommendationService } from './RecommendationService';
-import { contextResolver } from './ContextResolver';
+import { votingEngine } from './VotingEngine';
 import { DEFAULT_SCORING_RULE_WEIGHTS } from './types';
 import { SCORING_RULE_WEIGHTS_ID, weightAdjustmentEngine } from './WeightAdjustmentEngine';
 
@@ -20,7 +20,10 @@ beforeEach(async () => {
     await db.open();
     await db.savedGameModes.bulkPut(SCORING_RULES.map(id => ({ id, name: id, lastUsed: 0, usageCount: 0 })));
 });
-afterEach(async () => { await db.delete(); });
+afterEach(async () => {
+    vi.restoreAllMocks();
+    await db.delete();
+});
 
 it.each([
     ['COOP', 'HIGHEST_WINS'],
@@ -65,10 +68,12 @@ it('resolves all rule voters while excluding the target rule from its own predic
     await db.savedGameLifecycleContexts.bulkPut([
         voter('game_play_stage:second', 'COOP'), voter('game_recency:within_1_day', 'COOP'),
     ]);
-    const voters = await contextResolver.resolveScoringRuleContext({
+    const vote = vi.spyOn(votingEngine, 'calculateScores');
+    await recommendationService.getSuggestedScoringRules({
         gameName: 'game', locationName: 'Home', playerCount: toHumanCount(2),
         knownPlayerIds: ['p', 'p'], timestamp, scoringRule: 'COOP',
     });
+    const [voters] = vote.mock.calls[0];
     expect(voters.map(v => v.factor).sort()).toEqual(Object.keys(DEFAULT_SCORING_RULE_WEIGHTS).sort());
 });
 

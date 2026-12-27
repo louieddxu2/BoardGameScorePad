@@ -17,7 +17,7 @@ export interface NewSessionOptions {
 }
 
 /** Today at "HH:MM", or now when the time is missing or malformed. */
-export function parseStartTime(startTimeStr?: string): number {
+function parseStartTime(startTimeStr?: string): number {
     if (startTimeStr) {
         const [hours, minutes] = startTimeStr.split(':').map(Number);
         if (!isNaN(hours) && !isNaN(minutes)) {

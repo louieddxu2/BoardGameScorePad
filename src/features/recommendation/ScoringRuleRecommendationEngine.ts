@@ -11,6 +11,10 @@ export class ScoringRuleRecommendationEngine {
         weights = DEFAULT_SCORING_RULE_WEIGHTS,
     ): Promise<ScoringRule[]> {
         const voters = await contextResolver.resolveScoringRuleContext(context);
+        if (context.knownPlayerIds?.length) {
+            const playerVoters = await contextResolver.resolvePlayerVoters(context.knownPlayerIds);
+            voters.push(...playerVoters);
+        }
         const modeIds = new Set(await db.savedGameModes.toCollection().primaryKeys());
         const limit = RelationMapper.getVotingLimit('gameModes', modeIds.size);
         const scores = votingEngine.calculateScores(voters, weights, 'gameModes', [], limit);
