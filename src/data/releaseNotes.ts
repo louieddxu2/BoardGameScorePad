@@ -23,8 +23,8 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'new', zh: '開局時會依遊玩紀錄預選勝負規則，例如合作模式。',
-        en: 'When you start a game, the app uses your play history to preselect a win condition, such as co-op mode.' },
+      { kind: 'new', zh: '選好遊戲後，開局面板會依遊玩紀錄預選勝負規則，例如合作模式。',
+        en: 'When you select a game, the setup panel uses your play history to preselect a win condition, such as co-op mode.' },
       { kind: 'fixed', zh: '輸入總分時，上方的數字不再蓋住其他視窗。',
         en: 'The number shown while entering a total no longer covers other windows.' },
       { kind: 'fixed', zh: '相機無法開啟時，原因不再被相機畫面蓋住。',
