@@ -40,7 +40,10 @@ export const useStartGamePanelController = ({
     const [userSelectedUid, setUserSelectedUid] = useState<string | null>(null);
     const [activeMenu, setActiveMenu] = useState<{ type: 'mode' | 'location', bottom: number, left: number, width: number } | null>(null);
     const [isManualInput, setIsManualInput] = useState(!hasLocationHistory);
-    const [activePredictionTarget, setActivePredictionTarget] = useState<GameOption | null>(null);
+    const [activePredictionTarget, setActivePredictionTarget] = useState<{
+        game: GameOption;
+        selected: boolean;
+    } | null>(null);
 
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -54,7 +57,7 @@ export const useStartGamePanelController = ({
         locationId, setLocationId,
         scoringRule, setScoringRule,
         startTimeStr, setStartTimeStr
-    } = useRecommendedGameSetup(activePredictionTarget);
+    } = useRecommendedGameSetup(activePredictionTarget?.game ?? null, activePredictionTarget?.selected);
 
     // --- 2. Logic Hub (Hook) ---
     const {
@@ -66,8 +69,8 @@ export const useStartGamePanelController = ({
 
     // Sync prediction target to resolve circular hook dependency
     useEffect(() => {
-        setActivePredictionTarget(predictionTarget);
-    }, [predictionTarget]);
+        setActivePredictionTarget(predictionTarget ? { game: predictionTarget, selected: !!userSelectedUid } : null);
+    }, [predictionTarget, userSelectedUid]);
 
     // --- Bridging Effect: Auto-Lock ---
     useEffect(() => {

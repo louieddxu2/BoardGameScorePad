@@ -55,8 +55,10 @@ export class ContextResolver {
             return promise.then(item => item ? { item, factor } : null);
         };
 
-        // A. Game (Try BGG ID first, then Name)
-        if (context.bggId) {
+        // A. A list row can show an alias or a template name instead of the saved name.
+        if (context.savedGameId) {
+            promises.push(fetch(db.savedGames.get(context.savedGameId), 'game'));
+        } else if (context.bggId) {
             const preferredGame = db.savedGames.where('bggId').equals(context.bggId).first().then(async item =>
                 item || (context.gameName ? db.savedGames.where('name').equals(context.gameName).first() : undefined)
             );

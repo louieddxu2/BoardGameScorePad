@@ -9,6 +9,7 @@ import { relationshipService } from '../../../services/relationshipService';
 import type { GameTemplate, HistoryRecord, ScoringRule } from '../../../types';
 import { SCORING_RULE_WEIGHTS_ID, weightAdjustmentEngine } from '../../recommendation/WeightAdjustmentEngine';
 import { DEFAULT_SCORING_RULE_WEIGHTS } from '../../recommendation/types';
+import StartGamePanel from '../components/StartGamePanel';
 import { useGameOptionAggregator } from './useGameOptionAggregator';
 import { useStartGamePanelController } from './useStartGamePanelController';
 
@@ -31,6 +32,32 @@ afterEach(async () => {
     cleanup();
     localStorage.clear();
     await db.delete();
+});
+
+it('shows each saved rule on opening the list and on one click, even with aliases', async () => {
+    localStorage.setItem('app_language', 'zh-TW');
+    const games = [
+        {
+            id: 'saved-desert', name: 'Desert', altName: 'The Desert', lastUsed: 5000, usageCount: 1,
+            meta: { relations: { gameModes: [{ id: 'LOWEST_WINS', count: 1 }] } },
+        },
+        {
+            id: 'saved-island', name: 'Island', altName: 'The Island', lastUsed: 1000, usageCount: 1,
+            meta: { relations: { gameModes: [{ id: 'COOP', count: 1 }] } },
+        },
+    ];
+    await db.savedGames.bulkPut(games);
+    await db.savedGameModes.bulkPut(['LOWEST_WINS', 'COOP'].map(id => ({ id, name: id, lastUsed: 1000, usageCount: 1 })));
+    const { result } = renderHook(() => useGameOptionAggregator([], games));
+    const onStart = vi.fn();
+    render(<StartGamePanel options={result.current} onStart={onStart} onSearchClick={vi.fn()} onPin={vi.fn()} />,
+        { wrapper: LanguageProvider });
+    expect(await screen.findByText('最低分贏')).toBeVisible();
+    fireEvent.click(screen.getByText('Island (The Island)'));
+    expect(await screen.findByText('合作模式')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '開始計分' }));
+    expect(onStart.mock.calls[0][0].savedGameId).toBe('saved-island');
+    expect(onStart.mock.calls[0][4].scoringRule).toBe('COOP');
 });
 
 it('uses the corrected cooperative rule on the first game in the panel and the board shortcut after a rebuild', async () => {

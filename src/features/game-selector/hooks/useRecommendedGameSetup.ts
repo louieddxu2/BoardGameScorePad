@@ -12,13 +12,15 @@ interface FieldLocks {
     count: boolean;
 }
 
-export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
+export const useRecommendedGameSetup = (activeGame: GameOption | null, selected = false) => {
   // --- Core State ---
   const [playerCount, setPlayerCountState] = useState(4);
   const [location, setLocationState] = useState('');
   const [locationId, setLocationId] = useState<string | undefined>(undefined);
+  const gameKey = activeGame?.uid === '__CREATE_NEW__' ? 'new:' + activeGame.displayName : activeGame?.uid;
   const { scoringRule, setScoringRule, recommendScoringRule } = useRecommendedScoringRule({
-      gameKey: activeGame?.uid === '__CREATE_NEW__' ? 'new:' + activeGame.displayName : activeGame?.uid,
+      gameKey,
+      savedGameId: activeGame?.savedGameId,
       gameName: activeGame?.displayName,
       bggId: activeGame?.bggId,
       defaultScoringRule: activeGame?.defaultScoringRule,
@@ -33,8 +35,8 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
   });
 
   // Refs for logic control
-  const prevGameIdRef = useRef<string | null>(null);
-  const isColdStartRef = useRef(true); 
+  const previousGame = useRef<{ key?: string; selected: boolean } | null>(null);
+  const setupRequest = useRef(0);
 
   // 1. Initialize Time (Once)
   useEffect(() => {
@@ -89,11 +91,10 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
    * Flow 1: 冷處理 (Cold Start)
    * 順序: 環境 -> 地點 -> 遊戲 -> 人數 -> 勝負規則
    */
-  const flowColdStart = async () => {
-      // A location update can re-enter this flow while count is pending.
-      const firstSelection = prevGameIdRef.current !== activeGame?.uid;
+  const flowColdStart = async (game: GameOption, request: number) => {
       // 1. 推測地點 (Based on Time/Context)
       let nextLoc = await recommendLocation(undefined, undefined, undefined);
+      if (request !== setupRequest.current) return;
       
       if (nextLoc) {
           setLocationState(nextLoc);
@@ -106,17 +107,11 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       // const nextGameId = await recommendGame(nextLoc, undefined);
       // if (nextGameId) { onSwitchGame(nextGameId); } 
       // 目前因為 activeGame 是由上層傳入，這裡無法直接切換遊戲，僅保留邏輯位置。
-      const currentGame = activeGame; 
-
       // 3. 推測人數 (Based on Game + Location)
-      if (currentGame) {
-          const nextCount = await recommendCount(currentGame.displayName, currentGame.bggId, nextLoc);
-          if (nextCount) setPlayerCountState(nextCount);
-          if (firstSelection) void recommendScoringRule(nextCount ?? playerCount, nextLoc);
-      }
-      
-      // Mark as handled
-      isColdStartRef.current = false;
+      const nextCount = await recommendCount(game.displayName, game.bggId, nextLoc);
+      if (request !== setupRequest.current) return;
+      if (nextCount) setPlayerCountState(nextCount);
+      await recommendScoringRule(nextCount ?? playerCount, nextLoc);
   };
 
   /**
@@ -124,12 +119,13 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
    * 觸發: 使用者手動切換遊戲
    * 順序: 遊戲 -> 地點 -> 人數 -> 勝負規則
    */
-  const flowGameLocked = async (game: GameOption) => {
+  const flowGameLocked = async (game: GameOption, request: number) => {
       let nextLoc = location;
 
       // 1. 推測地點 (若未鎖定)
       if (!locks.location) {
           const suggestedLoc = await recommendLocation(game.displayName, game.bggId, undefined);
+          if (request !== setupRequest.current) return;
           if (suggestedLoc) {
               nextLoc = suggestedLoc;
               setLocationState(nextLoc);
@@ -141,6 +137,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       let countForRule = playerCount;
       if (!locks.count) {
           const suggestedCount = await recommendCount(game.displayName, game.bggId, nextLoc);
+          if (request !== setupRequest.current) return;
           if (suggestedCount) {
               setPlayerCountState(suggestedCount);
               countForRule = suggestedCount;
@@ -155,6 +152,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
    * 順序: 地點 -> 遊戲 -> 人數 -> 勝負規則
    */
   const flowLocationLocked = async (newLocation: string, newLocationId?: string) => {
+      const request = ++setupRequest.current;
       // 0. Update State & Lock
       setLocationState(newLocation);
       setLocationId(newLocationId);
@@ -172,6 +170,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
       let countForRule = playerCount;
       if (!currentLocks.count && currentGame) {
           const suggestedCount = await recommendCount(currentGame.displayName, currentGame.bggId, newLocation);
+          if (request !== setupRequest.current) return;
           if (suggestedCount) {
               setPlayerCountState(suggestedCount);
               countForRule = suggestedCount;
@@ -186,6 +185,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
    * 順序: 人數 -> 遊戲 -> 地點 -> 勝負規則
    */
   const flowCountLocked = async (newCount: number) => {
+      const request = ++setupRequest.current;
       // 0. Update State & Lock
       setPlayerCountState(newCount);
       
@@ -207,6 +207,7 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
               currentGame?.bggId, 
               newCount
           );
+          if (request !== setupRequest.current) return;
           if (suggestedLoc) {
               setLocationState(suggestedLoc);
               setLocationId(undefined);
@@ -222,18 +223,20 @@ export const useRecommendedGameSetup = (activeGame: GameOption | null) => {
 
   // Trigger: Game Changed OR Cold Start
   useEffect(() => {
+      const previous = previousGame.current;
+      if (!activeGame && !previous) return;
+
+      // Record the selection before any lookups finish. Tapping the suggested
+      // row is also a selection, even if the game itself hasn't changed.
+      previousGame.current = { key: gameKey, selected };
+      const firstTap = selected && !previous?.selected;
+      if (previous?.key === gameKey && !firstTap) return;
+
+      const request = ++setupRequest.current;
       if (!activeGame) return;
-      
-      const isGameSwitch = prevGameIdRef.current !== activeGame.uid;
-      
-      if (isColdStartRef.current) {
-          flowColdStart();
-      } else if (isGameSwitch) {
-          flowGameLocked(activeGame);
-      }
-      
-      prevGameIdRef.current = activeGame.uid;
-  }, [activeGame, locks.location, locks.count, location]); // Dependencies ensure we access latest state
+      if (!previous && !selected) void flowColdStart(activeGame, request);
+      else void flowGameLocked(activeGame, request);
+  }, [activeGame, gameKey, selected]);
 
   // Trigger Wrappers
   const handleManualLocationChange = (val: string, id?: string) => {

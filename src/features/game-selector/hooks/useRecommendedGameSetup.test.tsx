@@ -108,6 +108,60 @@ it('votes only once when the first location renders while the count is still loa
     expect(rules).toHaveBeenCalledWith(expect.objectContaining({ locationName: 'Cafe', playerCount: 3 }));
 });
 
+it('uses the clicked game even if the initial panel lookup has not finished', async () => {
+    const games = [board, other];
+    const initial = pending<string[]>();
+    const locations = vi.mocked(recommendationService.getSuggestedLocations)
+        .mockReturnValueOnce(initial.promise)
+        .mockImplementation(async context => context.gameName === other.displayName ? ['Club'] : ['Cafe']);
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules)
+        .mockImplementation(async context => context.locationName === 'Club' ? ['COOP_NO_SCORE'] : ['HIGHEST_WINS']);
+    const { result } = renderHook(() => useStartGamePanelController({ options: games, onStart: vi.fn() }),
+        { wrapper: LanguageProvider });
+    expect(locations).toHaveBeenCalledOnce();
+    await act(async () => result.current.handleOptionClick(other));
+    expect(result.current).toMatchObject({ dockedItem: other, location: 'Club', scoringRule: 'COOP_NO_SCORE' });
+    await act(async () => initial.resolve(['Old location']));
+    expect(result.current).toMatchObject({ location: 'Club', scoringRule: 'COOP_NO_SCORE' });
+    expect(rules).toHaveBeenCalledOnce();
+});
+
+it('treats the first tap on the preselected row as a game selection', async () => {
+    const locations = vi.mocked(recommendationService.getSuggestedLocations)
+        .mockImplementation(async context => context.gameName ? ['Club'] : ['Cafe']);
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules)
+        .mockImplementation(async context => context.locationName === 'Club' ? ['COOP'] : ['HIGHEST_WINS']);
+    const { result } = renderPanel();
+    await waitFor(() => expect(result.current.scoringRule).toBe('HIGHEST_WINS'));
+    await act(async () => result.current.handleOptionClick(board));
+    expect(result.current).toMatchObject({ location: 'Club', scoringRule: 'COOP' });
+    expect(locations).toHaveBeenCalledTimes(2);
+    expect(rules).toHaveBeenCalledTimes(2);
+});
+
+it('restores the prediction when the same game reappears after the list briefly emptied', async () => {
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockResolvedValue(['COOP']);
+    const { result, rerender } = renderPanel();
+    await waitFor(() => expect(result.current.scoringRule).toBe('COOP'));
+    rerender([]);
+    await act(async () => rerender([board]));
+    expect(result.current.scoringRule).toBe('COOP');
+    expect(rules).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the newest prediction when returning to a game before its original vote completes', async () => {
+    const first = pending<ScoringRule[]>();
+    const rules = vi.mocked(recommendationService.getSuggestedScoringRules)
+        .mockReturnValueOnce(first.promise).mockResolvedValue(['COOP']);
+    const { result, rerender } = renderPanel();
+    await waitFor(() => expect(rules).toHaveBeenCalledOnce());
+    await act(async () => rerender([other]));
+    await act(async () => rerender([board]));
+    expect(result.current.scoringRule).toBe('COOP');
+    await act(async () => first.resolve(['HIGHEST_WINS']));
+    expect(result.current.scoringRule).toBe('COOP');
+});
+
 it('locks a manual rule even when the pending vote finishes and resets the lock only on a different game', async () => {
     const slow = pending<ScoringRule[]>();
     const rules = vi.mocked(recommendationService.getSuggestedScoringRules).mockReturnValue(slow.promise);

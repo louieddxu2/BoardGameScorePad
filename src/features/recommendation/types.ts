@@ -3,6 +3,7 @@ import { ScoringRule } from '../../types';
 import type { HumanCount } from '../../utils/playerSeats';
 
 export interface RecommendationContext {
+    savedGameId?: string;
     gameName?: string;
     bggId?: string;
     locationName?: string;
