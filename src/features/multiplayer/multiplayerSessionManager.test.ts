@@ -106,6 +106,20 @@ describe('multiplayer session manager', () => {
     expect(purgeOwnedRoomData).not.toHaveBeenCalled();
   });
 
+  it('keeps host registration independent of the number of participants', () => {
+    const manager = createMultiplayerSessionManager();
+    manager.register('room-1', createRuntime('host'), 'connecting');
+    manager.setConnectionCount('room-1', 0);
+    expect(manager.get('room-1')?.status).toBe('connecting');
+    manager.setConnectionStatus('room-1', 'connected');
+    manager.setConnectionCount('room-1', 1);
+    manager.setConnectionCount('room-1', 0);
+    expect(manager.get('room-1')?.status).toBe('connected');
+    manager.setConnectionStatus('room-1', 'reconnecting');
+    manager.setConnectionCount('room-1', 0);
+    expect(manager.get('room-1')?.status).toBe('reconnecting');
+  });
+
   it('marks a player with no connections as reconnecting while keeping the runtime alive', () => {
     const manager = createMultiplayerSessionManager(); const runtime = createRuntime('player');
     manager.register('room-1', runtime, 'connected');

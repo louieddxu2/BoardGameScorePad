@@ -6,13 +6,27 @@ import { createLocalScoreStateSyncAdapter, multiplayerLocalStore } from './multi
 import { createMultiplayerP2PRuntimeTransport } from './multiplayerP2PRuntimeTransport';
 import { createMultiplayerHostRoomRuntime } from './multiplayerRoomRuntime';
 import { multiplayerSessionManager } from './multiplayerSessionManager';
+import { MULTIPLAYER_JOIN_DEADLINE_MS } from './multiplayerConnectionLifecycle';
 import { releaseMultiplayerRoomOwnership, retainMultiplayerCompletionRelay } from './multiplayerPersistence';
+
+/** New and resumed rooms advertise the same ID only while PeerJS has registered it. */
+export const createMultiplayerHostTransport = (roomId: string, onReady?: () => void) =>
+  createMultiplayerP2PRuntimeTransport({
+    Peer,
+    adapter: createLocalScoreStateSyncAdapter(roomId, 'host'),
+    logger: message => console.info('[multiplayer]', message),
+    onHostReadyChange: ready => {
+      multiplayerSessionManager.setConnectionStatus(roomId, ready ? 'connected' : 'reconnecting');
+      if (ready) onReady?.();
+    },
+  });
 
 /** Bootstrap and start a host room while honoring the caller's cancellation token. */
 export const openMultiplayerHostRoom = async ({
-  readBoard, isCurrentRequest, onOpened, onOpenError, onSettled,
+  readBoard, signal, isCurrentRequest, onOpened, onOpenError, onSettled,
 }: {
   readBoard: () => { currentSession: GameSession | null; activeTemplate: GameTemplate | null };
+  signal: AbortSignal;
   isCurrentRequest: () => boolean;
   onOpened: (roomId: string) => void;
   onOpenError: () => void;
@@ -22,6 +36,9 @@ export const openMultiplayerHostRoom = async ({
   let transport: ReturnType<typeof createMultiplayerP2PRuntimeTransport> | undefined;
   let registered = false;
   let opened = false;
+  let settleRegistration: ((ready: boolean) => void) | undefined;
+  let timeout: number | undefined;
+  const cancelRegistration = () => settleRegistration?.(false);
   try {
     const deviceId = await getOrCreateMultiplayerDeviceId(multiplayerDeliveryStore);
     const { currentSession: roomSession, activeTemplate: roomTemplate } = readBoard();
@@ -29,8 +46,7 @@ export const openMultiplayerHostRoom = async ({
 
     roomId = `scorepad-${generateId(12)}`;
     const createdRoomId = roomId;
-    const adapter = createLocalScoreStateSyncAdapter(roomId, 'host');
-    transport = createMultiplayerP2PRuntimeTransport({ Peer, adapter, logger: (message) => console.info('[multiplayer]', message) });
+    transport = createMultiplayerHostTransport(roomId, () => settleRegistration?.(true));
     const callbacks = multiplayerSessionManager.createRuntimeCallbacks(roomId);
     const runtime = await createMultiplayerHostRoomRuntime({
       roomId,
@@ -49,13 +65,25 @@ export const openMultiplayerHostRoom = async ({
     multiplayerSessionManager.register(roomId, runtime, 'connecting');
     registered = true;
     transport.setConnectionChangeHandler?.((connectionCount) => multiplayerSessionManager.setConnectionCount(createdRoomId, connectionCount));
+    const registration = new Promise<boolean>(resolve => { settleRegistration = resolve; });
+    signal.addEventListener('abort', cancelRegistration);
+    timeout = window.setTimeout(cancelRegistration, MULTIPLAYER_JOIN_DEADLINE_MS);
     runtime.start();
+    const ready = await registration;
+    if (!isCurrentRequest()) return;
+    if (!ready) {
+      onOpenError();
+      return;
+    }
     onOpened(roomId);
     opened = true;
   } catch (error) {
     console.warn('[multiplayer] Failed to open room:', error);
     if (isCurrentRequest()) onOpenError();
   } finally {
+    window.clearTimeout(timeout);
+    signal.removeEventListener('abort', cancelRegistration);
+    settleRegistration = undefined;
     if (!opened && roomId) {
       try {
         if (!registered) transport?.stop?.();

@@ -75,6 +75,7 @@ export const createP2PHandshakeSync = (options: {
   lifecycleTarget?: P2PLifecycleTarget | null;
   onMessage?: (message: unknown, connection: P2PDataConnection) => void | Promise<void>;
   onConnectionOpen?: (connection: P2PDataConnection) => void | Promise<void>;
+  onHostReadyChange?: (ready: boolean) => void;
   onConnectionClose?: (connection: P2PDataConnection) => void | Promise<void>;
   onConnectionChange?: (connectionCount: number) => void | Promise<void>;
   logger?: (message: string, level?: 'info' | 'error') => void;
@@ -234,19 +235,10 @@ export const createP2PHandshakeSync = (options: {
     disposeTransport();
     const nextPeer = new options.Peer(roomId, options.peerOptions);
     peer = nextPeer;
-    nextPeer.on('open', (openedId) => {
-      if (peer !== nextPeer) return;
-      reconnectAttempt = 0;
-      if (typeof openedId === 'string' && openedId !== roomId) {
-        log(`Host room id changed unexpectedly: ${openedId}`, 'error');
-      }
-    });
-    nextPeer.on('connection', (connection) => {
-      if (peer === nextPeer && isP2PConnection(connection)) setupConnection(connection);
-    });
-    nextPeer.on('error', (error) => {
+    const hostFailed = (error: unknown) => {
       if (peer !== nextPeer) return;
       log(`Peer error: ${String(error)}`, 'error');
+      options.onHostReadyChange?.(false);
       disposeTransport();
       // A host stays reachable while its Peer is alive; retry only when that Peer fails.
       if (!stopping && autoReconnect && desiredMode === 'host' && desiredRoomId) {
@@ -258,6 +250,19 @@ export const createP2PHandshakeSync = (options: {
           if (!stopping && desiredMode === 'host' && desiredRoomId) createHostPeer(desiredRoomId);
         }, delay);
       }
+    };
+    nextPeer.on('error', hostFailed);
+    nextPeer.on('open', (openedId) => {
+      if (peer !== nextPeer) return;
+      if (openedId !== roomId) {
+        hostFailed(`Host room id changed unexpectedly: ${String(openedId)}`);
+        return;
+      }
+      reconnectAttempt = 0;
+      options.onHostReadyChange?.(true);
+    });
+    nextPeer.on('connection', (connection) => {
+      if (peer === nextPeer && isP2PConnection(connection)) setupConnection(connection);
     });
     return nextPeer;
   };

@@ -1,5 +1,8 @@
 import { generateId } from '../../utils/idGenerator';
 
+// Allow for PeerJS registration and board import around the 10s channel-open timeout.
+export const MULTIPLAYER_JOIN_DEADLINE_MS = 15_000;
+
 export type MultiplayerLifecyclePhase =
   | 'idle'
   | 'connecting'
@@ -31,7 +34,7 @@ export const createMultiplayerConnectionLifecycle = (options?: {
   joinDeadlineMs?: number;
   createGeneration?: () => string;
 }) => {
-  const joinDeadlineMs = options?.joinDeadlineMs ?? 3_000;
+  const joinDeadlineMs = options?.joinDeadlineMs ?? MULTIPLAYER_JOIN_DEADLINE_MS;
   const createGeneration = options?.createGeneration ?? generateId;
   let now = 0;
   let joinDeadline: number | null = null;
@@ -99,7 +102,7 @@ export const createMultiplayerConnectionLifecycle = (options?: {
     advanceTo(nextNow: number) {
       if (nextNow < now) throw new Error('multiplayer_lifecycle_clock_cannot_move_backwards');
       now = nextNow;
-      if (joinDeadline === null || now <= joinDeadline || !snapshot.generation) return;
+      if (joinDeadline === null || now < joinDeadline || !snapshot.generation) return;
       const generation = snapshot.generation;
       commands.push({ type: 'disconnect', generation }, { type: 'join-timeout', generation });
       snapshot = { ...snapshot, phase: 'failed' };

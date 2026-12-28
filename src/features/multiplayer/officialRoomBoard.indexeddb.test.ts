@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../../db';
 import type { GameSession, GameTemplate } from '../../types';
 import { getOfficialTemplateAtVersion } from '../official-boards/officialBoards';
-import { createMultiplayerLocalStore } from './multiplayerLocalStore';
+import { createLocalScoreStateSyncAdapter, createMultiplayerLocalStore } from './multiplayerLocalStore';
+import { readSyncItemPayload } from './scoreStateSyncAdapter';
 import { persistMultiplayerBootstrap, releaseMultiplayerRoomOwnership } from './multiplayerPersistence';
 import { MULTIPLAYER_PROTOCOL_VERSION } from './protocol';
 
@@ -36,6 +37,35 @@ const join = (template: GameTemplate) => {
     template, session, revision: 1, exportedAt: 1,
   } }, createMultiplayerLocalStore());
 };
+
+it.each([
+  { pinned: 0, installedVersion: 2 },
+  { pinned: 1, installedVersion: 2 },
+  { pinned: 2, installedVersion: 0 },
+  { pinned: 2, installedVersion: null },
+])('shares the board pinned to the game (version $pinned) with installed version $installedVersion', async ({ pinned, installedVersion }) => {
+  const original = { ...installed, officialVersion: pinned || undefined, columns: [
+    { ...installed.columns[0], id: 'original-truck' },
+  ] };
+  if (installedVersion !== null) await db.builtins.put({ ...installed, officialVersion: installedVersion });
+  await db.officialVersions.put({ id: original.id, version: pinned, template: original });
+  await db.sessions.put({
+    id: 'play', name: 'X', templateId: installed.id, officialVersion: pinned,
+    startTime: 1, status: 'active', players: [],
+  });
+  await db.multiplayerRooms.put({
+    roomId: 'room', sessionId: 'play', templateId: installed.id, hostDeviceId: 'host',
+    role: 'host', revision: 2, createdAt: 1, updatedAt: 2,
+  });
+  const adapter = createLocalScoreStateSyncAdapter('room', 'host');
+  const item = await adapter.getItem('play');
+  expect(item).not.toBeNull();
+  const payload = JSON.parse(await readSyncItemPayload(item!.payload));
+  expect(payload.template.columns).toEqual(original.columns);
+  expect(payload.template.officialVersion ?? 0).toBe(pinned);
+  expect(payload.session.officialVersion).toBe(pinned);
+  expect((await db.builtins.get(installed.id))?.officialVersion).toBe(installedVersion ?? undefined);
+});
 
 it('uses the installed official board when the host has the same version, even if it was installed at another time', async () => {
   await db.builtins.put(installed);

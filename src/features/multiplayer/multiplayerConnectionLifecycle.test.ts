@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createMultiplayerConnectionLifecycle } from './multiplayerConnectionLifecycle';
 
 describe('multiplayer connection acceptance contract', () => {
-  it('requires the first bootstrap to reach player selection within three seconds', () => {
-    const lifecycle = createMultiplayerConnectionLifecycle({ joinDeadlineMs: 3_000 });
+  it('allows time to receive the board after a slow connection', () => {
+    const lifecycle = createMultiplayerConnectionLifecycle();
     const generation = lifecycle.scanQr('room-1');
 
-    lifecycle.advanceTo(2_999);
+    lifecycle.advanceTo(14_999);
     lifecycle.bootstrapReceived(generation);
 
     expect(lifecycle.getSnapshot()).toMatchObject({ phase: 'selecting-players', roomId: 'room-1', generation });
@@ -14,10 +14,10 @@ describe('multiplayer connection acceptance contract', () => {
   });
 
   it('fails explicitly instead of waiting forever when player selection misses the deadline', () => {
-    const lifecycle = createMultiplayerConnectionLifecycle({ joinDeadlineMs: 3_000 });
+    const lifecycle = createMultiplayerConnectionLifecycle();
     const generation = lifecycle.scanQr('room-1');
 
-    lifecycle.advanceTo(3_001);
+    lifecycle.advanceTo(15_000);
 
     expect(lifecycle.getSnapshot()).toMatchObject({ phase: 'failed', generation });
     expect(lifecycle.drainCommands()).toEqual(expect.arrayContaining([

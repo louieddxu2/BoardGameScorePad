@@ -11,10 +11,10 @@ import type { BootstrapPackageMessage } from '../features/multiplayer/protocol';
 import { isInAppBrowser } from '../components/modals/InAppBrowserGuide';
 import { multiplayerSessionManager } from '../features/multiplayer/multiplayerSessionManager';
 import { startMultiplayerQrJoin } from '../features/multiplayer/multiplayerQrJoin';
+import { MULTIPLAYER_JOIN_DEADLINE_MS } from '../features/multiplayer/multiplayerConnectionLifecycle';
 import { MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM, consumeMultiplayerJoinAfterUpdate } from '../features/multiplayer/multiplayerJoinResume';
 
 type JoinTransport = ReturnType<typeof createMultiplayerP2PRuntimeTransport>;
-const MULTIPLAYER_JOIN_DEADLINE_MS = 3_000;
 
 interface MultiplayerQrJoinLifecycleOptions {
   isDbReady: boolean;
@@ -144,7 +144,7 @@ export const useMultiplayerQrJoinLifecycle = ({
       resetMultiplayerJoinState(roomId);
       showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_join_timeout'), type: 'warning' });
       // Room cleanup can be serialized behind an earlier purge. It must not
-      // delay the user-visible three-second failure boundary.
+      // delay the user-visible join timeout.
       void multiplayerSessionManager.closeRoom(roomId, { deleteLocalRoom: true });
     };
     const startJoin = async () => {

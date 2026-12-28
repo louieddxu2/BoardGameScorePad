@@ -81,6 +81,30 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     FakePeer.instances = [];
   });
 
+  it('advertises only the confirmed room ID and invalidates it during host reconnects', async () => {
+    vi.useFakeTimers();
+    const onHostReadyChange = vi.fn();
+    const transport = createMultiplayerP2PRuntimeTransport({ Peer: FakePeer, adapter: createAdapter(), onHostReadyChange });
+    transport.startHost?.('room-1');
+    const original = FakePeer.instances[0];
+    expect(onHostReadyChange).not.toHaveBeenCalled();
+    original.emit('open', 'room-1');
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(true);
+    original.emit('error', new Error('signaling lost'));
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(false);
+    original.emit('open', 'room-1');
+    await vi.advanceTimersByTimeAsync(1_000);
+    FakePeer.instances[1].emit('open', 'wrong-id');
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+    FakePeer.instances[2].emit('open', 'room-1');
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(true);
+    transport.stop?.();
+    onHostReadyChange.mockClear();
+    FakePeer.instances[2].emit('open', 'room-1');
+    expect(onHostReadyChange).not.toHaveBeenCalled();
+  });
+
   it('receives large transfers after real PeerJS decoding turns internally reassembled chunks into byte views', async () => {
     const text = JSON.stringify({ name: 'Large board', inputs: 'x'.repeat(40_000) });
     const payload = Uint8Array.from(new TextEncoder().encode(text)).buffer;

@@ -79,6 +79,16 @@ it('routes the entry to the introduction without a host room, then shows QR in t
 
   expect(screen.getByRole('dialog')).toBe(dialog);
   expect(screen.getByRole('img')).toBeInTheDocument();
+  const previousUrl = props.multiplayer.multiplayerJoinUrl;
+  props.multiplayer = { ...props.multiplayer, multiplayerJoinUrl: '' };
+  rerender(workspace());
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.getByText(/Reconnecting/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Open room' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Close room' })).toBeEnabled();
+  props.multiplayer = { ...props.multiplayer, multiplayerJoinUrl: previousUrl };
+  rerender(workspace());
+  expect(screen.getByRole('img')).toBeVisible();
   expect(pushState).toHaveBeenCalledTimes(1);
   await act(async () => { await new Promise(resolve => window.setTimeout(resolve, 300)); });
   act(() => { window.dispatchEvent(new PopStateEvent('popstate')); });

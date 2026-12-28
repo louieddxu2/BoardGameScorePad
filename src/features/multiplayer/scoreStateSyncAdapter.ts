@@ -30,7 +30,7 @@ export interface SyncItem {
 export interface ScoreStateSyncStore {
   getRoom(roomId: string): Promise<MultiplayerRoomRecord | undefined>;
   getSession(sessionId: string): Promise<GameSession | undefined>;
-  getTemplate(templateId: string): Promise<GameTemplate | undefined>;
+  getTemplate(templateId: string, officialVersion?: number): Promise<GameTemplate | undefined>;
   applyRemoteBootstrap(message: BootstrapPackageMessage, isActive: () => boolean): Promise<void>;
 }
 
@@ -139,12 +139,15 @@ export const createScoreStateSyncAdapter = (options: {
       const room = await options.store.getRoom(options.roomId);
       if (!active || !room || room.sessionId !== id) return null;
 
-      if (room.status === 'completed') {
-        const [session, template] = await Promise.all([
-          Promise.resolve(room.completedSession ?? options.store.getSession(room.sessionId)),
-          Promise.resolve(room.completedTemplate ?? options.store.getTemplate(room.templateId)),
-        ]);
-        if (!active || !session || !template) return null;
+      // A resumed game may still use an earlier official board after a catalog update.
+      const completed = room.status === 'completed';
+      const session = (completed ? room.completedSession : undefined) ?? await options.store.getSession(room.sessionId);
+      if (!active || !session) return null;
+      const template = (completed ? room.completedTemplate : undefined)
+        ?? await options.store.getTemplate(room.templateId, session.officialVersion);
+      if (!active || !template) return null;
+
+      if (completed) {
         const completedAt = room.completedAt ?? room.updatedAt;
         const finalSession: GameSession = {
           ...sessionForPeers(session),
@@ -167,12 +170,6 @@ export const createScoreStateSyncAdapter = (options: {
           payload: serializePayload(completion),
         };
       }
-
-      const [session, template] = await Promise.all([
-        options.store.getSession(room.sessionId),
-        options.store.getTemplate(room.templateId),
-      ]);
-      if (!active || !session || !template) return null;
 
       return createScoreStateSyncItem({
         room: {

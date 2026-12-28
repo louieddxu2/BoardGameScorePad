@@ -14,7 +14,7 @@ import {
 import type { SessionCompletedMessage } from './protocol';
 import { createScoreStateSyncAdapter } from './scoreStateSyncAdapter';
 import { generateId } from '../../utils/idGenerator';
-import { archiveOfficialVersion, isOfficialTemplateId, localOfficialVersion } from '../official-boards/officialBoards';
+import { archiveOfficialVersion, getOfficialTemplateAtVersion, isOfficialTemplateId, localOfficialVersion } from '../official-boards/officialBoards';
 
 /** Tables a room template write touches: official boards go to their versions, others to personal boards. */
 const templateTables = (template: GameTemplate) =>
@@ -208,7 +208,9 @@ export const createLocalScoreStateSyncAdapter = (roomId: string, role: 'host' | 
     store: {
       getRoom: (id) => db.multiplayerRooms.get(id),
       getSession: (id) => db.sessions.get(id),
-      getTemplate: (id) => multiplayerLocalStore.getTemplate(id),
+      getTemplate: async (id, version) => isOfficialTemplateId(id) && version !== undefined
+        ? (await getOfficialTemplateAtVersion(id, version)) ?? undefined
+        : multiplayerLocalStore.getTemplate(id),
       applyRemoteBootstrap(message, isActive) {
         const task = bootstrapQueue.then(async () => {
           if (!isActive()) return;

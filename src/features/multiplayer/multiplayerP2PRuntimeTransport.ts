@@ -13,6 +13,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
   peerOptions?: unknown;
   chunkSize?: number;
   forceInitialSync?: boolean;
+  onHostReadyChange?: (ready: boolean) => void;
   logger?: (message: string, level?: 'info' | 'error') => void;
 }): MultiplayerRoomRuntimeTransport => {
   let stopped = false;

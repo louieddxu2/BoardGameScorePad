@@ -8,6 +8,7 @@ import type { BoardSyncStatus } from '../../../features/multiplayer/multiplayerR
 
 interface MultiplayerRoomModalProps {
   isOpen: boolean;
+  isReconnecting?: boolean;
   joinUrl: string;
   connectionCount: number;
   boardSyncStatus: BoardSyncStatus;
@@ -19,11 +20,11 @@ interface MultiplayerRoomModalProps {
   onClose: () => void;
 }
 
-const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, joinUrl, connectionCount, boardSyncStatus, isOpeningRoom = false, hasOpenError = false, onOpenRoom, onPublishBoardUpdate, onCloseRoom, onClose }) => {
+const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, isReconnecting = false, joinUrl, connectionCount, boardSyncStatus, isOpeningRoom = false, hasOpenError = false, onOpenRoom, onPublishBoardUpdate, onCloseRoom, onClose }) => {
   const { t } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
   const { zIndex } = useModalBackHandler(isOpen, onClose, 'multiplayer-room');
-  const hasRoom = Boolean(joinUrl);
+  const description = joinUrl ? 'multiplayer_room_desc' : isReconnecting ? 'multiplayer_reconnecting' : 'multiplayer_intro_desc';
   const handlePublish = async () => {
     if (boardSyncStatus !== 'error') return;
     try {
@@ -41,17 +42,19 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, joi
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
             <h2 id="multiplayer-room-title" className="text-lg font-bold text-txt-primary">{t('multiplayer_room_title')}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-txt-secondary">{t(hasRoom ? 'multiplayer_room_desc' : 'multiplayer_intro_desc')}</p>
+            <p className="mt-1 text-sm leading-relaxed text-txt-secondary">{t(description)}</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 -mr-2 text-txt-muted hover:text-txt-primary" aria-label={tCommon('close')}>
             <X size={20} />
           </button>
         </div>
-        {hasRoom ? (
+        {joinUrl || isReconnecting ? (
           <>
-            <div className="flex justify-center rounded-lg bg-white p-4">
-              <QRCodeSVG value={joinUrl} size={224} level="M" includeMargin className="h-auto w-full max-w-[224px]" role="img" aria-label={t('multiplayer_room_desc')} />
-            </div>
+            {joinUrl && (
+              <div className="flex justify-center rounded-lg bg-white p-4">
+                <QRCodeSVG value={joinUrl} size={224} level="M" includeMargin className="h-auto w-full max-w-[224px]" role="img" aria-label={t('multiplayer_room_desc')} />
+              </div>
+            )}
             {boardSyncStatus !== 'synced' && (
               <div className="mt-3">
                 {boardSyncStatus === 'error' ? (
@@ -67,10 +70,12 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, joi
                 )}
               </div>
             )}
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2.5 text-sm font-medium text-txt-secondary">
-              <UsersRound size={17} className="shrink-0 text-brand-primary" />
-              <span>{connectionCount > 0 ? t('multiplayer_connected_count', { count: connectionCount }) : t('multiplayer_waiting')}</span>
-            </div>
+            {joinUrl && (
+              <div className="mt-4 flex items-center gap-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2.5 text-sm font-medium text-txt-secondary">
+                <UsersRound size={17} className="shrink-0 text-brand-primary" />
+                <span>{connectionCount > 0 ? t('multiplayer_connected_count', { count: connectionCount }) : t('multiplayer_waiting')}</span>
+              </div>
+            )}
             {onCloseRoom && (
               <div className="mt-5 border-t border-surface-border pt-4">
                 <button type="button" onClick={() => { void onCloseRoom(); }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-status-danger bg-status-danger px-3 py-3 text-base font-bold text-txt-on-color transition-colors hover:bg-status-danger/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-status-danger">

@@ -67,7 +67,7 @@ export const useMultiplayerRoomLifecycle = ({
   const completionRelayTimeoutsRef = useRef(new Map<string, number>());
   const isJoiningMultiplayerRef = useRef(false);
   const roomModalSessionIdRef = useRef<string | null>(null);
-  const roomOpeningRef = useRef<{ sessionId: string; cancelled: boolean } | null>(null);
+  const roomOpeningRef = useRef<AbortController | null>(null);
   const participantTransportRef = useRef<ReturnType<typeof createMultiplayerP2PRuntimeTransport> | null>(null);
   const tabCoordinatorRef = useRef<ReturnType<typeof createMultiplayerTabCoordinator> | null>(null);
   const activeTabClaimRef = useRef<MultiplayerTabClaim | null>(null);
@@ -91,7 +91,7 @@ export const useMultiplayerRoomLifecycle = ({
 
   const handleCloseMultiplayerRoomModal = useCallback(() => {
     roomModalSessionIdRef.current = null;
-    if (roomOpeningRef.current) roomOpeningRef.current.cancelled = true;
+    roomOpeningRef.current?.abort();
     setIsMultiplayerRoomModalOpen(false);
     setHasMultiplayerRoomOpenError(false);
   }, []);
@@ -199,7 +199,7 @@ export const useMultiplayerRoomLifecycle = ({
 
   useEffect(() => () => {
     clearMultiplayerJoinTimeout();
-    if (roomOpeningRef.current) roomOpeningRef.current.cancelled = true;
+    roomOpeningRef.current?.abort();
     roomOpeningRef.current = null;
   }, [clearMultiplayerJoinTimeout]);
 
@@ -330,17 +330,18 @@ export const useMultiplayerRoomLifecycle = ({
       || !currentSession || currentSession.status !== 'active' || !activeTemplate
       || roomModalSessionIdRef.current !== currentSession.id) return;
 
-    const request = { sessionId: currentSession.id, cancelled: false };
+    const request = new AbortController();
     roomOpeningRef.current = request;
     setIsOpeningMultiplayerRoom(true);
     setHasMultiplayerRoomOpenError(false);
-    const isCurrentRequest = () => roomOpeningRef.current === request && !request.cancelled
-      && roomModalSessionIdRef.current === request.sessionId
-      && appDataRef.current.currentSession?.id === request.sessionId
+    const isCurrentRequest = () => roomOpeningRef.current === request && !request.signal.aborted
+      && roomModalSessionIdRef.current === currentSession.id
+      && appDataRef.current.currentSession?.id === currentSession.id
       && appDataRef.current.currentSession.status === 'active'
       && !activeMultiplayerRoomRef.current && !pendingMultiplayerJoinRef.current;
     await openMultiplayerHostRoom({
       readBoard: () => appDataRef.current,
+      signal: request.signal,
       isCurrentRequest,
       onOpened: (roomId) => setActiveRoom({ roomId, role: 'host' }),
       onOpenError: () => setHasMultiplayerRoomOpenError(true),
@@ -442,7 +443,7 @@ export const useMultiplayerRoomLifecycle = ({
   const multiplayerRoomState = activeMultiplayerRoom
     ? multiplayerSessionManager.get(activeMultiplayerRoom.roomId)
     : null;
-  const multiplayerJoinUrl = activeMultiplayerRoom?.role === 'host'
+  const multiplayerJoinUrl = activeMultiplayerRoom?.role === 'host' && multiplayerRoomState?.status === 'connected'
     ? createMultiplayerJoinUrl(window.location.origin, window.location.pathname, activeMultiplayerRoom.roomId)
     : '';
 

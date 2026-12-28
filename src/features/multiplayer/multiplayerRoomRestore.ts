@@ -4,6 +4,7 @@ import { getOrCreateMultiplayerDeviceId, multiplayerDeliveryStore } from './mult
 import { createLocalScoreStateSyncAdapter, multiplayerLocalStore } from './multiplayerLocalStore';
 import { multiplayerParticipantBindingStore, participantBindingKey } from './multiplayerParticipantBinding';
 import { createMultiplayerP2PRuntimeTransport } from './multiplayerP2PRuntimeTransport';
+import { createMultiplayerHostTransport } from './multiplayerHostRoomLifecycle';
 import { restoreMultiplayerHostRoomRuntime, restoreMultiplayerPlayerRoomRuntime } from './multiplayerRoomRuntime';
 import type { MultiplayerPlayerRoomRuntime } from './multiplayerRoomRuntime';
 import { multiplayerSessionManager } from './multiplayerSessionManager';
@@ -60,8 +61,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
     }
 
     if (room.role === 'host') {
-      const adapter = createLocalScoreStateSyncAdapter(room.roomId, 'host');
-      const transport = createMultiplayerP2PRuntimeTransport({ Peer, adapter, logger: (message) => console.info('[multiplayer]', message) });
+      const transport = createMultiplayerHostTransport(room.roomId);
       const callbacks = multiplayerSessionManager.createRuntimeCallbacks(room.roomId);
       const runtime = await restoreMultiplayerHostRoomRuntime({
         roomId: room.roomId,

@@ -131,11 +131,8 @@ export const createMultiplayerSessionManager = (
       const state = rooms.get(roomId);
       if (!state || !state.runtime) return;
       state.connectionCount = Math.max(0, connectionCount);
-      if (state.connectionCount > 0 || state.role === 'host') {
-        state.status = 'connected';
-      } else {
-        state.status = 'reconnecting';
-      }
+      // For hosts, only the signaling server can confirm the room is reachable.
+      if (state.role === 'player') state.status = state.connectionCount > 0 ? 'connected' : 'reconnecting';
       notify();
     },
     setParticipantClaims(roomId, claims) {
