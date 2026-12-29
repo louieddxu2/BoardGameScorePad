@@ -31,7 +31,7 @@ def order(S,v,w,h):
     H=np.bincount((np.degrees(a)%180/3).astype(int)%60,wt,60); H=(np.roll(H,1)+2*H+np.roll(H,-1))/2; M=H.reshape(3,20)      # three directions 60 degrees apart must all be there
     g=np.cbrt(M[0]*M[1]*M[2]); i=int(g.argmax()); return 3*(g[i]-np.median(g))/T, np.radians(3*i+1.5)
 
-def tilt(S,w,h,top=6):
+def tilt(S,w,h,top=10):
     """Turn of the camera that brings the edges into three directions 60 degrees apart; several candidates."""
     g=np.radians(np.arange(-60,61,5)); C=[(order(S,(a,b),w,h)[0],a,b) for a in g for b in g if np.hypot(a,b)<=np.radians(62)]
     C.sort(reverse=True); out=[]
@@ -189,11 +189,11 @@ def tableness(L,free):
 
 # ---- tokens: an even disc of a known size that differs from what surrounds it
 RAD=(.265,.285,.305); NS=12; PRO=np.array([[30,7,3],[66,3,35],[63,33,48],[56,58,10],[71,-2,-25]],float)      # bear, elk, fox, salmon, hawk
-def ker(r0,r1,sec=None):
+def ker(r0,r1,sec=None,Q=Q):
     n=int(r1*Q)+2; y,x=np.mgrid[-n:n+1,-n:n+1]; d=np.hypot(x,y)/Q; m=(d>=r0)&(d<=r1)
     if sec is not None: m&=((np.degrees(np.arctan2(y,x))%360)//(360/NS)==sec)
     return m.astype(np.float32)/max(1,m.sum())
-KR=[(ker(.58*r,.93*r),[ker(r+.015,r+.06,s) for s in range(NS)]) for r in RAD]
+KR,KH=[[(ker(.58*r,.93*r,None,q),[ker(r+.015,r+.06,s,q) for s in range(NS)]) for r in RAD] for q in (Q,Q/2)]      # full and half size
 def disc(p,reach=.3,taken=()):
     """The best disc whose middle is within reach of the middle of the tile and not on a token already found."""
     n=p.shape[0]//2; r=int(reach*Q/2)*2; GX,GY=np.meshgrid(n+np.arange(-r,r+1,2),n+np.arange(-r,r+1,2)); m=np.hypot(GX-n,GY-n)<reach*Q
@@ -205,17 +205,34 @@ def disc(p,reach=.3,taken=()):
         s=np.minimum(o[2],25)*.6+np.minimum(o[NS//2],40)*.4-1.3*v; i=int(s.argmax())
         if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/Q,(GY[i]-n)/Q),r,m[i])
     return best
-def animals(C,pro=PRO):
+def alike(p,cols,reach=.3,taken=()):
+    """The disc with the largest share of a colour that tokens of this photo are known to have, and little of it around.
+    A share does not mind a line, a glare or a hand over part of the token."""
+    l=cv.resize(lab(p,.8),None,fx=.5,fy=.5,interpolation=cv.INTER_AREA); q=Q/2; n=l.shape[0]//2; r=int(reach*q); GX,GY=np.meshgrid(n+np.arange(-r,r+1),n+np.arange(-r,r+1)); m=np.hypot(GX-n,GY-n)<reach*q
+    for t in taken: m&=np.hypot(GX-n-t[0]*q,GY-n-t[1]*q)>.5*q
+    if not m.any(): return None
+    GX,GY=GX[m],GY[m]; best=None
+    for c in cols:
+        d=np.linalg.norm((l-c)*[.5,1,1],axis=-1)
+        for tol in (8,14):      # the narrow one tells a blue token from a blue river
+            M=(d<tol).astype(np.float32); f=lambda k: cv.filter2D(M,-1,k,borderType=cv.BORDER_REPLICATE)[GY,GX]
+            for r,(k,S) in zip(RAD,KH):
+                i=f(k)
+                if i.max()<=SHARE: continue      # the surroundings can only take away
+                o=np.sort(np.stack([f(s) for s in S]),0); s=i-.5*o[5]-.5*o[8]; i=int(s.argmax())
+                if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/q,(GY[i]-n)/q),r,c)
+    return best
+def animals(C):
     """Kinds of all tokens of one photo, with one brightness and one tint shared by them."""
     b=None; W=np.array([.045,.075,.06])
     for g in (.75,.85,1.,1.15,1.3):
         for da in (-8,0,8):
             for db in (-12,-6,0,6,12):
-                d=(((C[:,None]*[g,1,1]+[0,da,db]-pro)*W)**2).sum(-1); c=np.minimum(d.min(1),4).mean()+((np.log(g)/.25)**2+(da/8)**2+(db/9)**2)*.12
+                d=(((C[:,None]*[g,1,1]+[0,da,db]-PRO)*W)**2).sum(-1); c=np.minimum(d.min(1),4).mean()+((np.log(g)/.25)**2+(da/8)**2+(db/9)**2)*.12
                 if b is None or c<b[0]: b=(c,d)
     o=np.sort(b[1],1); return b[1].argmin(1),o[:,1]-o[:,0]
 
-EMPTY=.45; TOKEN=6.3; FAR=7.
+EMPTY=.45; TOKEN=6.3; FAR=7.; SHARE=.72
 def near(n): return [(n[0]+d[0],n[1]+d[1]) for d in STEP]
 def cells(im,b,T):
     """Drops places that only show the table and adds tiles whose edges were too weak."""
@@ -251,15 +268,22 @@ def read(im):
     """Every tile: place in the grid, terrain of its six sides, its token, and where that is in the photo (shares of its size)."""
     im=fit(im); h,w=im.shape[:2]; b,T=find(im)
     if len(T)<4: return dict(found=False,tiles=[])
-    A,Hi=cells(im,b,T); D=[disc(a[5]) for a in A]; put=[A[i][1]/b['p']+d[1] for i,d in enumerate(D) if d[0]>TOKEN]
-    for i,d in enumerate(D):      # a token pushed far off the middle of its tile
-        if d[0]>TOKEN: continue
-        c=A[i][1]/b['p']; wide=disc(patch(im,Hi,A[i][1],b['p'],2.),.56,[t-c for t in put if np.hypot(*(t-c))<1.3])
-        if wide and wide[0]>FAR and (((wide[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 and min(range(len(A)),key=lambda j:np.hypot(*(A[j][1]/b['p']-c-wide[1]))+(D[j][0]>TOKEN))==i: D[i]=wide; put.append(c+wide[1])
-    on=[i for i,d in enumerate(D) if d[0]>TOKEN]; kind,sure=animals(np.array([D[i][3] for i in on])) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
+    A,Hi=cells(im,b,T); D=[disc(a[5]) for a in A]; at=[a[1]/b['p'] for a in A]; put={i:at[i]+d[1] for i,d in enumerate(D) if d[0]>TOKEN}; good={i:d[0]-TOKEN>2.5 for i,d in enumerate(D) if d[0]>TOKEN}
+    def missed(look,reach):
+        """Looks again on the tiles without a token; a token belongs to the tile it lies nearest to."""
+        for i in range(len(A)):
+            if i in put: continue
+            c=at[i]; d=look(patch(im,Hi,A[i][1],b['p'],2.),reach,[t-c for t in put.values() if np.hypot(*(t-c))<1.3])
+            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-d[1]))+(j in put))==i: D[i]=d; put[i]=c+d[1]; good[i]=True
+    if put:      # tokens look alike within one photo: those already found show the colours to look for
+        s=list(put); C=np.array([D[i][3] for i in s]); kd=animals(C)[0]; cols=[np.median(C[kd==t],0) for t in np.unique(kd)]
+        same=lambda p,reach,taken:(lambda d:d if d and d[0]>SHARE else None)(alike(p,cols,reach,taken))
+        missed(same,.3); missed(same,.56)
+    missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
+    on=sorted(put); kind,sure=animals(np.array([D[i][3] for i in on])) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
     for i,(n,c,s,v,m,p) in enumerate(A):
         q=proj(Hi,np.vstack([c+HEX*b['p'],c[None],(c+np.array(D[i][1])*b['p'])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6),unsure=bool(abs(D[i][0]-TOKEN)<2.5 or (k and k[1]<.35)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6),unsure=bool((k and (not good[i] or k[1]<.35)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
 def ask(px,w,h):
     """For the app: a picture as red, green, blue, alpha bytes."""
