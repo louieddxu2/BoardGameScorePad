@@ -25,6 +25,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'new', zh: '選好遊戲後，開局面板會依遊玩紀錄預選勝負規則，例如合作模式。',
         en: 'When you select a game, the setup panel uses your play history to preselect a win condition, such as co-op mode.' },
+      { kind: 'improved', zh: '無法加入多人房間時，會提示和房主連上同一個 Wi-Fi 或手機熱點再試。',
+        en: 'If joining a room fails, the app now suggests using the same Wi-Fi or phone hotspot as the host.' },
       { kind: 'fixed', zh: '多人房間就緒後才會顯示 QR Code，連線較慢時也有更充裕的時間加入。',
         en: 'The QR code appears once the room is ready, and players on slower connections have more time to join.' },
       { kind: 'fixed', zh: '續玩多人遊戲時，加入的玩家會收到該局原本使用的內建計分板版本。',
