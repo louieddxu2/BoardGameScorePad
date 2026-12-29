@@ -51,6 +51,8 @@ interface ScoreGridProps {
   columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
   /** Extra row under the add/toolbox row (the expansion choices), given the visible grid width. */
   renderModeBar?: (visibleWidth: number) => React.ReactNode;
+  /** Players whose scores are being read from a photo. */
+  readingPlayerIds?: ReadonlySet<string>;
 }
 
 const ScoreGrid: React.FC<ScoreGridProps> = ({
@@ -87,6 +89,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
   rulesEntry,
   columnModeLabels,
   renderModeBar,
+  readingPlayerIds,
 }) => {
   const { t } = useSessionTranslation();
   const dnd = useColumnDragAndDrop({ template, onUpdateTemplate, scrollRef: scrollContainerRef });
@@ -268,6 +271,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
               isEditableByParticipant={editablePlayerIds.includes(p.id)}
               canManageParticipantClaims={canManageParticipantClaims}
               limitX={template.globalVisuals?.rightMaskRect?.x}
+              isReading={readingPlayerIds?.has(p.id)}
             />
           ))}
         </div>
@@ -277,7 +281,7 @@ const ScoreGrid: React.FC<ScoreGridProps> = ({
 
           {buildScoreGridRows({
             processedColumns, session, template, dnd, dragIndex, isEditMode, isTextureMode, headerRowWidth, baseImage, itemColStyle, getDragHandlers, columnModeLabels,
-            renderIndicators, aiStatus, onColumnHeaderClick, onCellClick, editingCell, leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds
+            renderIndicators, aiStatus, onColumnHeaderClick, onCellClick, editingCell, leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds, readingPlayerIds
           })}
 
 

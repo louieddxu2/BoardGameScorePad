@@ -37,4 +37,17 @@ describe('multiplayer session update router', () => {
     await expect(routeMultiplayerSessionUpdate({ previous, next, runtime: { role: 'host', controller: { applyLocalSession } } as any })).resolves.toEqual(next);
     expect(applyLocalSession).toHaveBeenCalledWith(next, previous);
   });
+
+  it('sends the new total when scores and total adjustment arrive together', async () => {
+    const player = { id: 'p1', name: 'P1', scores: {}, totalScore: 10, bonusScore: 0 };
+    const previous = { players: [player] } as unknown as GameSession;
+    const next = { players: [{ ...player, scores: { first: { parts: [20] } }, totalScore: 24, bonusScore: 4 }] } as unknown as GameSession;
+    const calls: unknown[] = [];
+    await routeMultiplayerSessionUpdate({ previous, next, claimedPlayerIds: ['p1'], runtime: { role: 'player', controller: {
+      isActive: () => true,
+      queueScoreValuePatch: vi.fn(async patch => { calls.push(patch.colId); }),
+      queueTotalAdjustment: vi.fn(async patch => { calls.push(patch.targetTotal); }),
+    } } as any });
+    expect(calls).toEqual(['first', 24]);
+  });
 });

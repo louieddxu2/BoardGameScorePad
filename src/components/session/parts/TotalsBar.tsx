@@ -24,6 +24,7 @@ interface TotalsBarProps {
   canEditTotal?: (playerId: string) => boolean;
   zoomLevel?: number; // Added prop
   scoringRule?: ScoringRule;
+  readingPlayerIds?: ReadonlySet<string>;
 }
 
 const TotalsBar: React.FC<TotalsBarProps> = ({
@@ -43,6 +44,7 @@ const TotalsBar: React.FC<TotalsBarProps> = ({
   canEditTotal = () => true,
   zoomLevel = 1, // Default to 1
   scoringRule,
+  readingPlayerIds,
 }) => {
   const { t } = useSessionTranslation();
   const [imageDims, setImageDims] = useState<{ width: number, height: number } | null>(null);
@@ -152,6 +154,7 @@ const TotalsBar: React.FC<TotalsBarProps> = ({
               previewValue={editingCell?.colId === '__TOTAL__' && editingCell?.playerId === p.id ? previewValue : undefined}
               onClick={onTotalClick && canEditTotal(p.id) ? () => onTotalClick(p.id) : undefined}
               scoringRule={scoringRule}
+              isReading={readingPlayerIds?.has(p.id)}
             />
           ))}
         </div>

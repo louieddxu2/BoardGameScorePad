@@ -2,6 +2,26 @@
 // NN is the same-day cache revision, not a global release counter.
 const CACHE_NAME = 'boardgame-scorepad-cache-2026-12-29-01';
 
+// 拍照計分的辨識檔案（約 22 MB）：第一次使用才下載，版本更新時保留，不必重新下載。
+const READER_CACHE = 'photo-reader';
+const READER_PATH = '/photo-reader/';
+
+async function readerFile(request) {
+  const cache = await caches.open(READER_CACHE);
+  const stored = await cache.match(request);
+  if (stored) return stored;
+  const response = await fetch(request);
+  const type = response.headers.get('content-type') || '';
+  if (response.status === 200 && response.type === 'basic' && !type.includes('text/html')) {
+    // 網址後面的 ?v= 是版本，存下新版時刪掉同一個檔案的舊版。
+    const copy = response.clone();
+    const older = await cache.keys(request, { ignoreSearch: true });
+    await Promise.all(older.map((key) => cache.delete(key)));
+    cache.put(request, copy).catch(() => {}); // 空間不足時照常使用，只是下次要再下載
+  }
+  return response;
+}
+
 // 核心靜態資源
 const CORE_ASSETS = [
   '/',
@@ -25,7 +45,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
+          if (cache !== CACHE_NAME && cache !== READER_CACHE) {
             console.log('SW: Clearing Old Cache', cache);
             return caches.delete(cache);
           }
@@ -50,6 +70,11 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/@') ||
     url.pathname.includes('node_modules') ||
     url.pathname.includes('chrome-extension')) {
+    return;
+  }
+
+  if (url.pathname.startsWith(READER_PATH)) {
+    event.respondWith(readerFile(event.request));
     return;
   }
 

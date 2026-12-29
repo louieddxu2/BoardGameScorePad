@@ -36,6 +36,7 @@ import { useSessionRules } from '../../features/game-rules/hooks/useSessionRules
 import { getEnabledModeNames, resolveScoreboardModes } from '../../utils/scoreboardModes';
 import { useSessionScoreboardModes } from './hooks/useSessionScoreboardModes';
 import ScoreboardModeBar from './parts/ScoreboardModeBar';
+import { usePhotoScoring } from '../../features/board-photo/usePhotoScoring';
 import { canOfferPhoto } from '../../features/photo-scoring/photoEligibility';
 
 const PhotoScorePanel = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
@@ -82,11 +83,22 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
   const sessionState = useSessionState({ ...props, session, template: activeModes.template, onUpdateTemplate: handleTemplateUpdate });
   const gameRules = useSessionRules(template.bggId);
   const [isToolboxInputFocused, setIsToolboxInputFocused] = useState(false);
-  const capabilities = useMemo(() => {
+  const ownCapabilities = useMemo(() => {
     if (props.multiplayerCapabilities) return props.multiplayerCapabilities;
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
+  const photoScoring = usePhotoScoring({
+    session, template, capabilities: ownCapabilities,
+    onUpdate: (next, mediaOnly) => handleSessionUpdate(next, mediaOnly),
+    onTaken: playerId => {
+      // On to the next player's total, where the next photo starts; closed after the last one.
+      const next = session.players[session.players.findIndex(player => player.id === playerId) + 1];
+      const opens = next && !photoScoring.reading.has(next.id) && ownCapabilities.canEditTotal(next.id);
+      sessionState.setUiState(p => ({ ...p, editingCell: opens ? { playerId: next.id, colId: '__TOTAL__' } : null, overwriteMode: true }));
+    },
+  });
+  const { capabilities } = photoScoring;
   const { handleRowsMoved, modeOptions, modeItemRanks, baseRowNames, modeLabels, gridModes, handleModeSelect, handleGroupSelect, enableModes } = useSessionScoreboardModes({
     template, session, activeModes, canManageSession: capabilities.canManageSession,
     setUiState: sessionState.setUiState,
@@ -212,6 +224,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
 
   const isInputInterfaceOpen =
     scoringPhoto ||
+    photoScoring.isOpen ||
     editingCell !== null ||
     editingPlayerId !== null ||
     editingColumn !== null ||
@@ -348,6 +361,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         </React.Suspense>
       )}
 
+      {photoScoring.view}
+
       {dialogViews.camera}
 
       {dialogViews.imageFlow}
@@ -465,6 +480,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           editablePlayerIds={capabilities.role === 'player' ? capabilities.playerIds : undefined}
           rulesEntry={gameRules.entry}
           columnModeLabels={modeLabels}
+          readingPlayerIds={photoScoring.reading}
           renderModeBar={showModeBar ? width => (
             <ScoreboardModeBar options={modeOptions} itemRanks={modeItemRanks} baseRowNames={baseRowNames} selected={activeModes.enabled}
               readOnly={!capabilities.canManageSession} width={width} onSelect={handleModeSelect} onSelectGroup={handleGroupSelect} />
@@ -517,6 +533,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
           canEditTotal={capabilities.canEditTotal}
           zoomLevel={zoomLevel}
           scoringRule={session.scoringRule}
+          readingPlayerIds={photoScoring.reading}
         />
       </div>
 
@@ -541,6 +558,8 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         canEditPlayers={capabilities.canEditPlayers}
         mediaOnlyTools={capabilities.role === 'player'}
         onToolboxInputFocusChange={setIsToolboxInputFocused}
+        onPhotoScore={photoScoring.start}
+        readingPlayerIds={photoScoring.reading}
         toolboxTopContent={session.photos?.length ? (
           <HistoryPhotoStrip
             photoIds={session.photos}

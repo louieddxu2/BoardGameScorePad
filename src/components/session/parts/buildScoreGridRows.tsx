@@ -37,13 +37,14 @@ interface ScoreGridRowsOptions {
   canEditScore: (playerId: string, column: ScoreColumn | undefined) => boolean;
   editablePlayerIds: string[];
   columnModeLabels?: ReadonlyMap<string, ModeColumnLabel>;
+  readingPlayerIds?: ReadonlySet<string>;
 }
 
 /** Preserve row keys, DOM nesting and event handlers while separating row rendering. */
 export function buildScoreGridRows({
   processedColumns, session, template, dnd, dragIndex, isEditMode, isTextureMode, headerRowWidth, baseImage,
   itemColStyle, getDragHandlers, renderIndicators, aiStatus, onColumnHeaderClick, onCellClick, editingCell,
-  leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds, columnModeLabels
+  leftColWidth, minPlayerWidth, containerWidth, previewValue, canEditScore, editablePlayerIds, columnModeLabels, readingPlayerIds
 }: ScoreGridRowsOptions) {
   const readColor = createColorReader();
   return processedColumns.map((col, index) => {
@@ -173,7 +174,7 @@ export function buildScoreGridRows({
             const isParticipantEditableColumn = editablePlayerIds.includes(p.id) && p.color !== 'transparent';
 
             return (
-              <div key={p.id} className={`${rowHiddenClass} w-full relative player-col-${p.id}`} data-score-cell={`${p.id}:${col.id}`}>
+              <div key={p.id} className={`${rowHiddenClass} ${readingPlayerIds?.has(p.id) ? 'opacity-40' : ''} w-full relative player-col-${p.id}`} data-score-cell={`${p.id}:${col.id}`}>
                 <ScoreCell
                   player={p}
                   playerIndex={pIdx}

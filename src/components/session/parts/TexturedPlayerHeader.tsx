@@ -7,7 +7,8 @@ import { ContrastText } from '../../shared/ContrastText';
 import SmartTextureLayer from './SmartTextureLayer';
 import { COLORS } from '../../../colors'; // Import colors for fallback
 import { useSessionTranslation } from '../../../i18n/session';
-import { Ban, Pencil, UsersRound } from 'lucide-react';
+import { Ban, LoaderCircle, Pencil, UsersRound } from 'lucide-react';
+import { useBoardPhotoTranslation } from '../../../i18n/boardPhoto';
 import { withColorOpacity } from '../../../utils/color';
 
 interface TexturedPlayerHeaderProps {
@@ -24,6 +25,8 @@ interface TexturedPlayerHeaderProps {
   participantCount?: number;
   isEditableByParticipant?: boolean;
   canManageParticipantClaims?: boolean;
+  /** Scores are being read from a photo. */
+  isReading?: boolean;
 }
 
 // Simple Meeple Icon SVG Component with Stroke for visibility
@@ -53,8 +56,10 @@ const TexturedPlayerHeader: React.FC<TexturedPlayerHeaderProps> = ({
   participantCount = 0,
   isEditableByParticipant = false,
   canManageParticipantClaims = false,
+  isReading = false,
 }) => {
   const { t } = useSessionTranslation();
+  const photoText = useBoardPhotoTranslation();
   const [bgUrl, setBgUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +124,13 @@ const TexturedPlayerHeader: React.FC<TexturedPlayerHeaderProps> = ({
       >
         {seatDisplayName(player)}
       </ContrastText>
+
+      {isReading && (
+        <span role="status" className="z-10 mt-0.5 flex items-center gap-0.5 whitespace-nowrap rounded bg-brand-primary-deep px-1 py-0.5 text-[10px] font-bold leading-none text-txt-on-color">
+          <LoaderCircle size={10} className="motion-safe:animate-spin" />
+          {photoText('reading')}
+        </span>
+      )}
 
       {/* Starting Player Icon - High Visibility Sticker Style */}
       {player.isStarter && (

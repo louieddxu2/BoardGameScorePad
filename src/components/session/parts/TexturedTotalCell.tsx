@@ -5,7 +5,8 @@ import { Player, ScoringRule } from '../../../types';
 import { getSmartTextureUrl } from '../../../utils/imageProcessing';
 import { getContrastTextStyles } from '../../../utils/ui';
 import { ContrastText } from '../../shared/ContrastText';
-import { Crown, X } from 'lucide-react';
+import { Crown, LoaderCircle, X } from 'lucide-react';
+import { useBoardPhotoTranslation } from '../../../i18n/boardPhoto';
 import SmartTextureLayer from './SmartTextureLayer';
 import { COLORS } from '../../../colors';
 import { getRawValue } from '../../../utils/scoring';
@@ -103,6 +104,8 @@ interface TexturedTotalCellProps {
   onClick?: () => void;
   cleanMode?: boolean; // [New] If true, hides all icons (crown, x, arrows) and ignores fading
   scoringRule?: ScoringRule;
+  /** Scores are being read from a photo: no total yet. */
+  isReading?: boolean;
 }
 
 // RESTORED & ADJUSTED: Annotation Arrow Visual
@@ -157,7 +160,9 @@ const TexturedTotalCell: React.FC<TexturedTotalCellProps> = ({
   onClick,
   cleanMode = false,
   scoringRule,
+  isReading = false,
 }) => {
+  const photoText = useBoardPhotoTranslation();
   const [bgUrl, setBgUrl] = useState<string | null>(null);
   const cellRef = useRef<HTMLDivElement>(null);
 
@@ -202,7 +207,7 @@ const TexturedTotalCell: React.FC<TexturedTotalCellProps> = ({
   };
 
   const hasAnyScores = Object.keys(player.scores).length > 0;
-  const showClickHint = !hasTexture && !hasAnyScores && !isActive && !player.bonusScore && onClick;
+  const showClickHint = !hasTexture && !hasAnyScores && !isActive && !player.bonusScore && !isReading && onClick;
 
   const hasBonus = !!player.bonusScore;
   const isForceLost = !!player.isForceLost;
@@ -261,14 +266,14 @@ const TexturedTotalCell: React.FC<TexturedTotalCellProps> = ({
       {/* Condition: Show if there is a bonus score AND not force lost AND NOT cleanMode */}
       {!cleanMode && hasBonus && !isForceLost && <AnnotationArrow />}
 
-      <ContrastText 
+      {isReading ? <LoaderCircle size={22} aria-label={photoText('reading')} className="z-10 text-brand-primary motion-safe:animate-spin" /> : <ContrastText 
         className="font-black text-2xl leading-none w-full text-center truncate px-1 z-10" 
         color={bgUrl ? (visualForceLost ? 'rgb(var(--c-txt-muted))' : 'rgb(var(--c-txt-primary))') : (visualForceLost ? 'rgb(var(--c-status-danger))' : (isTransparent ? 'rgb(var(--c-txt-muted))' : effectiveColor))}
         style={bgUrl ? inkStyle : { opacity: visualForceLost ? 0.5 : 1 }}
         isTextureMode={!!bgUrl}
       >
         {player.totalScore}
-      </ContrastText>
+      </ContrastText>}
 
       {/* Force Loss Marker - Hidden in Clean Mode */}
       {!cleanMode && isForceLost && (

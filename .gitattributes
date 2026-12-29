@@ -1,0 +1,2 @@
+# The photo reader is served byte for byte as it was built.
+public/photo-reader/** -text

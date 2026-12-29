@@ -8,6 +8,7 @@ import NumericKeypad from '../../shared/NumericKeypad';
 import PlayerEditor, { PlayerSettingsPanel } from './PlayerEditor';
 import InputPanelHeader from './InputPanelHeader';
 import TotalAdjustmentSidebar from './TotalAdjustmentSidebar';
+import PhotoReadingNote from './PhotoReadingNote';
 import { buildColumnInputView } from './buildColumnInputView';
 import InputPanelLayout from './InputPanelLayout';
 import SmartSpacer from './SmartSpacer';
@@ -43,6 +44,9 @@ interface InputPanelProps {
     mediaOnlyTools?: boolean;
     onToolboxInputFocusChange?: (focused: boolean) => void;
     toolboxTopContent?: React.ReactNode;
+    onPhotoScore?: (playerId: string) => void;
+    /** Players whose scores are being read from a photo. */
+    readingPlayerIds?: ReadonlySet<string>;
 }
 
 const InputPanel: React.FC<InputPanelProps> = (props) => {
@@ -417,8 +421,9 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
                     playerId={activePlayer.id}
                 />;
 
-                if (canEditPlayers) {
-                    sidebarContentNode = <TotalAdjustmentSidebar player={activePlayer} onUpdatePlayer={(u) => updatePlayerMeta(activePlayer!.id, u)} />;
+                if (canEditPlayers || props.onPhotoScore) {
+                    sidebarContentNode = <TotalAdjustmentSidebar player={activePlayer} onUpdatePlayer={canEditPlayers ? (u) => updatePlayerMeta(activePlayer!.id, u) : undefined}
+                        onPhotoScore={props.onPhotoScore && (() => props.onPhotoScore?.(activePlayer!.id))} />;
                 }
 
                 // Check if last player to show confirm checkmark
@@ -453,6 +458,11 @@ const InputPanel: React.FC<InputPanelProps> = (props) => {
                 }));
             }
         }
+    }
+
+    if (editingCell && activePlayer && props.readingPlayerIds?.has(activePlayer.id)) {
+        mainContentNode = <PhotoReadingNote />;
+        sidebarContentNode = null;
     }
 
     // --- Auto-Commit on Blur Logic ---
