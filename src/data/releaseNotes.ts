@@ -23,6 +23,9 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
+      { kind: 'new', zh: '和諧之森可以拍照計分：輸入總分時按「拍照計分」，拍下版圖和卡片就會自動填入分數。',
+        en: 'Score Harmonies from a photo: tap “Photo score” while entering a total, and the scores are filled in from your board and cards.' },
+      { kind: 'new', zh: '新增內建計分板「天燈谷」。' },
       { kind: 'new', zh: '選好遊戲後，開局面板會依遊玩紀錄預選勝負規則，例如合作模式。',
         en: 'When you select a game, the setup panel uses your play history to preselect a win condition, such as co-op mode.' },
       { kind: 'improved', zh: '無法加入多人房間時，會提示和房主連上同一個 Wi-Fi 或手機熱點再試。',
