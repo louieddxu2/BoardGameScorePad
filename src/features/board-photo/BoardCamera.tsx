@@ -11,6 +11,8 @@ import { grab, openPhoto, preview, toShot, type Shot } from './shots';
 interface Props {
     reader: PhotoReader;
     playerName: string;
+    /** One photo is all it takes, and nothing is looked for in the preview. */
+    single: boolean;
     /** The first photo can be read at once; `second` settles when the player is done (null: only one), and fails when they leave. */
     onFirst: (first: Shot, second: Promise<Shot | null>, onGrid: (grid: GridReading) => void) => void;
     onDone: (shots: Shot[]) => void;
@@ -41,12 +43,12 @@ function drawGrid(canvas: HTMLCanvasElement | null, width: number, height: numbe
 }
 
 /** Camera for one player's board: follows the grid, says how to hold the phone and takes the photo when it is good. */
-export default function BoardCamera({ reader, playerName, onFirst, onDone, onClose }: Props) {
+export default function BoardCamera({ reader, playerName, single, onFirst, onDone, onClose }: Props) {
     const t = useBoardPhotoTranslation();
     const video = useRef<HTMLVideoElement>(null);
     const grid = useRef<HTMLCanvasElement>(null);
     const files = useRef<HTMLInputElement>(null);
-    const [hint, setHint] = useState<CameraHint>('frame');
+    const [hint, setHint] = useState<CameraHint | 'frameTiles'>(single ? 'frameTiles' : 'frame');
     const [loaded, setLoaded] = useState<number>();
     const [problem, setProblem] = useState<BoardPhotoMessage>();
     const [hasFirst, setHasFirst] = useState(false);
@@ -101,14 +103,15 @@ export default function BoardCamera({ reader, playerName, onFirst, onDone, onClo
             if (over.current || first.current?.tilt !== undefined) return;
             learn({ found: reading.found, tilt: reading.found ? reading.tilt : undefined }, [reading.side, reading.pose]);
         });
-    }, [finish, learn, onFirst]);
+        if (single) finish();
+    }, [finish, learn, onFirst, single]);
 
     const press = () => {
         if (video.current?.videoWidth) add(toShot(grab(video.current)), seen.current);
     };
 
     const pick = async (event: React.ChangeEvent<HTMLInputElement>) => {
-        const chosen = [...event.target.files ?? []].slice(0, 2 - shots.current.length);
+        const chosen = [...event.target.files ?? []].slice(0, (single ? 1 : 2) - shots.current.length);
         event.target.value = '';
         if (!chosen.length) return;
         try {
@@ -190,7 +193,7 @@ export default function BoardCamera({ reader, playerName, onFirst, onDone, onClo
                 if (alive) setProblem((error as Error).name === 'NotAllowedError' ? 'cameraDenied' : 'cameraMissing');
                 return;
             }
-            await watch();
+            if (!single) await watch();
         };
         void start();
         return () => {
@@ -198,7 +201,7 @@ export default function BoardCamera({ reader, playerName, onFirst, onDone, onClo
             reader.watching = false;
             stream?.getTracks().forEach(track => track.stop());
         };
-    }, [reader]);
+    }, [reader, single]);
 
     const text = problem ? t(problem)
         : hint !== 'loading' ? t(hint)
@@ -224,7 +227,7 @@ export default function BoardCamera({ reader, playerName, onFirst, onDone, onClo
             </div>
 
             <div className="safe-area-screen-padding flex-none bg-black flex items-center justify-between p-4 h-32 px-8 landscape:h-full landscape:w-32 landscape:flex-col landscape:px-4 landscape:py-8">
-                <button onClick={() => files.current?.click()} aria-label={t('import')} title={t('import')} className={`${round} w-14 h-14 border-2 border-white/50 text-txt-on-color`}>
+                <button onClick={() => files.current?.click()} aria-label={t(single ? 'importOne' : 'import')} title={t(single ? 'importOne' : 'import')} className={`${round} w-14 h-14 border-2 border-white/50 text-txt-on-color`}>
                     <Images size={26} />
                 </button>
                 <button onClick={press} disabled={!!problem} aria-label={t('shutter')} className={`${round} w-20 h-20 border-4 border-white disabled:opacity-40`}>
@@ -238,7 +241,7 @@ export default function BoardCamera({ reader, playerName, onFirst, onDone, onClo
                     </button>
                     : <span className="w-14 h-14" />}
             </div>
-            <input ref={files} type="file" accept="image/*" multiple hidden onChange={pick} />
+            <input ref={files} type="file" accept="image/*" multiple={!single} hidden onChange={pick} />
         </div>,
         document.body,
     );

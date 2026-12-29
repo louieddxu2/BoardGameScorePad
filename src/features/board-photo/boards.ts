@@ -3,6 +3,7 @@ import type { GameSession, GameTemplate, Player } from '../../types';
 import { isSumPartsFormula } from '../../utils/scoreColumnFormula';
 import { getScoringTemplate } from '../../utils/scoreboardModes';
 import { calculateScoreSession } from '../../utils/sessionScoring';
+import type { ReaderGame } from './photoReader';
 import { totalOf, type ScoreReading } from './scorePicture';
 
 /** What a column takes: every score by itself, how many scored, or how many cells the longest one has. */
@@ -22,7 +23,10 @@ const BOARDS: Record<string, Record<string, { column: string; entry: Entry }>> =
     },
 };
 
-export const canReadBoard = (template: GameTemplate) => !!template.bggId && template.bggId in BOARDS;
+/** The game whose boards the reader knows, by BGG id. */
+const GAMES: Record<string, ReaderGame> = { '414317': 'harmonies', '295947': 'cascadia' };
+
+export const gameOf = (template: GameTemplate): ReaderGame | undefined => GAMES[template.bggId ?? ''];
 
 export const hasScores = (player: Player) => Object.keys(player.scores).length > 0 || !!player.bonusScore;
 

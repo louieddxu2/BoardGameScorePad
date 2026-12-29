@@ -25,6 +25,9 @@ export interface LiveReading {
     hexes?: [number, number][][];
 }
 
+/** Which board the reader is for: it loads only that part. */
+export type ReaderGame = 'harmonies' | 'cascadia';
+
 export interface GridReading {
     found: boolean;
     pose: Matrix;
@@ -60,6 +63,7 @@ export class ReaderWorker {
     private sequence = 0;
 
     constructor(
+        game: ReaderGame,
         files: Record<string, ArrayBuffer> | undefined,
         private readonly on: {
             ready: (files: Record<string, ArrayBuffer>) => void;
@@ -69,7 +73,7 @@ export class ReaderWorker {
     ) {
         this.worker.onmessage = ({ data }) => this.receive(data);
         this.worker.onerror = () => this.fail();
-        this.worker.postMessage({ type: 'begin', files }, files ? Object.values(files) : []);
+        this.worker.postMessage({ type: 'begin', game, files }, files ? Object.values(files) : []);
     }
 
     private receive(message: any) {
@@ -135,17 +139,17 @@ export class PhotoReader {
     reading = false;
     loaded = 0;
 
-    constructor() {
+    constructor(private readonly game: ReaderGame) {
         let ready!: () => void;
         let failed!: (error: Error) => void;
         this.ready = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
         this.ready.catch(() => undefined);
         this.fail = () => failed(new Error('stopped'));
-        this.main = new ReaderWorker(undefined, {
+        this.main = new ReaderWorker(game, undefined, {
             ready: files => {
                 this.isReady = true;
                 ready();
-                this.startHelper(files);
+                if (game === 'harmonies') this.startHelper(files); // the other needs one photo only
             },
             progress: loaded => { this.loaded = loaded; },
             broken: () => {
@@ -157,7 +161,7 @@ export class PhotoReader {
     }
 
     private startHelper(files: Record<string, ArrayBuffer>) {
-        this.helper = new ReaderWorker(files, {
+        this.helper = new ReaderWorker(this.game, files, {
             ready: () => { this.helperReady = true; },
             broken: () => { this.helper = undefined; this.helperReady = false; },
         });

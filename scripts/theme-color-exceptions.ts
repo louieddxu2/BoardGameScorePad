@@ -6,6 +6,8 @@ export const fixedColorExceptions: FixedColorException[] = [
     { file: 'src/components/scanner/CameraView.tsx', tokens: /^(?:bg-(?:black|white)(?:\/\d+)?|from-black\/60|border-black|border-white(?:\/(?:20|50))?)$/, reason: 'Camera preview, shutter and flash have a fixed photographic black/white treatment.' },
     { file: 'src/features/board-photo/BoardCamera.tsx', tokens: /^(?:bg-(?:black|white)(?:\/\d+)?|border-white(?:\/50)?|#(?:4be08a|ffd24a))$/, reason: 'Same fixed black/white camera treatment as CameraView, with grid lines that stand out on any photo.' },
     { file: 'src/features/board-photo/scorePicture.ts', tokens: /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/, reason: 'Exported photo with the scores drawn on it: fixed colors per kind of score, independent of the theme.' },
+    { file: 'src/features/board-photo/pictureParts.ts', tokens: /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/, reason: 'Exported photo with the scores drawn on it: fixed colors per kind of score, independent of the theme.' },
+    { file: 'src/features/board-photo/cascadia/tilePicture.ts', tokens: /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/, reason: 'Exported photo with the scores drawn on it: fixed colors per kind of score, independent of the theme.' },
     { file: 'src/components/editor/GridPhase.tsx', tokens: /^bg-black\/50$/, reason: 'Darken excluded portions of the source image.' },
     { file: 'src/components/editor/StructurePhase.tsx', tokens: /^(?:bg-black\/50|border-white\/20|--c-(?:black|white))$/, reason: 'Image-mapping labels, handles and strokes need contrast against the source image.' },
     { file: 'src/components/scanner/PhotoScanner.tsx', tokens: /^bg-black\/50$/, reason: 'Dim the source photograph during mapping.' },

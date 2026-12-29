@@ -1,4 +1,4 @@
-type Point = [number, number];
+import { layOver, PANEL, svgOf, text, WARN, WHITE, WIDTH, type Point } from './pictureParts';
 
 export interface CardReading {
     score: number | null;
@@ -31,11 +31,6 @@ const COLORS: Record<string, { fill: string; label?: string }> = {
     card: { fill: '#7a3fc2', label: '#b98cf0' },
     spirit: { fill: '#e23a94', label: '#ff86c4' },
 };
-const WHITE = '#fff';
-const WARN = '#ff8a00';
-const FONT = "'Segoe UI','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif";
-const WIDTH = 1600;
-const PANEL = 440;
 
 const sum = (values: number[] = []) => values.reduce((a, b) => a + b, 0);
 
@@ -100,8 +95,6 @@ function render(reading: ScoreReading, placed: Placed, labels: Record<string, st
     const list = (points: Point[]) => points.map(p => at(p).map(v => v.toFixed(1)).join()).join(' ');
     const top = (cell: number) => at(cells[cell].top);
 
-    const text = (x: number, y: number, value: string | number, size: number, fill: string) =>
-        `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-weight="800" text-anchor="middle" dominant-baseline="central">${value}</text>`;
     let doubts = 0; // one question for one doubt; the panel counts them
     const question = (x: number, y: number, r: number) => {
         doubts++;
@@ -211,10 +204,10 @@ function render(reading: ScoreReading, placed: Placed, labels: Record<string, st
     const panel = bare ? '' : `<rect y="${H}" width="${WIDTH}" height="${PANEL + 1}" fill="#141a28"/>${text(cx, H + (doubts ? 170 : 215), totalOf(reading), 230, WHITE)}${doubts
         ? `<circle cx="${cx - 170}" cy="${H + 350}" r="32" fill="${WARN}"/>${text(cx - 170, H + 352, '?', 48, WHITE)}<text x="${cx - 122}" y="${H + 352}" font-size="54" font-weight="700" fill="#ffb457" dominant-baseline="central">${labels.check.replace('{n}', String(doubts))}</text>` : ''}${order.map(chip).join('')}`;
     const clear = `<g stroke-width="${U * 0.2}"><polygon points="${list(hull(board))}"/></g>${seen.map(card => `<polygon points="${list(card.quad)}" stroke-width="${U * 0.1}"/>`).join('')}`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="${FONT}">
+    const svg = svgOf(height, `
 <defs><filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="${U * 0.025}" stdDeviation="${U * 0.03}" flood-opacity=".55"/></filter><filter id="soft"><feGaussianBlur stdDeviation="${U * 0.16}"/></filter>
 <mask id="out"><rect width="${WIDTH}" height="${H}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft)">${clear}</g></mask></defs>
-<rect width="${WIDTH}" height="${H}" fill="#0b1020" fill-opacity=".62" mask="url(#out)"/>${low.join('')}${high.join('')}${panel}</svg>`;
+<rect width="${WIDTH}" height="${H}" fill="#0b1020" fill-opacity=".62" mask="url(#out)"/>${low.join('')}${high.join('')}${panel}`);
     return { svg, height, doubts, photo: [-x0 * k, -y0 * k, w * k, h * k] as const };
 }
 
@@ -242,20 +235,5 @@ export async function drawScores(
         })),
     }, labels, bare);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = WIDTH;
-    canvas.height = height;
-    const context = canvas.getContext('2d')!;
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(photo, ...place);
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    try {
-        const marks = new Image();
-        marks.src = url;
-        await marks.decode();
-        context.drawImage(marks, 0, 0, WIDTH, height);
-    } finally {
-        URL.revokeObjectURL(url);
-    }
-    return { canvas, doubts };
+    return { canvas: await layOver(photo, svg, height, place), doubts };
 }

@@ -17,12 +17,12 @@ self.fetch = async (u, o) => {
   return new Response(packed ? new Blob([loaded[p]]).stream().pipeThrough(new DecompressionStream('gzip')) : loaded[p].slice(0), { headers: { 'Content-Type': type } });
 };
 let begin; const given = new Promise(ok => { begin = ok; });
-let py, core, live, quick, cards;
+let py, core, live, quick, cards, tiles;
 const say = (type, data) => postMessage({ type, ...data });
 const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; };
 
 async function boot() {
-  Object.assign(loaded, await given);
+  const game = await given;
   const t0 = performance.now();
   say('status', { stage: 1 });
   importScripts(V + 'pyodide.js', 'kernels.js');
@@ -32,6 +32,14 @@ async function boot() {
   await py.loadPackage(['numpy', 'opencv-python'], { messageCallback() {} });
   say('status', { stage: 3 });
   py.FS.mkdirTree('/app');
+  if (game === 'cascadia') {
+    const [model, code] = await Promise.all([get('cascadia.bin').then(r => r.arrayBuffer()), get('py/cascadia.py').then(r => r.text())]);
+    py.FS.writeFile('/app/cascadia.py', code);
+    py.runPython('import sys; sys.path.insert(0, "/app")');
+    core = tiles = py.pyimport('cascadia');
+    tiles.load(new Uint8Array(model));
+    return ready(t0);
+  }
   const [bin, colours, layers, alike, sides, ...src] = await Promise.all([...['numbers.bin', 'colours.bin', 'layers.bin', 'alike.bin', 'sides.bin'].map(f => get(f).then(r => r.arrayBuffer())), ...FILES.map(f => get('py/' + f).then(r => r.text()))]);
   FILES.forEach((f, i) => py.FS.writeFile('/app/' + f, src[i]));
   py.runPython('import sys; sys.path.insert(0, "/app")');
@@ -46,21 +54,24 @@ async function boot() {
   live = capture.live;
   cards = py.pyimport('card_live');
   quick = py.pyimport('quick'); // how thoroughly to read: 'first' and 'second' photo, or 'full'
+  ready(t0);
+}
+function ready(t0) {
   const files = { ...loaded }; for (const k in loaded) delete loaded[k];
   postMessage({ type: 'ready', ms: performance.now() - t0, mb: py._module.HEAPU8.length / 1e6, files }, Object.values(files));
 }
 const started = boot().catch(e => { say('error', { fatal: true, text: String(e.message || e) }); throw e; });
 
-// {type:'frame'} one preview frame; {type:'final', keep, pose} grid report; {type:'stacks', more} colour and height on the last report (more: the same board again); {type:'cards', pose:[side, H, [w, h]]} the cards beside the board of this photo; {type:'score', read, tables, poses} all points, cards of one or two photos; {type:'pair', on} the last two read together, shown on photo `on`; {type:'reset', pose} forget the followed grid, and wait for another side than this pose, or (above) for a picture from above
+// {type:'frame'} one preview frame; {type:'final', keep, pose} grid report; {type:'stacks', more} colour and height on the last report (more: the same board again); {type:'cards', pose:[side, H, [w, h]]} the cards beside the board of this photo; {type:'score', read, tables, poses} all points, cards of one or two photos; {type:'pair', on} the last two read together, shown on photo `on`; {type:'tiles'} every tile and token of a Cascadia board; {type:'reset', pose} forget the followed grid, and wait for another side than this pose, or (above) for a picture from above
 onmessage = async ({ data }) => {
-  if (data.type === 'begin') { begin(data.files); return; }
+  if (data.type === 'begin') { Object.assign(loaded, data.files); begin(data.game); return; }
   try {
     await started;
     if (data.type === 'take') { live.take(data.read); return; }
     if (data.way) quick.on(data.way);
     if (data.type === 'reset') { live.reset(); live.second(data.pose ? JSON.stringify(data.pose) : '', !!data.above); return; }
     const t0 = performance.now(), px = data.pixels && new Uint8Array(data.pixels);
-    const text = data.type === 'cards' ? cards.cards(px, data.w, data.h, JSON.stringify(data.pose)) : data.type === 'score' ? cards.points(JSON.stringify(data.read), JSON.stringify(data.tables), JSON.stringify(data.poses)) : data.type === 'stacks' ? live.stacks(!data.more) : data.type === 'pair' ? live.pair(data.on) : data.type === 'frame' ? live.frame(px, data.w, data.h) : live.final(px, data.w, data.h, data.keep, data.pose ? JSON.stringify(data.pose) : '');
+    const text = data.type === 'tiles' ? tiles.ask(px, data.w, data.h) : data.type === 'cards' ? cards.cards(px, data.w, data.h, JSON.stringify(data.pose)) : data.type === 'score' ? cards.points(JSON.stringify(data.read), JSON.stringify(data.tables), JSON.stringify(data.poses)) : data.type === 'stacks' ? live.stacks(!data.more) : data.type === 'pair' ? live.pair(data.on) : data.type === 'frame' ? live.frame(px, data.w, data.h) : live.final(px, data.w, data.h, data.keep, data.pose ? JSON.stringify(data.pose) : '');
     let read; if (data.type === 'stacks' && data.export) { const p = live.hand_over(); read = p.toJs ? p.toJs() : p; p.destroy?.(); } // for the other reader
     say(data.type, { id: data.id, read, ms: performance.now() - t0, mb: py._module.HEAPU8.length / 1e6, data: JSON.parse(text) });
   } catch (e) {

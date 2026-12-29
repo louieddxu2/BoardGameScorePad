@@ -3,7 +3,7 @@ import { DEFAULT_TEMPLATES } from '../../data/templates';
 import { DEFAULT_TEMPLATES_EN } from '../../data/templates-en';
 import type { GameSession, GameTemplate, Player } from '../../types';
 import { calculateScoreSession } from '../../utils/sessionScoring';
-import { canReadBoard, fillScores, hasScores } from './boards';
+import { fillScores, gameOf, hasScores } from './boards';
 import { totalOf, type ScoreReading } from './scorePicture';
 
 const find = (templates: GameTemplate[]) => templates.find(template => template.bggId === '414317')!;
@@ -85,8 +85,8 @@ describe('scores from a photo', () => {
     });
 
     it('is offered only for boards the reader knows', () => {
-        expect([zh, en].map(canReadBoard)).toEqual([true, true]);
-        expect(canReadBoard({ ...zh, bggId: '1' })).toBe(false);
-        expect(canReadBoard({ ...zh, bggId: undefined })).toBe(false);
+        expect([zh, en].map(gameOf)).toEqual(['harmonies', 'harmonies']);
+        expect(gameOf({ ...zh, bggId: '1' })).toBeUndefined();
+        expect(gameOf({ ...zh, bggId: undefined })).toBeUndefined();
     });
 });

@@ -7,7 +7,7 @@ import type { GameSession, GameTemplate } from '../../types';
 import { compressAndResizeImage } from '../../utils/imageProcessing';
 import { seatDisplayName } from '../../utils/playerSeats';
 import type { SessionCapabilities } from '../multiplayer/sessionCapabilities';
-import { canReadBoard, fillScores, hasScores } from './boards';
+import { fillScores, gameOf, hasScores } from './boards';
 import type { GridReading, PhotoReader } from './photoReader';
 import type { Shot } from './shots';
 
@@ -15,7 +15,8 @@ import type { Shot } from './shots';
 const BoardCamera = React.lazy(() => import('./BoardCamera'));
 /** The readers take much memory; they stop when no photo was taken for this long. */
 const REST = 3 * 60_000;
-const LABELS = ['tree', 'mountain', 'field', 'building', 'river', 'island', 'card', 'spirit', 'check'] as const;
+const LABELS = ['tree', 'mountain', 'field', 'building', 'river', 'island', 'card', 'spirit', 'check',
+    'b', 'e', 's', 'h', 'x', 'm', 'f', 'p', 'w', 'r'] as const;
 
 interface Options {
     session: GameSession;
@@ -36,6 +37,7 @@ const lock = (capabilities: SessionCapabilities, reading: ReadonlySet<string>): 
 /** Scores from a photo of a player's board, worked out on this device while the game goes on. */
 export function usePhotoScoring({ session, template, capabilities, onUpdate, onTaken }: Options) {
     const t = useBoardPhotoTranslation();
+    const game = gameOf(template);
     const { confirm } = useConfirm();
     const { showToast } = useToast();
     const [reading, setReading] = useState<ReadonlySet<string>>(() => new Set());
@@ -94,7 +96,7 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
 
     const start = async (playerId: string) => {
         const player = session.players.find(candidate => candidate.id === playerId);
-        if (!player || camera) return;
+        if (!player || camera || !game) return;
         if (hasScores(player) && !await confirm({
             title: t('overwrite_title'),
             message: t('overwrite_message', { name: seatDisplayName(player) }),
@@ -105,7 +107,7 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
             if (live.current !== session.id) return;
             clearTimeout(rest.current);
             if (!reader.current || reader.current.broken) {
-                const fresh = reader.current = new Reader();
+                const fresh = reader.current = new Reader(game);
                 fresh.ready.catch(() => {
                     if (reader.current !== fresh) return;
                     reader.current = undefined;
@@ -126,18 +128,31 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
         const labels = Object.fromEntries(LABELS.map(key => [key, t(`label_${key}`)]));
         // Leaving the camera without finishing means: forget these photos.
         const decided = second.then(() => true, () => false);
+        const readTileBoard = async (reader: PhotoReader, shot: Shot, names: Record<string, string>) => {
+            const [{ readTiles }, { fillTiles, missesCards, scoreTiles }] = await Promise.all([import('./cascadia/readTiles'), import('./cascadia/fillTiles')]);
+            let missing = false;
+            const result = await readTiles(reader, shot, tiles => {
+                const scores = scoreTiles(latest.current.session, latest.current.template, tiles);
+                missing = missesCards(scores);
+                return scores;
+            }, names);
+            return { ...result, missing, fill: (now: GameSession, on: GameTemplate) => fillTiles(now, on, playerId, result.tiles) };
+        };
         const job = async () => {
             waiting.current++;
             try {
                 await by.ready;
                 by.reading = true;
-                const { readBoard } = await import('./readBoard');
-                const result = await readBoard(by, first, second, onGrid, labels);
+                const result = game === 'cascadia' ? await readTileBoard(by, first, labels)
+                    : await import('./readBoard').then(async ({ readBoard }) => {
+                        const board = await readBoard(by, first, second, onGrid, labels);
+                        return { ...board, missing: false, fill: (now: GameSession, on: GameTemplate) => fillScores(now, on, playerId, board.reading) };
+                    });
                 if (!await decided || live.current !== sessionId) return;
                 const photos = await store(result.pictures, sessionId).catch(() => []);
                 if (live.current !== sessionId) return;
                 const now = latest.current;
-                const filled = fillScores(now.session, now.template, playerId, result.reading);
+                const filled = result.fill(now.session, now.template);
                 const next = { ...filled, photos: [...now.session.photos ?? [], ...photos] };
                 // A guest's scores and photos travel separately: the photos stay on this device.
                 if (now.capabilities.role === 'player') await now.onUpdate({ ...now.session, photos: next.photos }, true);
@@ -145,8 +160,8 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
                 const total = filled.players.find(player => player.id === playerId)?.totalScore ?? 0;
                 showToast({
                     type: result.doubts ? 'warning' : 'success',
-                    message: now.t(result.doubts ? 'filledCheck' : 'filled', { name: nameOf(playerId), total, n: result.doubts }),
-                    duration: result.doubts ? 8000 : 4000,
+                    message: now.t(result.missing ? 'cardsMissing' : result.doubts ? 'filledCheck' : 'filled', { name: nameOf(playerId), total, n: result.doubts }),
+                    duration: result.doubts || result.missing ? 8000 : 4000,
                 });
             } catch (error) {
                 if (await decided && live.current === sessionId) {
@@ -190,9 +205,9 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
         capabilities: useMemo(() => lock(capabilities, reading), [capabilities, reading]),
         isOpen: !!camera,
         /** Opens the camera for one player; undefined where photos cannot be read. */
-        start: canReadBoard(template) && capabilities.canUseMediaTools && session.status === 'active' && typeof Worker !== 'undefined' ? start : undefined,
+        start: game && capabilities.canUseMediaTools && session.status === 'active' && typeof Worker !== 'undefined' ? start : undefined,
         view: camera && player ? <Suspense fallback={null}>
-            <BoardCamera reader={camera.reader} playerName={seatDisplayName(player)} onFirst={read} onDone={done} onClose={close} />
+            <BoardCamera reader={camera.reader} single={game === 'cascadia'} playerName={seatDisplayName(player)} onFirst={read} onDone={done} onClose={close} />
         </Suspense> : null,
     };
 }
