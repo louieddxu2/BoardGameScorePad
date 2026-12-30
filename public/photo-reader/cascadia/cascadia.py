@@ -347,7 +347,7 @@ def disc(p,reach=.3,taken=()):
         s=np.minimum(o[2],25)*.6+np.minimum(o[NS//2],40)*.4-1.3*v; i=int(s.argmax())
         if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/Q,(GY[i]-n)/Q),r,m[i])
     return best
-WHOLE=8.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
+WHOLE=8.; SURE=12.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
 def whole(im,Hi,c,turn,at):
     """Whether a token lies here, a disc of the size it must have on this tile: all the way round, the band inside its edge has one colour and what follows outside has another.
     Printed icons are smaller, and what a circle of this size meets there is icon, icon and ground."""
@@ -434,7 +434,7 @@ def cells(im,b,T):
         f=[s for s,q in enumerate(near(n)) if q not in K]; q=lab(P[n][0],.8)
         d=[np.linalg.norm(np.median(q[SEC[s]],0)-np.median(q[OUT[s]],0)) for s in f]
         x=t[N.index(n)]*(1-float(np.mean(T[n][1][f]))) if f else 0.
-        if x>CARD or len(f)>1 and (max(d)<4 or min(d)<4 and t[N.index(n)]>PART): K.remove(n)
+        if x>CARD or len(f)>1 and (np.mean(T[n][1][f])<.06 or max(d)<4 or min(d)<4 and t[N.index(n)]>PART): K.remove(n)
     bare=common(key(L[~ok]),.002) if (~ok).any() else np.zeros(19800,bool); more=True
     while more:      # then a tile found by its colours alone must end where the table begins, with a change of colour
         more=False
@@ -464,8 +464,10 @@ def read(im,view=None,tiles=None):
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
-    b,at,turn=exact(b,[a[1] for a in A],w,h,im); Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
-    D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if d[0]>TOKEN and E[i]>WHOLE}; good={i:D[i][0]-TOKEN>2.5 for i in put}
+    b,at,turn=exact(b,[a[1] for a in A],w,h,im); on={a[0] for a in A}
+    def bare(a,c): f=[s for s,q in enumerate(near(a[0])) if q not in on]; return len(f)>1 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.06      # a gap may have borrowed edges before the outlines were exact
+    k=[i for i,(a,c) in enumerate(zip(A,at)) if not bare(a,c)]; A,at,turn=[A[i] for i in k],at[k],turn[k]; Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
+    D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if E[i]>(WHOLE if d[0]>TOKEN else SURE)}; good={i:D[i][0]-TOKEN>2.5 for i in put}
     def missed(look,reach):
         """Looks again on the tiles without a token; a token belongs to the tile it lies nearest to."""
         for i in range(len(A)):
