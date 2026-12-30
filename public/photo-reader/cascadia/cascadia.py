@@ -233,7 +233,14 @@ def light(L):
     f=lambda g: decide(terrain(L,g,False,3))[1].mean()
     return max((f((g,a,b)),(g,a,b)) for g in(.8,1.,1.25) for a in(-6,0,6) for b in(-10,0,10))[1]
 # ---- the printed pattern: forest is full of light dots, mountains have sharp edges, prairie is smooth. Asked only where colours are close
-WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2; HAZE=3
+WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=2.5; WEIGHT=.27; HAZE=3
+ALONG=[(R@DIR[k],np.abs(R@TAN[k]),(R@DIR.T).max(-1)<=R@DIR[k]+1e-6) for k in range(6)]; BANDS=[np.array([m&(d>a)&(d<b)&(t>e)&(t<f) for d,t,m in ALONG]) for a,b,e,f in ((.42,.475,-1,.1),(.42,.475,.16,.27),(.33,.39,-1,.15))]
+def border(p,hidden):
+    """How the middle of each edge differs from its ends and from what lies further in: grey rock runs along a mountain's whole edge, water reaches the middle of a river's.
+    Only differences within one side, in logarithms, so the colour of the light cancels out."""
+    l=np.log(cv.GaussianBlur(p.astype(np.float32),(0,0),.8)+4); m=[]; ok=[]
+    for b in BANDS: w=(b&~hidden).astype(np.float32); n=w.sum((1,2)); ok.append((n>.27*b.sum((1,2)))[:,None]); m.append(np.einsum('sxy,xyc->sc',w,l)/np.maximum(n,1)[:,None]); e=np.einsum('sxy,xyc->sc',w,l*l)/np.maximum(n,1)[:,None] if len(m)==1 else e
+    return np.c_[np.where(ok[0]&ok[1],m[0]-m[1],0),np.where(ok[0]&ok[2],m[0]-m[2],0),np.where(ok[0],np.sqrt(np.maximum(e-m[0]**2,0)),0),ok[1],ok[2]]
 def pattern(p,hidden):
     """Six sides x features of the light and dark detail at three sizes, and the share of each side that can be seen."""
     l=lab(p); P=[cv.GaussianBlur(l,(0,0),s) for s in (.8,1.6,3.2,6.4)]; M=[]
@@ -241,7 +248,7 @@ def pattern(p,hidden):
     for q in P[:2]: x=cv.Sobel(q[...,0],cv.CV_32F,1,0); y=cv.Sobel(q[...,0],cv.CV_32F,0,1); M+=[x*x,y*y,x*y]
     W=WEDGE*~hidden; n=W.sum((1,2)); w=W/np.maximum(n,1)[:,None,None]; f=np.einsum('sxy,cxy->sc',w,np.stack(M)); xx,yy,xy=f[:,9::3],f[:,10::3],f[:,11::3]; L=l[...,0]
     sd=np.sqrt(np.maximum(np.einsum('sxy,xy->s',w,L*L)-np.einsum('sxy,xy->s',w,L)**2,0)); e=np.log(f[:,:9]+.15)
-    return np.c_[e,np.sqrt((xx-yy)**2+4*xy**2)/(xx+yy+1e-3),np.log(sd+.5),e[:,::3]-e[:,1::3]],n/WEDGE.sum((1,2))
+    return np.c_[e,np.sqrt((xx-yy)**2+4*xy**2)/(xx+yy+1e-3),np.log(sd+.5),e[:,::3]-e[:,1::3],border(p,hidden)],n/WEDGE.sum((1,2))
 def printed(p,hidden):
     m,s,B=PRINT; f,seen=pattern(p,hidden); q=np.c_[(f-m)/s,np.ones(6)]@B; return np.maximum(q-np.log(np.exp(q).sum(1,keepdims=True)),-4)*np.minimum(1,seen/.4)[:,None]
 def under(tokens):
