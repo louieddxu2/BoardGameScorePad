@@ -117,7 +117,7 @@ class Live:
                     continue
                 p = q[inside].round().astype(int)
                 k = l[p[:, 1], p[:, 0]]
-                if see['bare'].any() and see['bare'][C.key(k)].mean() < .35 and C.MODEL[:, C.colour(k, see['light'])].max(0).mean() > .5:
+                if see['bare'].any() and see['bare'][C.key(k)].mean() < .35 and C.HUES[:, C.colour(k, see['light'])].max(0).mean() > .5:
                     return True      # what is cut off looks printed like a tile, not like the table
         return False
 

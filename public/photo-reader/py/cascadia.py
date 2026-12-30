@@ -174,24 +174,30 @@ def find(im,b=None,T0=None):
 
 # ---- what lies along the six sides of a tile: one terrain, or two with three sides each
 NP=int(Q*1.3); yy,xx=np.mgrid[:NP,:NP]; R=np.stack([(xx-NP/2+.5)/Q,(yy-NP/2+.5)/Q],-1)
-SEC=np.array([((R@DIR[k])>.31)&((R@DIR[k])<.455)&(np.abs(R@TAN[k])<.2) for k in range(6)]); RING=SEC.any(0); WHO=np.array([m[RING] for m in SEC]).astype(np.float32); WHO/=WHO.sum(1,keepdims=True)
+SEC=np.array([((R@DIR[k])>.31)&((R@DIR[k])<.455)&(np.abs(R@TAN[k])<.2) for k in range(6)])
+# The rim is what a token leaves free, and it is laid out alike on every tile of a kind: grey rock outside and snow further in, water in the middle of a side and rock at its ends.
+# So colours are counted by place: near the edge or further in, middle of the side or its ends.
+RIM=np.array([((R@DIR[k])>.31)&((R@DIR[k])<.47)&(np.abs(R@TAN[k])<(R@DIR[k])*.56) for k in range(6)]); RING=RIM.any(0); WHO=np.array([m[RING] for m in RIM]).astype(np.float32); WHO/=WHO.sum(1,keepdims=True); PLACES=4
+PLACE=3200*sum(((R@DIR[k]>.39)*2+(np.abs(R@TAN[k])>.14))*RIM[k] for k in range(6))[RING]
 OUT=np.array([((R@DIR[k])>.56)&((R@DIR[k])<.63)&(np.abs(R@TAN[k])<.2) for k in range(6)])      # just beyond each side
 HYP=np.array([((t,)*6) for t in range(5)]+[tuple(a if (s-k)%6<3 else b for s in range(6)) for a in range(5) for b in range(a+1,5) for k in range(6)])      # mountain, forest, prairie, wetland, river
 def lab(p,s=0): return cv.cvtColor((cv.GaussianBlur(p,(0,0),s) if s else p).astype(np.float32)/255,cv.COLOR_BGR2LAB)
 def colour(l,g=(1.,0,0)):
     return ((l[...,0]*g[0]*.08).astype(int).clip(0,7)*20+((l[...,1]+g[1]+70)/7).astype(int).clip(0,19))*20+((l[...,2]+g[2]+70)/8).astype(int).clip(0,19)
-MODEL=PRINT=None
+MODEL=HUES=PRINT=None
 def load(raw):
-    """How often each colour occurs on each terrain, and the weights of the printed pattern. Numbers only."""
-    global MODEL,PRINT; b=raw.to_bytes() if hasattr(raw,'to_bytes') else bytes(raw); MODEL=np.frombuffer(b[:16000],np.uint8).reshape(5,3200).astype(np.float32)/32-4
-    q=np.frombuffer(b[16000:],np.float32); n=(len(q)+2)//7; PRINT=(q[:n-1],q[n-1:2*n-2],q[2*n-2:].reshape(n,5)) if len(q) else None
+    """How often each colour occurs at each place of each terrain, and the weights of the printed pattern. Numbers only."""
+    global MODEL,HUES,PRINT; b=raw.to_bytes() if hasattr(raw,'to_bytes') else bytes(raw); n=16000*PLACES; MODEL=np.frombuffer(b[:n],np.uint8).reshape(5,-1).astype(np.float32)/32-4; HUES=np.log(np.exp(MODEL.reshape(5,PLACES,-1)).mean(1))      # HUES: wherever on the rim
+    q=np.frombuffer(b[n:],np.float32); n=(len(q)+2)//7; PRINT=(q[:n-1],q[n-1:2*n-2],q[2*n-2:].reshape(n,5)) if len(q) else None
 def decide(v):
     """v: cells x sides x terrains -> best arrangement, how well it fits, how far ahead of the next."""
     s=v[:,np.arange(6)[None],HYP].sum(2)-np.r_[np.zeros(5),np.full(60,.5)]; o=np.sort(s,1)[:,::-1]; return HYP[s.argmax(1)],o[:,0]/6,o[:,0]-o[:,1]
-def terrain(L,g): return np.einsum('sp,tnp->nst',WHO,MODEL[:,colour(L,g)])
+def terrain(L,g,placed=True,step=1):
+    """Votes of the six sides. Whether something is a tile at all is asked without the places."""
+    W=WHO[:,::step]; k=colour(L[:,::step],g); return np.einsum('sp,tnp->nst',W/W.sum(1)[:,None],MODEL[:,PLACE[::step]+k] if placed else HUES[:,k])
 def light(L,P=None):
     """Brightness and tint of this photo: those under which its tiles look most like terrain. P: votes of the printed pattern, which light does not change; they keep a yellowish forest from passing for wetland."""
-    L=L[:,::3]; W=WHO[:,::3]/WHO[:,::3].sum(1)[:,None]; f=lambda g: decide(np.einsum('sp,tnp->nst',W,MODEL[:,colour(L,g)])+(0 if P is None else LIT*P))[1].mean()
+    f=lambda g: decide(terrain(L,g,P is not None,3)+(0 if P is None else LIT*P))[1].mean()
     return max((f((g,a,b)),(g,a,b)) for g in(.8,1.,1.25) for a in(-6,0,6) for b in(-10,0,10))[1]
 # ---- the printed pattern: forest is full of light dots, mountains have sharp edges, prairie is smooth. Asked only where colours are close
 WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2; LIT=.3
@@ -212,7 +218,7 @@ def under(tokens):
     return h
 def land(p,g,hidden,z):
     """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print."""
-    w=WHO*~hidden[RING]; seen=w.sum(1); v=np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,colour(lab(p)[RING],g)])*np.minimum(1,seen/.4)[:,None]
+    w=WHO*~hidden[RING]; seen=w.sum(1); v=np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+colour(lab(p)[RING],g)])*np.minimum(1,seen/.4)[:,None]
     add=lambda q: q[np.arange(6)[None],HYP].sum(1)
     s=add(v)-np.r_[np.zeros(5),np.full(60,.5)]; near=s>s.max()-CLOSE
     if near.sum()>1: s=np.where(near,s+WEIGHT*add(z),-99)
@@ -283,7 +289,7 @@ def cells(im,b,T):
             if n not in P: p=patch(im,Hi,C[n][0],b['p']); P[n]=(p,lab(p)[RING])
         N=list(C); L=np.stack([P[n][1] for n in N]); e=np.array([C[n][1].sum() for n in N]); old=np.array([n in T for n in N]); t=tableness(L,~old)
         if g is None: g=light(L[old&(t<EMPTY)] if (old&(t<EMPTY)).any() else L)
-        H,v,m=decide(terrain(L,g)); ok=(t<EMPTY)&np.where(old,v>-.6,(v>.2)&(m>.3)&((e>1.5)|(t<.05)&(v>.6)))
+        H,v,m=decide(terrain(L,g,False)); ok=(t<EMPTY)&np.where(old,v>-.6,(v>.2)&(m>.3)&((e>1.5)|(t<.05)&(v>.6)))
         K={n for n,x in zip(N,ok) if x}; new=K-done; done|=new
         for n in new:
             for q,d in zip(near(n),STEP):
