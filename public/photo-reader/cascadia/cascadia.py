@@ -63,12 +63,14 @@ def templates():
 TPL=templates(); TZ=TPL-TPL.mean((1,2),keepdims=True); TF=np.conj(np.fft.fft2(TZ)); TN=np.sqrt((TZ**2).sum())
 def view(v,a0,w,h):
     H=rectify(v,w,h); c,s=np.cos(np.pi/2-a0),np.sin(np.pi/2-a0); return np.array([[c,-s,0],[s,c,0],[0,0,1.]])@H      # tile sides face 0, 60 and 120 degrees
-def points(S,H,step=4):
-    """Points along the edges as seen from above."""
+def points(S,H,step=4,lie=None):
+    """Points along the edges as seen from above; with lie (middle, turn, tile size) only those that fit this one tile and no upright one."""
     n=np.hypot(S[:,2]-S[:,0],S[:,3]-S[:,1]); k=np.maximum(2,(n/step).astype(int)); i=np.repeat(np.arange(len(S)),k)
     u=(np.arange(len(i))-np.repeat(np.cumsum(k)-k,k)+.5)/k[i]; p=S[i,:2]+(S[i,2:]-S[i,:2])*u[:,None]
     z=np.c_[S.reshape(-1,2),np.ones(2*len(S))]@H[2]; ok=(z.reshape(-1,2)>.2*abs(np.median(z))).all(1); E=proj(H,S.reshape(-1,2)).reshape(-1,2,2); d=E[:,1]-E[:,0]
-    a=np.degrees(np.arctan2(d[:,1],d[:,0]))-90; m=(a+30)%60-30; g=(np.round((a-m)/60).astype(int))%3; ok&=np.abs(m)<8
+    a=np.degrees(np.arctan2(d[:,1],d[:,0]))-90; m=(a+30)%60-30; g=(np.round((a-m)/60).astype(int))%3; 
+    if lie: c,t,z=lie; v=(m-np.degrees(t)+30)%60-30; g=(np.round((a-np.degrees(t)-v)/60).astype(int))%3; ok&=(np.abs(v)<5)&(np.abs(m)>=8)&(np.hypot(*(E.mean(1)-c).T)<.75*z)
+    else: ok&=np.abs(m)<8
     q=proj(H,p); j=ok[i]; return q[j],g[i][j],(n[i]/40).clip(0,1.5)[j]
 def fold(q,g,wt,p):
     v=q[:,1]*2/np.sqrt(3)/p; u=q[:,0]/p-v/2; iu=(u%1*N).astype(int)%N; iv=(v%1*N).astype(int)%N
@@ -108,6 +110,13 @@ def place(q,g,wt,c,p,pull=1.5):
     o=sides(q,g,wt,c,p); ix=np.round((SX[:,None]*DIR[:,0]+SY[:,None]*DIR[:,1]+M)/B).astype(int).clip(0,NB-1); e=o[np.arange(6),ix]
     v=e.sum(1)-pull*(SX**2+SY**2)/.14**2*.5; i=int(v.argmax()); return c+np.array([SX[i],SY[i]])*p,e[i]
 STEP=[(1,0),(0,1),(-1,1),(-1,0),(0,-1),(1,-1)]          # neighbours in the order of the sides
+def leaning(b,c):
+    """A tile that was put down carelessly: its own edges say how far it is turned, and nearly all its sides must be there. Gives middle, sides and turn."""
+    S,p=b['S'],b['p']; E=proj(b['H'],S.reshape(-1,2)).reshape(-1,2,2); E=(E-c)/p; d=E[:,1]-E[:,0]; n=np.hypot(*d.T)+1e-9; m=(np.degrees(np.arctan2(d[:,1],d[:,0]))-60)%60-30; f=np.abs(E[:,0,0]*d[:,1]-E[:,0,1]*d[:,0])/n
+    k=(np.hypot(*E.mean(1).T)<.8)&(np.abs(f-.5)<.2)&(np.abs(m)>=8)&(np.abs(m)<LEAN); x=np.convolve(np.bincount((m[k]+30).astype(int),n[k].clip(0,.6),61),np.ones(5),'same')
+    if x.max()<1.5: return None
+    t=np.radians(np.average(m[k],weights=n[k]*(np.abs(m[k]+30-x.argmax()-.5)<3.5))); r=turned(t); q,g,wt=points(S,b['H'],lie=(c,t,p)); o,e=place((q-c)@r,g,wt,np.zeros(2),p); return (c+r@o,e,t) if (e>.5).sum()>=5 else None
+LEAN=20
 def grow(b,w,h,T0=None):
     """Follow the tiles outwards from the clearest one, or from T0 (places already known); every tile keeps its own small shift."""
     global PX
@@ -124,7 +133,7 @@ def grow(b,w,h,T0=None):
     elif 'seed' in b: k=b['seed']; c2,e=place(q,g,wt,centre(k[0],k[1],p),p); T={k:(c2,e)}
     elif not S0: return {}
     else: s,c,e=max(S0,key=lambda t:t[0]); T={(0,0):(np.array(c),e)}
-    tried={}
+    tried={}; b['turned']={}
     for it in range(12):
         C={}
         for (i,j) in T:
@@ -139,6 +148,10 @@ def grow(b,w,h,T0=None):
             free=[k for k,d in enumerate(STEP) if (n[0]+d[0],n[1]+d[1]) not in T]      # sides not shared with a tile we already have
             f=np.sort(e[free])[::-1] if free else np.zeros(1)
             if e.sum()>2.6 and (not free or f[:3].mean()>.38): new[n]=(c2,e)
+        if not new:
+            for n in C:
+                z=leaning(b,tried[n][0]) if tried[n][2] and sum((n[0]+d[0],n[1]+d[1]) not in T for d in STEP)>2 else None
+                if z: new[n]=z[:2]; b['turned'][n]=z[2]
         if not new: break
         T.update(new)
     b['tried']={k:v for k,v in tried.items() if k not in T}
@@ -148,6 +161,7 @@ def better(b,T,w,h):
     if len(T)<5: return b
     Hi=np.linalg.inv(b['H']); p=b['p']; m,q,t=[],[],[]
     for (i,j),(c,e) in T.items():
+        if (i,j) in b['turned']: continue
         o=sides(b['q'],b['g'],b['wt'],c,p); at=NB//2-4+o[:,NB//2-4:NB//2+5].argmax(1)      # where each side really is
         for k in range(6):
             if e[k]>.4: m.append(centre(i,j,1.)+DIR[k]/2); q.append(c+DIR[k]*(.5+at[k]*B-M)*p); t.append((i,j))
@@ -175,17 +189,19 @@ def find(im,b=None,T0=None):
     return b,T
 
 HOLD=.15; PULL=.7
-def settle(b,c,w,steps):
+def settle(b,c,w,steps,lie=()):
     """Tiles are equal regular hexagons that lie flat, each with its own small shift and turn: one view for the photo and the place of every tile, fitted to all straight edges together.
     b: view and edges, c: middles of the tiles, steps: how far from a side an edge may lie. Gives the view (a tile is 1 wide), the middles and the turns."""
-    p=b['p']; H=np.diag([1/p,1/p,1.])@b['H']@np.diag([w,w,1.]); H/=H[2,2]; c=np.array(c,float)/p; c0=c.copy(); n=len(c); turn=np.zeros(n); g=b['g']; x=np.c_[proj(np.linalg.inv(H),b['q']/p),np.ones(len(g))]; pull=np.r_[np.full(8,1e-6),np.tile([.02,.02,.22],n)]
+    p=b['p']; H=np.diag([1/p,1/p,1.])@b['H']@np.diag([w,w,1.]); H/=H[2,2]; c=np.array(c,float)/p; c0=c.copy(); n=len(c); turn=np.zeros(n); q,g,wt=b['q'],b['g'],b['wt']; own=np.full(len(g),-1)
+    for i,t in lie: z=points(b['S'],b['H'],lie=(c[i]*p,t,p)); q,g,wt,own=np.r_[q,z[0]],np.r_[g,z[1]],np.r_[wt,z[2]],np.r_[own,np.full(len(z[1]),i)]; turn[i]=t
+    x=np.c_[proj(np.linalg.inv(H),q/p),np.ones(len(g))]; lay=turn.copy(); pull=np.r_[np.full(8,1e-6),np.tile([.02,.02,.22],n)]
     D=c[None]-c[:,None]; r=np.hypot(D[...,0],D[...,1]); near=np.array([(i,j,int((D[i,j]@DIR.T).argmax())) for i,j in zip(*np.nonzero((r>.7)&(r<1.3)))],int).reshape(-1,3)
     for s in steps:
         X=x@H.T; X=X[:,:2]/X[:,2:]; d=X[None]-c[:,None]; I,J=np.nonzero((np.abs(d)<.75).all(2)); d=d[I,J]; co,si=np.cos(turn[I]),np.sin(turn[I]); e=np.c_[co*d[:,0]+si*d[:,1],co*d[:,1]-si*d[:,0]]
-        k=g[J]; f=(e*DIR[k]).sum(1); k=np.where(f<0,k+3,k); r=np.abs(f)-.5; m=(np.abs(r)<3*s)&(np.abs((e*TAN[k]).sum(1))<.29); I,J,k,r,e,co,si=I[m],J[m],k[m],r[m],e[m],co[m],si[m]
-        a=b['wt'][J]*np.exp(-(r/s)**2/2); a/=np.maximum(np.bincount(I*6+k,a,6*n),3)[I*6+k]      # every side counts alike
+        k=g[J]; f=(e*DIR[k]).sum(1); k=np.where(f<0,k+3,k); r=np.abs(f)-.5; m=(np.abs(r)<3*s)&(np.abs((e*TAN[k]).sum(1))<.29)&((own[J]<0)|(own[J]==I)); I,J,k,r,e,co,si=I[m],J[m],k[m],r[m],e[m],co[m],si[m]
+        a=wt[J]*np.exp(-(r/s)**2/2); a/=np.maximum(np.bincount(I*6+k,a,6*n),3)[I*6+k]      # every side counts alike
         N=DIR[k]; T=N[:,0]*e[:,1]-N[:,1]*e[:,0]; N=np.c_[co*N[:,0]-si*N[:,1],si*N[:,0]+co*N[:,1]]; u=x[J]/(x[J]@H[2])[:,None]; V=np.c_[N[:,:1]*u,N[:,1:]*u,-(N*X[J]).sum(1)[:,None]*u[:,:2]]; Y=np.c_[-N,T]
-        M=np.diag(pull+1e-7); y=np.r_[np.zeros(8),np.c_[.02*(c0-c),-.22*turn].ravel()]; M[:8,:8]+=V.T@(V*a[:,None]); y[:8]-=V.T@(a*r)
+        M=np.diag(pull+1e-7); y=np.r_[np.zeros(8),np.c_[.02*(c0-c),-.22*(turn-lay)].ravel()]; M[:8,:8]+=V.T@(V*a[:,None]); y[:8]-=V.T@(a*r)
         if len(near):      # neighbours nearly touch: this decides where a tile's own edges are faint
             v=c[near[:,1]]-c[near[:,0]]-DIR[near[:,2]]*np.median(((c[near[:,1]]-c[near[:,0]])*DIR[near[:,2]]).sum(1)); v*=HOLD*np.minimum(1,.05/np.maximum(np.hypot(*v.T),1e-9))[:,None]
             for (i,j,_),e_ in zip(near,v):
@@ -206,12 +222,12 @@ def bared(im,b,c,turn):
             N.append(n[k]); G.append(min(0,at))
         if N and min(G)<-.03: N=np.array(N); out[i]=np.linalg.solve(N.T@N+.05*np.eye(2),N.T@np.array(G))
     return out
-def exact(b,c,w,h,im):
+def exact(b,c,w,h,im,lie=()):
     """The view and all tiles as they really lie: fitted, each looked for again nearby under the better view, and fitted once more."""
     global PX
-    H,c,_=settle(b,c,w,(.05,.035,.025,.018,.014,.012,.012,.012)); q,g,wt=points(b['S'],H); r=proj(H,np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); PX=np.sqrt(abs(np.linalg.det(r[1:]-r[0]))); b=dict(b,H=H,p=1.,o=np.zeros(2),q=q,g=g,wt=wt)
-    H,c,turn=settle(b,[place(q,g,wt,x,1.,PULL)[0] for x in c],w,(.03,.025,.018,.014,.012,.012,.012)); b=dict(b,H=H); d=bared(im,b,c,turn)
-    if d.any(): q,g,wt=points(b['S'],H); b.update(q=q,g=g,wt=wt); H,c,turn=settle(b,c+d,w,(.02,.014,.012,.012)); b=dict(b,H=H)
+    H,c,_=settle(b,c,w,(.05,.035,.025,.018,.014,.012,.012,.012),lie); q,g,wt=points(b['S'],H); r=proj(H,np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); PX=np.sqrt(abs(np.linalg.det(r[1:]-r[0]))); b=dict(b,H=H,p=1.,o=np.zeros(2),q=q,g=g,wt=wt)
+    H,c,turn=settle(b,[x if i in dict(lie) else place(q,g,wt,x,1.,PULL)[0] for i,x in enumerate(c)],w,(.03,.025,.018,.014,.012,.012,.012),lie); b=dict(b,H=H); d=bared(im,b,c,turn)
+    if d.any(): q,g,wt=points(b['S'],H); b.update(q=q,g=g,wt=wt); H,c,turn=settle(b,c+d,w,(.02,.014,.012,.012),lie); b=dict(b,H=H)
     return b,c,turn
 
 # ---- what lies along the six sides of a tile: one terrain, or two with three sides each
@@ -319,6 +335,23 @@ def land(p,g,hidden,z,j=0):
     s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]-j; near=s>s.max()-CLOSE
     if near.sum()>1: s=np.where(near,s+WEIGHT*add(z),-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1]))
+OUTER=(PLACE//3200)==2; TURN=.545      # 42 photos: mountains reach .51 at most, rivers start at .58
+def rims(P,U,S,M):
+    """The rim of a mountain is grey rock, that of a river water: how blue it is lies apart within one photo whatever the light, so the photo's own sure tiles tell the two from each other.
+    S: sides of the tiles (corrected here), M: how far ahead -> tiles that changed or lie near the limit."""
+    H=[]; odd=set()
+    for i,(p,u) in enumerate(zip(P,U)):
+        b=lab(p,.8)[RING][:,2]
+        for t in (0,4):
+            m=(S[i][SIDE]==t)&~u[RING]&OUTER
+            if m.sum()>150: H.append((i,t,b[m].mean()))
+    for i,t,x in list(H):
+        R=[np.median(v) if len(v)>1 else None for v in ([y for j,q,y in H if q==k and j!=i and M[j]>1.5] for k in (0,4))]
+        if None in R or R[0]-R[1]<12: continue      # too few to compare with
+        a=(x-R[0])/(R[1]-R[0])
+        if (a>TURN)!=(t==4) and not (S[i]==4-t).any(): S[i]=np.where(S[i]==t,4-t,S[i]); odd.add(i)
+        elif abs(a-TURN)<.04: odd.add(i)
+    return odd
 def key(l): k=((l+[0,75,75])/[4.6,5,5]).astype(int).clip(0,[21,29,29]); return (k[...,0]*30+k[...,1])*30+k[...,2]
 def common(k,least):
     """Which colours occur often enough among these."""
@@ -348,7 +381,7 @@ def disc(p,reach=.3,taken=()):
         s=np.minimum(o[2],25)*.6+np.minimum(o[NS//2],40)*.4-1.3*v; i=int(s.argmax())
         if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/Q,(GY[i]-n)/Q),r,m[i])
     return best
-WHOLE=8.; SURE=15.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
+WHOLE=8.; AWAY=12.; SURE=15.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
 def whole(im,Hi,c,turn,at):
     """Whether a token lies here, a disc of the size it must have on this tile: all the way round, the band inside its edge has one colour and what follows outside has another.
     Printed icons are smaller, and what a circle of this size meets there is icon, icon and ground."""
@@ -471,7 +504,7 @@ def read(im,view=None,tiles=None):
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
-    b,at,turn=exact(b,[a[1] for a in A],w,h,im); on={a[0] for a in A}
+    b,at,turn=exact(b,[a[1] for a in A],w,h,im,[(i,b['turned'][a[0]]) for i,a in enumerate(A) if a[0] in b['turned']]); on={a[0] for a in A}
     def bare(a,c): f=[s for s,q in enumerate(near(a[0])) if q not in on]; return len(f)>1 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.06      # a gap may have borrowed edges before the outlines were exact
     k=[i for i,(a,c) in enumerate(zip(A,at)) if not bare(a,c)]; A,at,turn=[A[i] for i in k],at[k],turn[k]; Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
     D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if E[i]>(WHOLE if d[0]>TOKEN else SURE-d[0])}; good={i:D[i][0]-TOKEN>2.5 for i in put}
@@ -480,7 +513,7 @@ def read(im,view=None,tiles=None):
         for i in range(len(A)):
             if i in put: continue
             c=at[i]; d=look(patch(im,Hi,c,1.,2.,turn[i]),reach,[(t-c)@axes[i] for t in put.values() if np.hypot(*(t-c))<1.3])
-            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-axes[i]@d[1]))+(j in put))==i and whole(im,Hi,c,turn[i],d[1])>WHOLE: D[i]=d; put[i]=c+axes[i]@d[1]; good[i]=True
+            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-axes[i]@d[1]))+(j in put))==i and whole(im,Hi,c,turn[i],d[1])>(AWAY if np.hypot(*d[1])>.3 else WHOLE): D[i]=d; put[i]=c+axes[i]@d[1]; good[i]=True
     soft=cv.GaussianBlur(im,(0,0),.5); votes=lambda s: drawn([unroll(soft,Hi,put[i],1.) for i in s])
     if put:      # tokens look alike within one photo: those already found show the colours to look for
         s=list(put); C=np.array([D[i][3] for i in s]); kd=animals(C,votes(s))[0]; cols=[np.median(C[kd==t],0) for t in np.unique(kd)]
@@ -489,10 +522,11 @@ def read(im,view=None,tiles=None):
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
     on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
     U=[under([(t-c)@o for t in put.values() if np.hypot(*(t-c))<1.1],[((t-c)@o,turn[j]-turn[i]) for j,t in enumerate(at) if j!=i and np.hypot(*(t-c))<1.2]) for i,(c,o) in enumerate(zip(at,axes))]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
+    S,M=map(list,zip(*(land(a[5],g,*q) for a,*q in zip(A,U,Z,J)))); odd=rims([a[5] for a in A],U,S,M)
     for i,(n,c,s,v,m,p) in enumerate(A):
-        s,m=land(p,g,U[i],Z[i],J[i])
+        s,m=S[i],M[i]
         q=proj(Hi,np.vstack([c+HEX@axes[i].T,c[None],(c+axes[i]@D[i][1])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or i in odd or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
 def ask(px,w,h,pose=''):
     """For the app: a picture as red, green, blue, alpha bytes."""
