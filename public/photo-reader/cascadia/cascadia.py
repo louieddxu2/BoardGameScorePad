@@ -116,12 +116,22 @@ def leaning(b,c):
     k=(np.hypot(*E.mean(1).T)<.8)&(np.abs(f-.5)<.2)&(np.abs(m)>=8)&(np.abs(m)<LEAN); x=np.convolve(np.bincount((m[k]+30).astype(int),n[k].clip(0,.6),61),np.ones(5),'same')
     if x.max()<1.5: return None
     t=np.radians(np.average(m[k],weights=n[k]*(np.abs(m[k]+30-x.argmax()-.5)<3.5))); r=turned(t); q,g,wt=points(S,b['H'],lie=(c,t,p)); o,e=place((q-c)@r,g,wt,np.zeros(2),p); return (c+r@o,e,t) if (e>.5).sum()>=5 else None
-LEAN=20
+LEAN=20; WITHIN=.86      # so much of a tile must lie inside the photo: a corner may be cut off
+def alone(b,c):
+    """A tile whose outer sides meet no edge where its neighbours pull it: looked for by its own edges only, turned and moved. Gives middle and turn if nearly all its sides are there."""
+    best=(0,)
+    for t in np.radians(np.arange(-LEAN,LEAN+1,2.)):
+        r=turned(t); q,g,wt=points(b['S'],b['H'],lie=(c,t,1.)); q=(q-c)@r
+        for x in (-.24,-.12,0,.12,.24):
+            for y in (-.24,-.12,0,.12,.24):
+                o,e=place(q,g,wt,np.array([x,y]),1.)
+                if e.sum()>best[0]: best=(e.sum(),c+r@o,t,e)
+    return best[1:3] if best[0]>4.5 and (best[3]>.5).sum()>4 else None
 def grow(b,w,h,T0=None):
     """Follow the tiles outwards from the clearest one, or from T0 (places already known); every tile keeps its own small shift."""
     global PX
     q,g,wt,p,o=b['q'],b['g'],b['wt'],b['p'],b['o']; Hi=np.linalg.inv(b['H']); r=proj(b['H'],np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); PX=np.sqrt(abs(np.linalg.det(r[1:]-r[0])))
-    inside=lambda c:(lambda z:bool((z>=-4).all() and (z<=[w+4,h+4]).all()))(proj(Hi,c+HEX*p*.97)) if ((np.c_[c+HEX*p,np.ones(6)]@Hi[2])>0).all() else False
+    inside=lambda c:(lambda z:bool((z>=-4).all() and (z<=[w+4,h+4]).all()))(proj(Hi,c+HEX*p*WITHIN)) if ((np.c_[c+HEX*p,np.ones(6)]@Hi[2])>0).all() else False
     mid=np.array([w/2,h/2]); base=np.round((proj(b['H'],mid[None])[0]-o)/p*[1,2/np.sqrt(3)]); S0=[]
     lim=proj(b['H'],np.array([[0,h],[w,h],[w/2,h/3],[w/2,h/2]])); 
     for j in range(-14,15) if 'seed' not in b and not T0 else ():
@@ -176,6 +186,9 @@ def turned(a): c,s=np.cos(a),np.sin(a); return np.array([[c,-s],[s,c]])
 def patch(im,Hi,c,p,m=1.3,turn=0.):
     """One tile seen from above, in a square m tiles wide."""
     n=int(Q*m); s=p/Q; r=turned(turn)*s; A=Hi@np.array([[*r[0],c[0]-n/2*r[0].sum()],[*r[1],c[1]-n/2*r[1].sum()],[0,0,1.]]); return cv.warpPerspective(im,A,(n,n),flags=cv.INTER_LINEAR|cv.WARP_INVERSE_MAP,borderMode=cv.BORDER_REPLICATE)
+def beyond(im,Hi,c,turn):
+    """The part of a tile that the edge of the photo cuts off."""
+    z=proj(Hi,np.asarray(c)+R.reshape(-1,2)@turned(turn).T); return ((z<0)|(z>[im.shape[1]-1,im.shape[0]-1])).any(1).reshape(R.shape[:2])
 def find(im,b=None,T0=None):
     """The tiles and the view they are seen in. The first view is only right near its clearest tiles: it is corrected and followed further until nothing is added."""
     h,w=im.shape[:2]; b=b or start(im); T=grow(b,w,h,T0)
@@ -335,11 +348,10 @@ def land(p,g,hidden,z,j=0):
     s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]-j; near=s>s.max()-CLOSE; c=np.where(s>s.max()-3,s+WEIGHT*add(z),-99)
     if near.sum()>1: s=np.where(near,c,-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1])),c
-OUTER=WHO*((PLACE//3200)==2); LIMIT=np.full((5,5),.5)
-for _a,_b,_v in ((0,3,.4),(1,3,.4),(0,4,.535),(2,3,.9)): LIMIT[_a,_b]=_v; LIMIT[_b,_a]=1-_v if _v<.9 else _v
+OUTER=WHO*((PLACE//3200)==2)
 def kin(P,U,S,M,O):
     """Compares the tiles of the photo with each other. The band along the edge has one colour per terrain, and within one photo two terrains lie apart there whatever the light
-    (42 photos: no overlap but for prairie and wetland), so the sure tiles show what each terrain looks like here.
+    (52 photos: none of the pairs overlap but prairie and wetland), so the sure tiles show what each terrain looks like here.
     S: sides, M: how far ahead, O: scores of the other arrangements -> sides, tiles that fit nothing."""
     F=[]; H=[]; out=[]; odd=set()
     for i,(p,u) in enumerate(zip(P,U)): w=OUTER*~u[RING]; F.append((w@(lab(p,.8)[RING]*[.4,1,1]),w.sum(1)))
@@ -347,14 +359,14 @@ def kin(P,U,S,M,O):
     for i,s in enumerate(S):
         if M[i]>1.5: H+=[(i,t,x) for t in set(s) for x in [mean(i,s==t)] if x is not None]
     for i,s in enumerate(S):
-        R={t:np.median(v,0) for t in range(5) for v in [[x for j,q,x in H if q==t and j!=i]] if len(v)>1}
+        R={t:(np.median(v,0),np.array(v)) for t in range(5) for v in [[x for j,q,x in H if q==t and j!=i]] if len(v)>1}
         def fits(h):
             for m in ([(np.arange(6)-k)%6<3 for k in range(6)] if h.min()==h.max() else [h==t for t in set(h)]):
                 x=mean(i,m); t=h[m][0]
                 if x is None or t not in R: continue
-                for u,r in R.items():
-                    e=r-R[t]
-                    if e@e>144 and (x-R[t])@e/(e@e)>LIMIT[t,u]+.05: return False
+                for u,(r,v) in R.items():
+                    e=r-R[t][0]; d,o=[np.linalg.norm(y-x,axis=1).min() for y in (R[t][1],v)]
+                    if e@e>144 and (x-R[t][0])@e/(e@e)+d/(d+o)>(1.8 if t+u==5 and min(t,u)==2 else 1): return False      # nearer to the middle and to the nearest tile of another terrain
             return True
         a=[s]+[HYP[k] for k in np.argsort(-O[i]) if O[i][k]>-99]; g=next((h for h in a if fits(h)),None); out.append(s if g is None else g)
         if g is None or (g!=s).any(): odd.add(i)
@@ -467,7 +479,7 @@ def cells(im,b,T):
         for n in new:
             for q,d in zip(near(n),STEP):
                 if q in C: continue
-                c=C[n][0]+centre(d[0],d[1],b['p']); z=proj(Hi,c+HEX*b['p'])
+                c=C[n][0]+centre(d[0],d[1],b['p']); z=proj(Hi,c+HEX*b['p']*WITHIN)
                 if (z<0).any() or (z>[w,h]).any(): continue
                 c2,s=place(b['q'],b['g'],b['wt'],c,b['p']); C[q]=(c2,s,True)
         if len(C)==len(N): break
@@ -511,8 +523,11 @@ def read(im,view=None,tiles=None):
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
-    b,at,turn=exact(b,[a[1] for a in A],w,h,im,[(i,b['turned'][a[0]]) for i,a in enumerate(A) if a[0] in b['turned']]); on={a[0] for a in A}
-    def bare(a,c): f=[s for s,q in enumerate(near(a[0])) if q not in on]; return len(f)>1 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.06      # a gap may have borrowed edges before the outlines were exact
+    b,at,turn=exact(b,[a[1] for a in A],w,h,im,[(i,b['turned'][a[0]]) for i,a in enumerate(A) if a[0] in b['turned']]); on={a[0] for a in A}; own=set()
+    for i,(a,c) in enumerate(zip(A,at)):
+        f=[s for s,q in enumerate(near(a[0])) if q not in on]; z=alone(b,c) if len(f)>1 and turn[i]**2<.01 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.2 else None
+        if z: at[i],turn[i]=z; own.add(a[0])
+    def bare(a,c): f=[s for s,q in enumerate(near(a[0])) if q not in on]; return a[0] not in own and len(f)>1 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.06      # a gap may have borrowed edges before the outlines were exact
     k=[i for i,(a,c) in enumerate(zip(A,at)) if not bare(a,c)]; A,at,turn=[A[i] for i in k],at[k],turn[k]; Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
     D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]
     for i,d in enumerate(D):      # a token whose side or shadow has its colour is first seen a little beside its place
@@ -533,7 +548,7 @@ def read(im,view=None,tiles=None):
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
     on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
-    U=[under([(t-c)@o for t in put.values() if np.hypot(*(t-c))<1.1],[((t-c)@o,turn[j]-turn[i]) for j,t in enumerate(at) if j!=i and np.hypot(*(t-c))<1.2]) for i,(c,o) in enumerate(zip(at,axes))]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
+    U=[under([(t-c)@o for t in put.values() if np.hypot(*(t-c))<1.1],[((t-c)@o,turn[j]-turn[i]) for j,t in enumerate(at) if j!=i and np.hypot(*(t-c))<1.2]) for i,(c,o) in enumerate(zip(at,axes))]; U=[u|beyond(im,Hi,c,t) for u,c,t in zip(U,at,turn)]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
     S,M,O=map(list,zip(*(land(a[5],g,*q) for a,*q in zip(A,U,Z,J)))); S,odd=kin([a[5] for a in A],U,S,M,O)
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=S[i],M[i]
