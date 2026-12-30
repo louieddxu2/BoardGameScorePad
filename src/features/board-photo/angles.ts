@@ -5,11 +5,14 @@ export const ABOVE = 20;
 /** Matching patches from which the reader takes the picture by itself, and the way round for a second slanted one. */
 const PASS = 45;
 const TURN = 25;
+/** Loose tiles lie flat and can be read from above; more slanted than this the far ones get too thin. */
+const FLAT = 62;
 /** How much closer to straight down a second photo has to be than a slanted first one: less is the same view again. */
 const RAISE = 10;
 
 export type CameraHint =
     | 'loading' | 'busy' | 'frame' | 'back' | 'lower' | 'steady' | 'hold'
+    | 'frameTiles' | 'backTiles' | 'higher'
     | 'again' | 'secondAbove' | 'secondSlanted' | 'secondAny' | 'otherBoard';
 
 /** The first photo, as far as it is known. */
@@ -40,6 +43,14 @@ export function hintFor(live: LiveReading | undefined, first: FirstPhoto | undef
     if (waiting) return waiting;
     if (!live || live.state === 'search') return 'frame';
     return aim(live);
+}
+
+/** The same for loose tiles, which need one photo from any natural angle. */
+export function tileHint(live: LiveReading | undefined, waiting?: 'loading' | 'busy'): CameraHint {
+    if (waiting) return waiting;
+    if (!live || live.state === 'search') return 'frameTiles';
+    if ((live.tilt ?? 0) >= FLAT) return 'higher';
+    return !live.whole ? 'backTiles' : live.work === 'near' ? 'steady' : 'hold';
 }
 
 /**

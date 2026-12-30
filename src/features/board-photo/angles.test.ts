@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goodEnough, hintFor } from './angles';
+import { goodEnough, hintFor, tileHint } from './angles';
 import type { LiveReading } from './photoReader';
 
 const live = (more: Partial<LiveReading> = {}): LiveReading =>
@@ -41,5 +41,14 @@ describe('what the camera tells the player', () => {
         expect(goodEnough(live({ take: true, above: true, tilt: 19 }), { found: true, tilt: 21 })).toBe(false);
         expect(goodEnough(live({ take: true, above: true, tilt: 5 }), { found: true, tilt: 21 })).toBe(true);
         expect(goodEnough(live({ tilt: 45 }), { found: true, tilt: 8 })).toBe(true);
+    });
+
+    it('asks for the whole board with some table around loose tiles, from any natural angle', () => {
+        expect(tileHint(undefined, 'loading')).toBe('loading');
+        expect(tileHint(live({ state: 'search' }))).toBe('frameTiles');
+        expect(tileHint(live({ whole: false }))).toBe('backTiles');
+        expect(tileHint(live({ tilt: 5 }))).toBe('hold');
+        expect(tileHint(live({ tilt: 5, work: 'near' }))).toBe('steady');
+        expect(tileHint(live({ tilt: 70 }))).toBe('higher');
     });
 });

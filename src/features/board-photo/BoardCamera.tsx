@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Camera, Check, Images, X } from 'lucide-react';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { useBoardPhotoTranslation, type BoardPhotoMessage } from '../../i18n/boardPhoto';
-import { ABOVE, goodEnough, hintFor, type CameraHint, type FirstPhoto } from './angles';
+import { ABOVE, goodEnough, hintFor, tileHint, type CameraHint, type FirstPhoto } from './angles';
 import type { GridReading, LiveReading, PhotoReader, Pose, ReaderWorker } from './photoReader';
 import { READER_BYTES } from './readerFiles';
 import { grab, openPhoto, preview, toShot, type Shot } from './shots';
@@ -11,7 +11,7 @@ import { grab, openPhoto, preview, toShot, type Shot } from './shots';
 interface Props {
     reader: PhotoReader;
     playerName: string;
-    /** One photo is all it takes, and nothing is looked for in the preview. */
+    /** Loose tiles on the table: one photo is all it takes. */
     single: boolean;
     /** The first photo can be read at once; `second` settles when the player is done (null: only one), and fails when they leave. */
     onFirst: (first: Shot, second: Promise<Shot | null>, onGrid: (grid: GridReading) => void) => void;
@@ -48,7 +48,7 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
     const video = useRef<HTMLVideoElement>(null);
     const grid = useRef<HTMLCanvasElement>(null);
     const files = useRef<HTMLInputElement>(null);
-    const [hint, setHint] = useState<CameraHint | 'frameTiles'>(single ? 'frameTiles' : 'frame');
+    const [hint, setHint] = useState<CameraHint>(single ? 'frameTiles' : 'frame');
     const [loaded, setLoaded] = useState<number>();
     const [problem, setProblem] = useState<BoardPhotoMessage>();
     const [hasFirst, setHasFirst] = useState(false);
@@ -140,13 +140,15 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                 changed = performance.now();
                 setHint(next);
             };
+            const advise = (live?: LiveReading, waiting?: 'loading' | 'busy') =>
+                say(single ? tileHint(live, waiting) : hintFor(live, first.current, waiting));
             let told: { eye?: ReaderWorker; round: number } = { round: -1 };
             while (alive && !over.current) {
                 const eye = reader.eye;
                 if (!eye || !video.current?.videoWidth) {
                     seen.current = undefined;
                     drawGrid(grid.current, 1, 1);
-                    say(hintFor(undefined, first.current, eye ? undefined : reader.starting ? 'loading' : 'busy'));
+                    advise(undefined, eye ? undefined : reader.starting ? 'loading' : 'busy');
                     // Stored files arrive at once; only a real download is worth numbers.
                     if (reader.starting && performance.now() - began > 1500 && reader.loaded < READER_BYTES * 0.94) setLoaded(reader.loaded);
                     else setLoaded(undefined);
@@ -164,12 +166,12 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                     const live = (await eye.ask('frame', {}, frame)).data as LiveReading;
                     if (!alive || over.current) return;
                     if (aim.current.round !== now) continue;
-                    const place = live.pose && live.side ? { pose: [live.side, live.pose] as Pose, tilt: live.tilt } : undefined;
+                    const place = live.pose && live.side ? { pose: [live.side, live.pose, live.tiles] as Pose, tilt: live.tilt } : undefined;
                     seen.current = place;
                     const known = !first.current || first.current.found !== undefined;
-                    const good = known && !!place && goodEnough(live, first.current);
+                    const good = known && !!place && (single ? live.take : goodEnough(live, first.current));
                     drawGrid(grid.current, frame.width, frame.height, live, good);
-                    say(hintFor(live, first.current));
+                    advise(live);
                     if (good && place) latest.current.add(toShot(full, { ...place, width: frame.width }), place);
                 } catch {
                     await pause(300);
@@ -193,7 +195,7 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                 if (alive) setProblem((error as Error).name === 'NotAllowedError' ? 'cameraDenied' : 'cameraMissing');
                 return;
             }
-            if (!single) await watch();
+            await watch();
         };
         void start();
         return () => {

@@ -11,6 +11,7 @@ import pickle
 import io, json, time, types
 import numpy as np, cv2 as cv
 import core, pair, sidenames, sideway, wholeboard
+from follow import follow
 from core import m, geo
 
 CP = 60            # flattened pixels per cell pitch during the check
@@ -93,21 +94,9 @@ def find(g, sides=('A', 'B')):
     return best
 
 
-def follow(g0, g1, H, G, w=480):
-    f = w / g0.shape[1]
-    a, b = [cv.resize(q, None, fx=f, fy=f, interpolation=cv.INTER_AREA) for q in (g0, g1)]
-    S = np.diag([f, f, 1.])
-    v = np.vstack([G[:, None] + geo.unit(6) * r for r in (.577, .29)]).reshape(-1, 2)
-    p = m.project(S @ H, v).astype('f')
-    p = p[((p > 4) & (p < np.array(a.shape[::-1]) - 4)).all(1)]
-    if len(p) < 8:
-        return None
-    q, st, _ = cv.calcOpticalFlowPyrLK(a, b, p[:, None], None, winSize=(21, 21), maxLevel=3)
-    s = st.ravel() > 0
-    if s.sum() < 8:
-        return None
-    W, _ = cv.findHomography(p[s], q[s, 0], cv.RANSAC, 1.5)
-    return None if W is None else np.linalg.inv(S) @ W @ S @ H
+def corners(G):
+    """Places on every cell worth following from frame to frame."""
+    return np.vstack([G[:, None] + geo.unit(6) * r for r in (.577, .29)]).reshape(-1, 2)
 
 
 def tilt(H, G, w, h, focal=None):
@@ -391,7 +380,7 @@ class Live:
         out = dict(state='search', count=0, take=False)
         if self.H is not None and self.gray.shape == g.shape:
             core.prepare(self.side)
-            H = follow(self.gray, g, self.H, core.GRID[self.side])
+            H = follow(self.gray, g, self.H, corners(core.GRID[self.side]))
         else:
             H = None
         if H is None:

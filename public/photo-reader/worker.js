@@ -1,6 +1,6 @@
 // Runs the Python reader off the main thread. Messages: {type:'status'|'progress'|'ready'|'step'|'result'|'error'}
 const V = new URL('pyodide-0.28.3/', self.location.href).href; // served by the app itself; another version gets another folder
-const FILES = ['geometry', 'height', 'occlusion_probe', 'point_light', 'shadow_probe', 'two_stage', 'wall_probe', 'forward_probe', 'grid_probe', 'detector'].map(n => `harmonies_${n}.py`).concat('core.py', 'batch.py', 'stand.py', 'lit.py', 'shadowlen.py', 'near.py', 'ownshade.py', 'sideway.py', 'shadowend.py', 'frontwalk.py', 'pair.py', 'wholeboard.py', 'capture.py', 'under.py', 'harmonies_pair_features.py', 'harmonies_pair_score.py', 'alike.py', 'sidenames.py', 'prints.py', 'veil.py', 'suspect.py', 'quick.py', 'card_table.py', 'card_pose.py', 'card_digit.py', 'card_whole.py', 'card_spirit.py', 'card_score.py', 'card_live.py');
+const FILES = ['geometry', 'height', 'occlusion_probe', 'point_light', 'shadow_probe', 'two_stage', 'wall_probe', 'forward_probe', 'grid_probe', 'detector'].map(n => `harmonies_${n}.py`).concat('follow.py', 'core.py', 'batch.py', 'stand.py', 'lit.py', 'shadowlen.py', 'near.py', 'ownshade.py', 'sideway.py', 'shadowend.py', 'frontwalk.py', 'pair.py', 'wholeboard.py', 'capture.py', 'under.py', 'harmonies_pair_features.py', 'harmonies_pair_score.py', 'alike.py', 'sidenames.py', 'prints.py', 'veil.py', 'suspect.py', 'quick.py', 'card_table.py', 'card_pose.py', 'card_digit.py', 'card_whole.py', 'card_spirit.py', 'card_score.py', 'card_live.py');
 // The two largest files are kept compressed and unpacked here. What the first reader has loaded is handed to the second, which loads nothing itself.
 // The program and its numbers carry the version this worker was started with (?v=...), so that a stored older copy is never used. The runtime does not: it is large and stays the same.
 const TAG = self.location.search, tagged = u => new URL(u, self.location.href).href.startsWith(V) ? u : u + TAG, plainFetch = self.fetch.bind(self), plainImport = self.importScripts.bind(self), PACKED = /(pyodide\.asm\.wasm|numbers\.bin)$/, loaded = {};
@@ -33,11 +33,13 @@ async function boot() {
   say('status', { stage: 3 });
   py.FS.mkdirTree('/app');
   if (game === 'cascadia') {
-    const [model, code] = await Promise.all([get('cascadia.bin').then(r => r.arrayBuffer()), get('py/cascadia.py').then(r => r.text())]);
-    py.FS.writeFile('/app/cascadia.py', code);
+    const names = ['follow.py', 'cascadia.py', 'cascadia_live.py'];
+    const [model, ...code] = await Promise.all([get('cascadia.bin').then(r => r.arrayBuffer()), ...names.map(f => get('py/' + f).then(r => r.text()))]);
+    names.forEach((f, i) => py.FS.writeFile('/app/' + f, code[i]));
     py.runPython('import sys; sys.path.insert(0, "/app")');
     core = tiles = py.pyimport('cascadia');
     tiles.load(new Uint8Array(model));
+    live = py.pyimport('cascadia_live').live;
     return ready(t0);
   }
   const [bin, colours, layers, alike, sides, ...src] = await Promise.all([...['numbers.bin', 'colours.bin', 'layers.bin', 'alike.bin', 'sides.bin'].map(f => get(f).then(r => r.arrayBuffer())), ...FILES.map(f => get('py/' + f).then(r => r.text()))]);
@@ -62,7 +64,7 @@ function ready(t0) {
 }
 const started = boot().catch(e => { say('error', { fatal: true, text: String(e.message || e) }); throw e; });
 
-// {type:'frame'} one preview frame; {type:'final', keep, pose} grid report; {type:'stacks', more} colour and height on the last report (more: the same board again); {type:'cards', pose:[side, H, [w, h]]} the cards beside the board of this photo; {type:'score', read, tables, poses} all points, cards of one or two photos; {type:'pair', on} the last two read together, shown on photo `on`; {type:'tiles'} every tile and token of a Cascadia board; {type:'reset', pose} forget the followed grid, and wait for another side than this pose, or (above) for a picture from above
+// {type:'frame'} one preview frame; {type:'final', keep, pose} grid report; {type:'stacks', more} colour and height on the last report (more: the same board again); {type:'cards', pose:[side, H, [w, h]]} the cards beside the board of this photo; {type:'score', read, tables, poses} all points, cards of one or two photos; {type:'pair', on} the last two read together, shown on photo `on`; {type:'tiles', pose} every tile and token of a Cascadia board (pose: what the preview knew of it); {type:'reset', pose} forget the followed grid, and wait for another side than this pose, or (above) for a picture from above
 onmessage = async ({ data }) => {
   if (data.type === 'begin') { Object.assign(loaded, data.files); begin(data.game); return; }
   try {
@@ -71,7 +73,7 @@ onmessage = async ({ data }) => {
     if (data.way) quick.on(data.way);
     if (data.type === 'reset') { live.reset(); live.second(data.pose ? JSON.stringify(data.pose) : '', !!data.above); return; }
     const t0 = performance.now(), px = data.pixels && new Uint8Array(data.pixels);
-    const text = data.type === 'tiles' ? tiles.ask(px, data.w, data.h) : data.type === 'cards' ? cards.cards(px, data.w, data.h, JSON.stringify(data.pose)) : data.type === 'score' ? cards.points(JSON.stringify(data.read), JSON.stringify(data.tables), JSON.stringify(data.poses)) : data.type === 'stacks' ? live.stacks(!data.more) : data.type === 'pair' ? live.pair(data.on) : data.type === 'frame' ? live.frame(px, data.w, data.h) : live.final(px, data.w, data.h, data.keep, data.pose ? JSON.stringify(data.pose) : '');
+    const text = data.type === 'tiles' ? tiles.ask(px, data.w, data.h, data.pose ? JSON.stringify(data.pose) : '') : data.type === 'cards' ? cards.cards(px, data.w, data.h, JSON.stringify(data.pose)) : data.type === 'score' ? cards.points(JSON.stringify(data.read), JSON.stringify(data.tables), JSON.stringify(data.poses)) : data.type === 'stacks' ? live.stacks(!data.more) : data.type === 'pair' ? live.pair(data.on) : data.type === 'frame' ? live.frame(px, data.w, data.h) : live.final(px, data.w, data.h, data.keep, data.pose ? JSON.stringify(data.pose) : '');
     let read; if (data.type === 'stacks' && data.export) { const p = live.hand_over(); read = p.toJs ? p.toJs() : p; p.destroy?.(); } // for the other reader
     say(data.type, { id: data.id, read, ms: performance.now() - t0, mb: py._module.HEAPU8.length / 1e6, data: JSON.parse(text) });
   } catch (e) {

@@ -15,7 +15,7 @@ export interface TileResult {
 export async function readTiles(
     { main }: PhotoReader, shot: Shot, score: (tiles: Tile[]) => TileScores, labels: Record<string, string>,
 ): Promise<TileResult> {
-    const { found, tiles } = (await main.ask('tiles', {}, shot.board)).data as { found: boolean; tiles: Tile[] };
+    const { found, tiles } = (await main.ask('tiles', { pose: shot.pose }, shot.board)).data as { found: boolean; tiles: Tile[] };
     if (!found) throw new PhotoProblem('board');
     const { canvas, doubts } = await drawTiles(shot.full, tiles, score(tiles), labels);
     return { tiles, pictures: [canvas], doubts };

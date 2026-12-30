@@ -32,8 +32,8 @@ export function toShot(full: HTMLCanvasElement, live?: { pose: Pose; tilt?: numb
     const board = fit(full, full.width, full.height, BOARD);
     if (!live) return { board, full };
     const scale = board.width / live.width;
-    const [side, matrix] = live.pose;
-    return { board, full, tilt: live.tilt, pose: [side, matrix.map((row, i) => i < 2 ? row.map(v => v * scale) : row)] };
+    const [side, matrix, tiles] = live.pose;
+    return { board, full, tilt: live.tilt, pose: [side, matrix.map((row, i) => i < 2 ? row.map(v => v * scale) : row), tiles] };
 }
 
 export async function openPhoto(file: Blob): Promise<Shot> {

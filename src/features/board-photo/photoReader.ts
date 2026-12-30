@@ -3,8 +3,8 @@ import { READER_VERSION } from './readerFiles';
 export const READER_URL = `/photo-reader/worker.js?v=${READER_VERSION}`;
 
 type Matrix = number[][];
-/** Which side of the board, and how it lies in a picture of a known size. */
-export type Pose = [side: string, matrix: Matrix];
+/** Which side of the board, and how it lies in a picture of a known size; for loose tiles also the place of each. */
+export type Pose = [side: string, matrix: Matrix, tiles?: Matrix];
 
 /** What the reader says about one preview frame. */
 export interface LiveReading {
@@ -23,6 +23,8 @@ export interface LiveReading {
     /** Taken from above, as asked for after a slanted first picture. */
     above?: boolean;
     hexes?: [number, number][][];
+    /** Loose tiles: grid place and exact middle of each. */
+    tiles?: Matrix;
 }
 
 /** Which board the reader is for: it loads only that part. */
@@ -149,7 +151,7 @@ export class PhotoReader {
             ready: files => {
                 this.isReady = true;
                 ready();
-                if (game === 'harmonies') this.startHelper(files); // the other needs one photo only
+                this.startHelper(files);
             },
             progress: loaded => { this.loaded = loaded; },
             broken: () => {
