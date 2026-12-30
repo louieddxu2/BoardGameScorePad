@@ -116,7 +116,9 @@ def leaning(b,c):
     k=(np.hypot(*E.mean(1).T)<.8)&(np.abs(f-.5)<.2)&(np.abs(m)>=8)&(np.abs(m)<LEAN); x=np.convolve(np.bincount((m[k]+30).astype(int),n[k].clip(0,.6),61),np.ones(5),'same')
     if x.max()<1.5: return None
     t=np.radians(np.average(m[k],weights=n[k]*(np.abs(m[k]+30-x.argmax()-.5)<3.5))); r=turned(t); q,g,wt=points(S,b['H'],lie=(c,t,p)); o,e=place((q-c)@r,g,wt,np.zeros(2),p); return (c+r@o,e,t) if (e>.5).sum()>=5 else None
-LEAN=20; WITHIN=.86      # so much of a tile must lie inside the photo: a corner may be cut off
+LEAN=20; WITHIN=.8      # so much of a tile must lie inside the photo: a corner may be cut off
+def shown(Hi,c,p,w,h): z=proj(Hi,c+FILL*p); return ((z>=0)&(z<=[w,h])).all(1).mean()>=WITHIN
+FILL=np.stack(np.meshgrid(*[np.arange(-.58,.59,.04)]*2),-1).reshape(-1,2); FILL=FILL[np.abs(FILL@DIR.T).max(1)<.5]
 def alone(b,c):
     """A tile whose outer sides meet no edge where its neighbours pull it: looked for by its own edges only, turned and moved. Gives middle and turn if nearly all its sides are there."""
     best=(0,)
@@ -131,7 +133,7 @@ def grow(b,w,h,T0=None):
     """Follow the tiles outwards from the clearest one, or from T0 (places already known); every tile keeps its own small shift."""
     global PX
     q,g,wt,p,o=b['q'],b['g'],b['wt'],b['p'],b['o']; Hi=np.linalg.inv(b['H']); r=proj(b['H'],np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); PX=np.sqrt(abs(np.linalg.det(r[1:]-r[0])))
-    inside=lambda c:(lambda z:bool((z>=-4).all() and (z<=[w+4,h+4]).all()))(proj(Hi,c+HEX*p*WITHIN)) if ((np.c_[c+HEX*p,np.ones(6)]@Hi[2])>0).all() else False
+    inside=lambda c:shown(Hi,c,p,w,h) if ((np.c_[c+HEX*p,np.ones(6)]@Hi[2])>0).all() else False
     mid=np.array([w/2,h/2]); base=np.round((proj(b['H'],mid[None])[0]-o)/p*[1,2/np.sqrt(3)]); S0=[]
     lim=proj(b['H'],np.array([[0,h],[w,h],[w/2,h/3],[w/2,h/2]])); 
     for j in range(-14,15) if 'seed' not in b and not T0 else ():
@@ -349,24 +351,29 @@ def land(p,g,hidden,z,j=0):
     if near.sum()>1: s=np.where(near,c,-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1])),c
 OUTER=WHO*((PLACE//3200)==2)
+VEIL=(0.,.05,.1,.15)      # a sheen lies over a half like a thin white: blue water turns as grey as rock, but without it water is blue again and rock still grey
+def like(x,t,R):
+    """Whether a colour fits this terrain: not nearer to the middle and to the nearest tile of any other one of the photo."""
+    for u,(r,v) in R.items():
+        e=r-R[t][0]; d,o=[np.linalg.norm(y-x,axis=1).min() for y in (R[t][1],v)]
+        if e@e>144 and (x-R[t][0])@e/(e@e)+d/(d+o)>(1.8 if t+u==5 and min(t,u)==2 else 1): return False
+    return True
 def kin(P,U,S,M,O):
     """Compares the tiles of the photo with each other. The band along the edge has one colour per terrain, and within one photo two terrains lie apart there whatever the light
     (52 photos: none of the pairs overlap but prairie and wetland), so the sure tiles show what each terrain looks like here.
     S: sides, M: how far ahead, O: scores of the other arrangements -> sides, tiles that fit nothing."""
     F=[]; H=[]; out=[]; odd=set()
-    for i,(p,u) in enumerate(zip(P,U)): w=OUTER*~u[RING]; F.append((w@(lab(p,.8)[RING]*[.4,1,1]),w.sum(1)))
-    def mean(i,m): n=F[i][1][m].sum(); return F[i][0][m].sum(0)/n if n>.7*OUTER[0].sum() else None
+    for i,(p,u) in enumerate(zip(P,U)): w=OUTER*~u[RING]; q=cv.GaussianBlur(p,(0,0),.8)[RING].astype(np.float32)/255; F.append((w@q,w.sum(1)))
+    def mean(i,m,veil=(0.,)):
+        n=F[i][1][m].sum(); x=F[i][0][m].sum(0)/max(n,1e-6); h=np.array(veil,np.float32)[:,None]; return cv.cvtColor(((x-h)/(1-h)).clip(0,1).astype(np.float32)[None],cv.COLOR_BGR2LAB)[0]*[.4,1,1] if n>.7*OUTER[0].sum() else None
     for i,s in enumerate(S):
-        if M[i]>1.5: H+=[(i,t,x) for t in set(s) for x in [mean(i,s==t)] if x is not None]
+        if M[i]>1.5: H+=[(i,t,x[0]) for t in set(s) for x in [mean(i,s==t)] if x is not None]
     for i,s in enumerate(S):
         R={t:(np.median(v,0),np.array(v)) for t in range(5) for v in [[x for j,q,x in H if q==t and j!=i]] if len(v)>1}
         def fits(h):
             for m in ([(np.arange(6)-k)%6<3 for k in range(6)] if h.min()==h.max() else [h==t for t in set(h)]):
-                x=mean(i,m); t=h[m][0]
-                if x is None or t not in R: continue
-                for u,(r,v) in R.items():
-                    e=r-R[t][0]; d,o=[np.linalg.norm(y-x,axis=1).min() for y in (R[t][1],v)]
-                    if e@e>144 and (x-R[t][0])@e/(e@e)+d/(d+o)>(1.8 if t+u==5 and min(t,u)==2 else 1): return False      # nearer to the middle and to the nearest tile of another terrain
+                X=mean(i,m,VEIL); t=h[m][0]
+                if X is not None and t in R and not any(like(x,t,R) for x in X): return False
             return True
         a=[s]+[HYP[k] for k in np.argsort(-O[i]) if O[i][k]>-99]; g=next((h for h in a if fits(h)),None); out.append(s if g is None else g)
         if g is None or (g!=s).any(): odd.add(i)
@@ -479,8 +486,8 @@ def cells(im,b,T):
         for n in new:
             for q,d in zip(near(n),STEP):
                 if q in C: continue
-                c=C[n][0]+centre(d[0],d[1],b['p']); z=proj(Hi,c+HEX*b['p']*WITHIN)
-                if (z<0).any() or (z>[w,h]).any(): continue
+                c=C[n][0]+centre(d[0],d[1],b['p'])
+                if not shown(Hi,c,b['p'],w,h): continue
                 c2,s=place(b['q'],b['g'],b['wt'],c,b['p']); C[q]=(c2,s,True)
         if len(C)==len(N): break
     for n in [n for n in K if n in T]:      # a gap between tiles borrows their edges, but looks the same inside and outside; so does the part of a place that a card only touches, which also lacks the edges of a tile
