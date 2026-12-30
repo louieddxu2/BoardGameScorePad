@@ -347,6 +347,12 @@ def disc(p,reach=.3,taken=()):
         s=np.minimum(o[2],25)*.6+np.minimum(o[NS//2],40)*.4-1.3*v; i=int(s.argmax())
         if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/Q,(GY[i]-n)/Q),r,m[i])
     return best
+WHOLE=8.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
+def whole(im,Hi,c,turn,at):
+    """Whether a token lies here, a disc of the size it must have on this tile: all the way round, the band inside its edge has one colour and what follows outside has another.
+    Printed icons are smaller, and what a circle of this size meets there is icon, icon and ground."""
+    p=patch(im,Hi,c,1.,2.,turn); l=lab(p,.8)*np.float32([.6,1,1]); q=((_u+np.array(at))*Q+p.shape[0]/2-.5).astype(np.float32); v=cv.remap(l,q[...,0].reshape(len(q),-1),q[...,1].reshape(len(q),-1),cv.INTER_LINEAR,borderMode=cv.BORDER_REPLICATE).reshape(len(q),6,5,48,3)
+    i=v[:,:,:3].mean(2); m=np.median(i,2,keepdims=True); a=np.linalg.norm(i-m,axis=-1); b=np.linalg.norm(v[:,:,3:]-m[:,:,None],axis=-1).min(2); return float((np.minimum(b,25)-1.5*np.minimum(a,25)).mean(-1).max())
 def alike(p,cols,reach=.3,taken=()):
     """The disc with the largest share of a colour that tokens of this photo are known to have, and little of it around.
     A share does not mind a line, a glare or a hand over part of the token."""
@@ -365,17 +371,25 @@ def alike(p,cols,reach=.3,taken=()):
                 if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/q,(GY[i]-n)/q),r,c)
     return best
 # Which animal: all tokens of a photo are judged together. The light moves all colours alike (SHIFT) and each kind a little on its own (OWN); a glare draws a colour towards white;
-# the drawing on the token does not mind the light
-NF=75; TAIL=42+2*NF+5*(NF+1); NA=96; RR=np.linspace(.04,.92,24); GLARE=np.array([0,.06,.13,.22,.35,.5]); COST=(GLARE/.35)**2*6; CAP=3.
+# and the glare has the colour of the light; the drawing on the token does not mind the light, so it counts for more where a token's colour fits no kind well
+NF=147; TAIL=42+2*NF+5*(NF+1); NA=96; RR=np.linspace(.04,.92,24); GLARE=np.array([0,.06,.13,.22,.35,.5]); COST=(GLARE/.35)**2*6; CAP=3.; MORE=2.
 def unroll(im,Hi,c,p):
     """A token seen from straight above, rings x angles. c: its middle on the board."""
     a=np.arange(NA)*2*np.pi/NA; q=c+(RR[:,None,None]*.285*p*np.stack([np.cos(a),np.sin(a)],-1)).reshape(-1,2); z=proj(Hi,q).astype(np.float32).reshape(len(RR),NA,2); return cv.remap(im,z[...,0],z[...,1],cv.INTER_LINEAR,borderMode=cv.BORDER_REPLICATE)
+def outline(l):
+    """The light outline alone, which stays when a glare takes the dark filling: thin lines brighter than both their sides, where they run and how they go round."""
+    g=lambda s: cv.GaussianBlur(np.c_[l[:,-12:],l,l[:,:12]],(0,0),s)[:,12:-12]; w=(RR/RR.sum())[:,None]; F=[]
+    for a,b in ((.7,1.8),(1.2,3.)):
+        e=np.maximum(g(a)-g(b),0); e=e/(np.sqrt((w*e*e).sum()/NA)+.3); r=e.mean(1); F+=[np.log(e[i:j].mean()+.05) for i,j in ((0,4),(4,8),(8,11),(11,14),(14,17),(17,20),(20,24))]
+        for i,j in ((4,10),(10,15),(15,20)): F+=list(np.log(np.abs(np.fft.rfft(e[i:j].mean(0)))[1:8]/NA+.02))
+        F+=list(np.log((w*np.abs(np.fft.rfft(e,axis=1))[:,1:9]**2).sum(0)/NA**2+1e-3))
+    return F
 def drawing(u):
     """Strength of light and dark in rings and how it changes round the disc, free of brightness and of how the token is turned."""
     L=lab(u)[...,0]; w=RR/RR.sum(); m=(w[:,None]*L).sum()/NA; z=(L-m)/(np.sqrt((w[:,None]*(L-m)**2).sum()/NA)+1.5); F=[]
     for a,b in ((0,6),(6,11),(11,16),(16,20),(20,24)):
         q=z[a:b]; F+=[q.mean(),np.log(q.std()+.1),np.maximum(q,0).mean(),np.minimum(q,0).mean()]+list(np.log(np.abs(np.fft.rfft(q.mean(0)))[1:9]/NA+.02))+[np.log(np.abs(np.diff(q,axis=1,append=q[:,:1])).mean()+.02)]
-    e=np.abs(np.fft.rfft(z,axis=1))[:,1:7]**2; r=np.abs(np.diff(z,axis=0)); return np.array(F+list(np.log((w[:,None]*e).sum(0)/NA**2+1e-3))+[((z**3)*w[:,None]).sum()/NA]+list(np.log(np.array([r[a:b].mean() for a,b in((0,8),(8,16),(16,23))])+.02)))
+    e=np.abs(np.fft.rfft(z,axis=1))[:,1:7]**2; r=np.abs(np.diff(z,axis=0)); return np.array(F+list(np.log((w[:,None]*e).sum(0)/NA**2+1e-3))+[((z**3)*w[:,None]).sum()/NA]+list(np.log(np.array([r[a:b].mean() for a,b in((0,8),(8,16),(16,23))])+.02))+outline(L))
 def drawn(U):
     """How much the drawing speaks for each kind."""
     m,s,B=DRAWN; q=np.c_[(np.array([drawing(u) for u in U])-m)/s,np.ones(len(U))]@B; return q-np.log(np.exp(q-q.max(1,keepdims=True)).sum(1,keepdims=True))-q.max(1,keepdims=True)
@@ -384,11 +398,11 @@ def glared(c):
     r=cv.cvtColor(c[None].clip([0,-100,-100],[100,100,100]).astype(np.float32),cv.COLOR_LAB2LRGB)[0]; return cv.cvtColor((r[:,None]*(1-GLARE[:,None])+GLARE[:,None]).astype(np.float32),cv.COLOR_LRGB2LAB).astype(float)
 def animals(c,V):
     """c: colours of the tokens of one photo, V: votes of their drawings -> kinds, and how far each is ahead of the next."""
-    mu,SHIFT,OWN,N=KINDS; Ui=np.linalg.inv(SHIFT); sh=np.linalg.cholesky(SHIFT); ex=-4*np.maximum(V-V.max(1,keepdims=True),-CAP); n5=np.arange(5); one=np.arange(len(c)); B=[]
+    mu,SHIFT,OWN,N=KINDS; Ui=np.linalg.inv(SHIFT); sh=np.linalg.cholesky(SHIFT); V=V-V.max(1,keepdims=True); n5=np.arange(5); one=np.arange(len(c)); B=[]
     for q in np.stack(np.meshgrid(*[(-1.5,0,1.5)]*3,indexing='ij'),-1).reshape(-1,3):
-        cen=mu+sh@q; last=None
+        u=sh@q; cen=mu+u; last=None
         for it in range(7):
-            v=glared(cen); d=((c[:,None,None]-v)**2/(N if it else N+OWN[:,None])).sum(-1)+COST; j=d.argmin(2); d=np.minimum(d.min(2),40)+ex; t=d.argmin(1)
+            v=glared(cen-u)+u; d=((c[:,None,None]-v)**2/(N if it else N+OWN[:,None])).sum(-1)+COST; j=d.argmin(2); d=np.minimum(d.min(2),40); d-=4*np.maximum(V,-CAP-MORE*np.clip(d.min(1,keepdims=True)/15,0,1)); t=d.argmin(1)
             if it==6 or last is not None and (t==last).all() and it>2: break
             last=t; cc=c-(v[n5[None],j]-cen)[one,t]; n=np.bincount(t,minlength=5); has=(n>0)[:,None]; m=np.array([cc[t==a].mean(0) if n[a] else mu[a] for a in range(5)]); W=OWN+N/np.maximum(n,1)[:,None]
             u=np.linalg.solve(Ui+np.diag((has/W).sum(0)),(has*(m-mu)/W).sum(0)); own=mu+u; cen=np.where(has,(own/OWN+n[:,None]*m/N)/(1/OWN+n[:,None]/N),own)
@@ -451,13 +465,13 @@ def read(im,view=None,tiles=None):
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
     b,at,turn=exact(b,[a[1] for a in A],w,h,im); Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
-    D=[disc(a[5]) for a in A]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if d[0]>TOKEN}; good={i:d[0]-TOKEN>2.5 for i,d in enumerate(D) if d[0]>TOKEN}
+    D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if d[0]>TOKEN and E[i]>WHOLE}; good={i:D[i][0]-TOKEN>2.5 for i in put}
     def missed(look,reach):
         """Looks again on the tiles without a token; a token belongs to the tile it lies nearest to."""
         for i in range(len(A)):
             if i in put: continue
             c=at[i]; d=look(patch(im,Hi,c,1.,2.,turn[i]),reach,[(t-c)@axes[i] for t in put.values() if np.hypot(*(t-c))<1.3])
-            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-axes[i]@d[1]))+(j in put))==i: D[i]=d; put[i]=c+axes[i]@d[1]; good[i]=True
+            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-axes[i]@d[1]))+(j in put))==i and whole(im,Hi,c,turn[i],d[1])>WHOLE: D[i]=d; put[i]=c+axes[i]@d[1]; good[i]=True
     soft=cv.GaussianBlur(im,(0,0),.5); votes=lambda s: drawn([unroll(soft,Hi,put[i],1.) for i in s])
     if put:      # tokens look alike within one photo: those already found show the colours to look for
         s=list(put); C=np.array([D[i][3] for i in s]); kd=animals(C,votes(s))[0]; cols=[np.median(C[kd==t],0) for t in np.unique(kd)]
@@ -469,7 +483,7 @@ def read(im,view=None,tiles=None):
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=land(p,g,U[i],Z[i],J[i])
         q=proj(Hi,np.vstack([c+HEX@axes[i].T,c[None],(c+axes[i]@D[i][1])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
 def ask(px,w,h,pose=''):
     """For the app: a picture as red, green, blue, alpha bytes."""
