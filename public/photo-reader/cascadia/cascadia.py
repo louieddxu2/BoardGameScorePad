@@ -116,7 +116,7 @@ def leaning(b,c):
     k=(np.hypot(*E.mean(1).T)<.8)&(np.abs(f-.5)<.2)&(np.abs(m)>=8)&(np.abs(m)<LEAN); x=np.convolve(np.bincount((m[k]+30).astype(int),n[k].clip(0,.6),61),np.ones(5),'same')
     if x.max()<1.5: return None
     t=np.radians(np.average(m[k],weights=n[k]*(np.abs(m[k]+30-x.argmax()-.5)<3.5))); r=turned(t); q,g,wt=points(S,b['H'],lie=(c,t,p)); o,e=place((q-c)@r,g,wt,np.zeros(2),p); return (c+r@o,e,t) if (e>.5).sum()>=5 else None
-LEAN=20; WITHIN=.8      # so much of a tile must lie inside the photo: a corner may be cut off
+LEAN=20; WITHIN=.72      # so much of a tile must lie inside the photo: a corner may be cut off
 def shown(Hi,c,p,w,h): z=proj(Hi,c+FILL*p); return ((z>=0)&(z<=[w,h])).all(1).mean()>=WITHIN
 FILL=np.stack(np.meshgrid(*[np.arange(-.58,.59,.04)]*2),-1).reshape(-1,2); FILL=FILL[np.abs(FILL@DIR.T).max(1)<.5]
 def alone(b,c):
@@ -501,8 +501,8 @@ def cells(im,b,T):
         for n in [n for n in K if n not in T]:
             f=[s for s,q in enumerate(near(n)) if q not in K]; q=lab(P[n][0],.8); l=key(q)
             if not f: continue
-            d=min(np.linalg.norm(np.median(q[SEC[s]],0)-np.median(q[OUT[s]],0)) for s in f); step=d>10 and t[N.index(n)]<.05      # a clear step in colour on every side is as good as an edge
-            if d<STEPS or not step and np.mean(C[n][1][f])<(.1 if C[n][1].sum()>1.5 else .02) or min(bare[l[OUT[s]]].mean() for s in f)<(.35 if step else .5): K.remove(n); more=True
+            d=min(np.linalg.norm(np.median(q[SEC[s]],0)-np.median(q[OUT[s]],0)) for s in f); step=d>10 and t[N.index(n)]<.1      # a clear step in colour on every side is as good as an edge
+            if d<STEPS or not step and np.mean(C[n][1][f])<(.1 if C[n][1].sum()>1.5 else .02) or sorted(bare[l[OUT[s]]].mean() for s in f)[int(len(f)>2)]<(.35 if step else .5): K.remove(n); more=True
     left=set(K); best=set()                      # all tiles of one player hang together
     while left:
         s=[left.pop()]; grp=set(s)
