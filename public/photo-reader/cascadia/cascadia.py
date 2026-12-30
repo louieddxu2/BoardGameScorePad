@@ -157,9 +157,10 @@ def better(b,T,w,h):
     H=np.linalg.inv(A); f=(np.c_[proj(Hi,np.array(q)),np.ones(n)]@H[2]).mean(); H=H/f; q,g,wt=points(b['S'],H); return dict(b,H=H,q=q,g=g,wt=wt,p=1.,o=np.zeros(2),seed=max(T,key=lambda t:T[t][1].sum()))
 
 Q=96                      # pixels per tile in the flattened pictures
-def patch(im,Hi,c,p,m=1.3):
+def turned(a): c,s=np.cos(a),np.sin(a); return np.array([[c,-s],[s,c]])
+def patch(im,Hi,c,p,m=1.3,turn=0.):
     """One tile seen from above, in a square m tiles wide."""
-    n=int(Q*m); s=p/Q; A=Hi@np.array([[s,0,c[0]-n/2*s],[0,s,c[1]-n/2*s],[0,0,1.]]); return cv.warpPerspective(im,A,(n,n),flags=cv.INTER_LINEAR|cv.WARP_INVERSE_MAP,borderMode=cv.BORDER_REPLICATE)
+    n=int(Q*m); s=p/Q; r=turned(turn)*s; A=Hi@np.array([[*r[0],c[0]-n/2*r[0].sum()],[*r[1],c[1]-n/2*r[1].sum()],[0,0,1.]]); return cv.warpPerspective(im,A,(n,n),flags=cv.INTER_LINEAR|cv.WARP_INVERSE_MAP,borderMode=cv.BORDER_REPLICATE)
 def find(im,b=None,T0=None):
     """The tiles and the view they are seen in. The first view is only right near its clearest tiles: it is corrected and followed further until nothing is added."""
     h,w=im.shape[:2]; b=b or start(im); T=grow(b,w,h,T0)
@@ -171,6 +172,46 @@ def find(im,b=None,T0=None):
         b,T=b2,T2
         if more<=0 and rnd: break
     return b,T
+
+HOLD=.15; PULL=.7
+def settle(b,c,w,steps):
+    """Tiles are equal regular hexagons that lie flat, each with its own small shift and turn: one view for the photo and the place of every tile, fitted to all straight edges together.
+    b: view and edges, c: middles of the tiles, steps: how far from a side an edge may lie. Gives the view (a tile is 1 wide), the middles and the turns."""
+    p=b['p']; H=np.diag([1/p,1/p,1.])@b['H']@np.diag([w,w,1.]); H/=H[2,2]; c=np.array(c,float)/p; c0=c.copy(); n=len(c); turn=np.zeros(n); g=b['g']; x=np.c_[proj(np.linalg.inv(H),b['q']/p),np.ones(len(g))]; pull=np.r_[np.full(8,1e-6),np.tile([.02,.02,.22],n)]
+    D=c[None]-c[:,None]; r=np.hypot(D[...,0],D[...,1]); near=np.array([(i,j,int((D[i,j]@DIR.T).argmax())) for i,j in zip(*np.nonzero((r>.7)&(r<1.3)))],int).reshape(-1,3)
+    for s in steps:
+        X=x@H.T; X=X[:,:2]/X[:,2:]; d=X[None]-c[:,None]; I,J=np.nonzero((np.abs(d)<.75).all(2)); d=d[I,J]; co,si=np.cos(turn[I]),np.sin(turn[I]); e=np.c_[co*d[:,0]+si*d[:,1],co*d[:,1]-si*d[:,0]]
+        k=g[J]; f=(e*DIR[k]).sum(1); k=np.where(f<0,k+3,k); r=np.abs(f)-.5; m=(np.abs(r)<3*s)&(np.abs((e*TAN[k]).sum(1))<.29); I,J,k,r,e,co,si=I[m],J[m],k[m],r[m],e[m],co[m],si[m]
+        a=b['wt'][J]*np.exp(-(r/s)**2/2); a/=np.maximum(np.bincount(I*6+k,a,6*n),3)[I*6+k]      # every side counts alike
+        N=DIR[k]; T=N[:,0]*e[:,1]-N[:,1]*e[:,0]; N=np.c_[co*N[:,0]-si*N[:,1],si*N[:,0]+co*N[:,1]]; u=x[J]/(x[J]@H[2])[:,None]; V=np.c_[N[:,:1]*u,N[:,1:]*u,-(N*X[J]).sum(1)[:,None]*u[:,:2]]; Y=np.c_[-N,T]
+        M=np.diag(pull+1e-7); y=np.r_[np.zeros(8),np.c_[.02*(c0-c),-.22*turn].ravel()]; M[:8,:8]+=V.T@(V*a[:,None]); y[:8]-=V.T@(a*r)
+        if len(near):      # neighbours nearly touch: this decides where a tile's own edges are faint
+            v=c[near[:,1]]-c[near[:,0]]-DIR[near[:,2]]*np.median(((c[near[:,1]]-c[near[:,0]])*DIR[near[:,2]]).sum(1)); v*=HOLD*np.minimum(1,.05/np.maximum(np.hypot(*v.T),1e-9))[:,None]
+            for (i,j,_),e_ in zip(near,v):
+                for t in (0,1): M[8+3*i+t,8+3*i+t]+=HOLD; M[8+3*i+t,8+3*j+t]-=HOLD; y[8+3*i+t]+=e_[t]
+        for i in range(n):
+            z=I==i; j=slice(8+3*i,11+3*i); q=Y[z]*a[z,None]; M[j,j]+=Y[z].T@q; M[:8,j]+=V[z].T@q; M[j,:8]=M[:8,j].T; y[j]-=q.T@r[z]
+        o=np.linalg.solve(M,y); H=H+np.r_[o[:8],0].reshape(3,3); o=o[8:].reshape(-1,3); c=c+o[:,:2]; turn=turn+o[:,2]
+    return H@np.diag([1/w,1/w,1.]),c,turn
+def bared(im,b,c,turn):
+    """How to move each tile whose frame shows the table along its inside: a tile that lies partly under its neighbours is easily taken to end where these begin."""
+    l=cv.cvtColor(cv.GaussianBlur(im,(0,0),1.).astype(np.float32)/255,cv.COLOR_BGR2LAB); Hi=np.linalg.inv(b['H']); o=np.arange(-.2,.085,.01); t=np.linspace(-.2,.2,9); out=np.zeros((len(c),2)); d=np.hypot(*(c[None]-c[:,None]).transpose(2,0,1))
+    for i in range(len(c)):
+        r=turned(turn[i]); n=DIR@r.T; a=TAN@r.T; free=[k for k in range(6) if np.hypot(*(c-c[i]-n[k]).T).min()>.4]; N,G=[],[]
+        for k in free:
+            q=proj(Hi,(c[i]+n[k]*(.5+o[:,None,None])+a[k]*t[None,:,None]).reshape(-1,2)).astype(np.float32); v=np.median(cv.remap(l,q[:,:1],q[:,1:],cv.INTER_LINEAR,borderMode=cv.BORDER_REPLICATE).reshape(len(o),len(t),3),1); e=np.linalg.norm(v-np.median(v[o>.035],0),axis=1); hi=np.median(e[o<-.12])
+            j=np.flatnonzero(e>.5*hi)[-1]; at=o[j]+.005
+            if hi<15 or at<-.03 and (e[j+2:].max()>max(3,.1*hi) or e[j-1]<.7*hi): continue      # not the same even table on both sides of the frame, or no sharp edge further in
+            N.append(n[k]); G.append(min(0,at))
+        if N and min(G)<-.03: N=np.array(N); out[i]=np.linalg.solve(N.T@N+.05*np.eye(2),N.T@np.array(G))
+    return out
+def exact(b,c,w,h,im):
+    """The view and all tiles as they really lie: fitted, each looked for again nearby under the better view, and fitted once more."""
+    global PX
+    H,c,_=settle(b,c,w,(.05,.035,.025,.018,.014,.012,.012,.012)); q,g,wt=points(b['S'],H); r=proj(H,np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); PX=np.sqrt(abs(np.linalg.det(r[1:]-r[0]))); b=dict(b,H=H,p=1.,o=np.zeros(2),q=q,g=g,wt=wt)
+    H,c,turn=settle(b,[place(q,g,wt,x,1.,PULL)[0] for x in c],w,(.03,.025,.018,.014,.012,.012,.012)); b=dict(b,H=H); d=bared(im,b,c,turn)
+    if d.any(): q,g,wt=points(b['S'],H); b.update(q=q,g=g,wt=wt); H,c,turn=settle(b,c+d,w,(.02,.014,.012,.012)); b=dict(b,H=H)
+    return b,c,turn
 
 # ---- what lies along the six sides of a tile: one terrain, or two with three sides each
 NP=int(Q*1.3); yy,xx=np.mgrid[:NP,:NP]; R=np.stack([(xx-NP/2+.5)/Q,(yy-NP/2+.5)/Q],-1)
@@ -262,10 +303,11 @@ def pattern(p,hidden):
     return np.c_[e,np.sqrt((xx-yy)**2+4*xy**2)/(xx+yy+1e-3),np.log(sd+.5),e[:,::3]-e[:,1::3],border(p,hidden)],n/WEDGE.sum((1,2))
 def printed(p,hidden):
     m,s,B=PRINT; f,seen=pattern(p,hidden); q=np.c_[(f-m)/s,np.ones(6)]@B; return np.maximum(q-np.log(np.exp(q).sum(1,keepdims=True)),-4)*np.minimum(1,seen/.4)[:,None]
-def under(tokens):
-    """The part of a tile that is under tokens (places in tiles from its middle)."""
+def under(tokens,tiles=()):
+    """The part of a tile that is under tokens (places in tiles from its middle), or where another tile (place, turn) lies as well: either may be the upper one."""
     h=np.zeros((NP,NP),bool)
     for t in tokens: h|=np.hypot(R[...,0]-t[0],R[...,1]-t[1])<.36
+    for t,a in tiles: h|=((R-t)@turned(a)@DIR.T).max(-1)<.485
     return h
 def land(p,g,hidden,z,j=0):
     """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print, j: what the dividing line says."""
@@ -288,7 +330,7 @@ def tableness(L,free):
     k=key(L); return common(k[f],.004)[k].mean(1)
 
 # ---- tokens: an even disc of a known size that differs from what surrounds it
-RAD=(.265,.285,.305); NS=12; PRO=np.array([[30,7,3],[66,3,35],[63,33,48],[56,58,10],[71,-2,-25]],float)      # bear, elk, fox, salmon, hawk
+RAD=(.27,.291,.311); NS=12; PRO=np.array([[30,7,3],[66,3,35],[63,33,48],[56,58,10],[71,-2,-25]],float)      # bear, elk, fox, salmon, hawk
 def ker(r0,r1,sec=None,Q=Q):
     n=int(r1*Q)+2; y,x=np.mgrid[-n:n+1,-n:n+1]; d=np.hypot(x,y)/Q; m=(d>=r0)&(d<=r1)
     if sec is not None: m&=((np.degrees(np.arctan2(y,x))%360)//(360/NS)==sec)
@@ -408,24 +450,25 @@ def read(im,view=None,tiles=None):
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
-    D=[disc(a[5]) for a in A]; at=[a[1]/b['p'] for a in A]; put={i:at[i]+d[1] for i,d in enumerate(D) if d[0]>TOKEN}; good={i:d[0]-TOKEN>2.5 for i,d in enumerate(D) if d[0]>TOKEN}
+    b,at,turn=exact(b,[a[1] for a in A],w,h,im); Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
+    D=[disc(a[5]) for a in A]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if d[0]>TOKEN}; good={i:d[0]-TOKEN>2.5 for i,d in enumerate(D) if d[0]>TOKEN}
     def missed(look,reach):
         """Looks again on the tiles without a token; a token belongs to the tile it lies nearest to."""
         for i in range(len(A)):
             if i in put: continue
-            c=at[i]; d=look(patch(im,Hi,A[i][1],b['p'],2.),reach,[t-c for t in put.values() if np.hypot(*(t-c))<1.3])
-            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-d[1]))+(j in put))==i: D[i]=d; put[i]=c+d[1]; good[i]=True
-    soft=cv.GaussianBlur(im,(0,0),.5); votes=lambda s: drawn([unroll(soft,Hi,put[i]*b['p'],b['p']) for i in s])
+            c=at[i]; d=look(patch(im,Hi,c,1.,2.,turn[i]),reach,[(t-c)@axes[i] for t in put.values() if np.hypot(*(t-c))<1.3])
+            if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-axes[i]@d[1]))+(j in put))==i: D[i]=d; put[i]=c+axes[i]@d[1]; good[i]=True
+    soft=cv.GaussianBlur(im,(0,0),.5); votes=lambda s: drawn([unroll(soft,Hi,put[i],1.) for i in s])
     if put:      # tokens look alike within one photo: those already found show the colours to look for
         s=list(put); C=np.array([D[i][3] for i in s]); kd=animals(C,votes(s))[0]; cols=[np.median(C[kd==t],0) for t in np.unique(kd)]
         same=lambda p,reach,taken:(lambda d:d if d and d[0]>SHARE else None)(alike(p,cols,reach,taken))
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
     on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
-    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
+    U=[under([(t-c)@o for t in put.values() if np.hypot(*(t-c))<1.1],[((t-c)@o,turn[j]-turn[i]) for j,t in enumerate(at) if j!=i and np.hypot(*(t-c))<1.2]) for i,(c,o) in enumerate(zip(at,axes))]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=land(p,g,U[i],Z[i],J[i])
-        q=proj(Hi,np.vstack([c+HEX*b['p'],c[None],(c+np.array(D[i][1])*b['p'])[None]]))/[w,h]; k=K.get(i)
+        q=proj(Hi,np.vstack([c+HEX@axes[i].T,c[None],(c+axes[i]@D[i][1])[None]]))/[w,h]; k=K.get(i)
         out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
 def ask(px,w,h,pose=''):

@@ -20,7 +20,7 @@ class Live:
         """One photo is all these boards need."""
 
     def reset(self):
-        self.A = self.grey = None
+        self.A = self.grey = self.drawn = None
         self.tiles, self.same, self.cut, self.bad = {}, 0, True, 0
         self.then = self.looked = self.took = 0.
 
@@ -60,7 +60,7 @@ class Live:
             self.looked = now + self.took
         if self.A is None:
             return dict(state='search', count=0, take=False)
-        q = project(self.A, np.vstack([c + C.HEX for c in self.tiles.values()])) / [w, h]
+        q = project(self.A, self.drawn) / [w, h]
         still = move < STILL
         slant = self.slant(w, h)
         return dict(state='follow', side='tiles', pose=self.A.tolist(), count=len(self.tiles), tilt=round(slant, 1), whole=not self.cut,
@@ -94,6 +94,8 @@ class Live:
         V = C.seen(b, T)
         back = np.linalg.inv(V) @ Hi
         self.A, self.tiles = V, {a[0]: project(back, a[1][None])[0] for a in A}
+        e, at, turn = C.exact(b, [a[1] for a in A], w, h, im)      # drawn as the tiles really lie; followed by their first places, which is steadier
+        self.drawn = project(np.linalg.inv(V) @ np.linalg.inv(e['H']), np.vstack([c + C.HEX @ C.turned(t).T for c, t in zip(at, turn)]))
         now = np.array([project(V, c[None])[0] for c in self.tiles.values()])
         size = np.ptp(project(V, next(iter(self.tiles.values())) + C.HEX), 0).max()
         old = np.array(list(before.values())) if before else np.zeros((0, 2))
