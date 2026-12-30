@@ -45,7 +45,7 @@ class Live:
                 move /= max(now - self.then, .01)
         self.A, self.grey = A, g
         self.then, since = now, now - self.looked
-        looked = A is None or since >= max(LATE, 4 * self.took) or move < STILL and (since >= LOOK or self.ready())
+        looked = A is None or since >= max(LATE, 4 * self.took) or move < STILL and since >= LOOK
         if looked:
             t = time.perf_counter()
             f = min(1, SIZE / max(w, h))
@@ -64,7 +64,7 @@ class Live:
         still = move < STILL
         slant = self.slant(w, h)
         return dict(state='follow', side='tiles', pose=self.A.tolist(), count=len(self.tiles), tilt=round(slant, 1), whole=not self.cut,
-                    work='check' if still else 'near', take=bool(looked and still and self.ready() and slant < FLAT),
+                    work='check' if still else 'near', take=bool(still and self.ready() and slant < FLAT),
                     tiles=[[*n, *c.round(4).tolist()] for n, c in self.tiles.items()],
                     hexes=q.reshape(-1, 6, 2).round(5).tolist())
 

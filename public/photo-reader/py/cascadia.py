@@ -189,12 +189,12 @@ def decide(v):
     """v: cells x sides x terrains -> best arrangement, how well it fits, how far ahead of the next."""
     s=v[:,np.arange(6)[None],HYP].sum(2)-np.r_[np.zeros(5),np.full(60,.5)]; o=np.sort(s,1)[:,::-1]; return HYP[s.argmax(1)],o[:,0]/6,o[:,0]-o[:,1]
 def terrain(L,g): return np.einsum('sp,tnp->nst',WHO,MODEL[:,colour(L,g)])
-def light(L):
-    """Brightness and tint of this photo: those under which its tiles look most like terrain."""
-    L=L[:,::3]; W=WHO[:,::3]/WHO[:,::3].sum(1)[:,None]; f=lambda g: decide(np.einsum('sp,tnp->nst',W,MODEL[:,colour(L,g)]))[1].mean()
+def light(L,P=None):
+    """Brightness and tint of this photo: those under which its tiles look most like terrain. P: votes of the printed pattern, which light does not change; they keep a yellowish forest from passing for wetland."""
+    L=L[:,::3]; W=WHO[:,::3]/WHO[:,::3].sum(1)[:,None]; f=lambda g: decide(np.einsum('sp,tnp->nst',W,MODEL[:,colour(L,g)])+(0 if P is None else LIT*P))[1].mean()
     return max((f((g,a,b)),(g,a,b)) for g in(.8,1.,1.25) for a in(-6,0,6) for b in(-10,0,10))[1]
 # ---- the printed pattern: forest is full of light dots, mountains have sharp edges, prairie is smooth. Asked only where colours are close
-WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2
+WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2; LIT=.3
 def pattern(p,hidden):
     """Six sides x features of the light and dark detail at three sizes, and the share of each side that can be seen."""
     l=lab(p); P=[cv.GaussianBlur(l,(0,0),s) for s in (.8,1.6,3.2,6.4)]; M=[]
@@ -205,14 +205,17 @@ def pattern(p,hidden):
     return np.c_[e,np.sqrt((xx-yy)**2+4*xy**2)/(xx+yy+1e-3),np.log(sd+.5),e[:,::3]-e[:,1::3]],n/WEDGE.sum((1,2))
 def printed(p,hidden):
     m,s,B=PRINT; f,seen=pattern(p,hidden); q=np.c_[(f-m)/s,np.ones(6)]@B; return np.maximum(q-np.log(np.exp(q).sum(1,keepdims=True)),-4)*np.minimum(1,seen/.4)[:,None]
-def land(p,g,tokens):
-    """Terrain of a tile without the parts under tokens (places in tiles from its middle), and how far it is ahead of the next."""
-    hidden=np.zeros((NP,NP),bool)
-    for t in tokens: hidden|=np.hypot(R[...,0]-t[0],R[...,1]-t[1])<.36
+def under(tokens):
+    """The part of a tile that is under tokens (places in tiles from its middle)."""
+    h=np.zeros((NP,NP),bool)
+    for t in tokens: h|=np.hypot(R[...,0]-t[0],R[...,1]-t[1])<.36
+    return h
+def land(p,g,hidden,z):
+    """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print."""
     w=WHO*~hidden[RING]; seen=w.sum(1); v=np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,colour(lab(p)[RING],g)])*np.minimum(1,seen/.4)[:,None]
     add=lambda q: q[np.arange(6)[None],HYP].sum(1)
     s=add(v)-np.r_[np.zeros(5),np.full(60,.5)]; near=s>s.max()-CLOSE
-    if near.sum()>1 and PRINT: s=np.where(near,s+WEIGHT*add(printed(p,hidden)),-99)
+    if near.sum()>1: s=np.where(near,s+WEIGHT*add(z),-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1]))
 def key(l): k=((l+[0,75,75])/[4.6,5,5]).astype(int).clip(0,[21,29,29]); return (k[...,0]*30+k[...,1])*30+k[...,2]
 def common(k,least):
@@ -323,7 +326,7 @@ def read(im,view=None,tiles=None):
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
-    g=g['light']; D=[disc(a[5]) for a in A]; at=[a[1]/b['p'] for a in A]; put={i:at[i]+d[1] for i,d in enumerate(D) if d[0]>TOKEN}; good={i:d[0]-TOKEN>2.5 for i,d in enumerate(D) if d[0]>TOKEN}
+    D=[disc(a[5]) for a in A]; at=[a[1]/b['p'] for a in A]; put={i:at[i]+d[1] for i,d in enumerate(D) if d[0]>TOKEN}; good={i:d[0]-TOKEN>2.5 for i,d in enumerate(D) if d[0]>TOKEN}
     def missed(look,reach):
         """Looks again on the tiles without a token; a token belongs to the tile it lies nearest to."""
         for i in range(len(A)):
@@ -336,8 +339,9 @@ def read(im,view=None,tiles=None):
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
     on=sorted(put); kind,sure=animals(np.array([D[i][3] for i in on])) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
+    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); g=light(np.stack([lab(a[5])[RING] for a in A]),Z)
     for i,(n,c,s,v,m,p) in enumerate(A):
-        s,m=land(p,g,[t-at[i] for t in put.values() if np.hypot(*(t-at[i]))<1.1])
+        s,m=land(p,g,U[i],Z[i])
         q=proj(Hi,np.vstack([c+HEX*b['p'],c[None],(c+np.array(D[i][1])*b['p'])[None]]))/[w,h]; k=K.get(i)
         out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6),unsure=bool((k and (not good[i] or k[1]<.35)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
