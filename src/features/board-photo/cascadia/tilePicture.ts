@@ -1,4 +1,4 @@
-import { KINDS } from '../kinds';
+import { KINDS } from './kinds';
 import { layOver, svgOf, text, WARN, WHITE, WIDTH, type Point } from '../pictureParts';
 import type { TileScores } from './fillTiles';
 import { ANIMALS, Board, LANDS, type Land, type Tile } from './tiles';

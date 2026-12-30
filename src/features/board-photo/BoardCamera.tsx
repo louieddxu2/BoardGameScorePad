@@ -3,16 +3,14 @@ import { createPortal } from 'react-dom';
 import { Camera, Check, Images, X } from 'lucide-react';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { useBoardPhotoTranslation, type BoardPhotoMessage } from '../../i18n/boardPhoto';
-import { ABOVE, goodEnough, hintFor, tileHint, type CameraHint, type FirstPhoto } from './angles';
+import type { CameraHint, CameraPlan, FirstPhoto } from './angles';
 import type { GridReading, LiveReading, PhotoReader, Pose, ReaderWorker } from './photoReader';
-import { READER_BYTES } from './readerFiles';
 import { grab, openPhoto, poseOf, preview, toShot, type Shot } from './shots';
 
 interface Props {
     reader: PhotoReader;
     playerName: string;
-    /** Loose tiles on the table: one photo is all it takes. */
-    single: boolean;
+    plan: CameraPlan;
     /** The first photo can be read at once; `second` settles when the player is done (null: only one), and fails when they leave. */
     onFirst: (first: Shot, second: Promise<Shot | null>, onGrid: (grid: GridReading) => void) => void;
     onDone: (shots: Shot[]) => void;
@@ -43,12 +41,13 @@ function drawGrid(canvas: HTMLCanvasElement | null, width: number, height: numbe
 }
 
 /** Camera for one player's board: follows the grid and says how to hold the phone. The second photo is taken by itself when it is good. */
-export default function BoardCamera({ reader, playerName, single, onFirst, onDone, onClose }: Props) {
+export default function BoardCamera({ reader, playerName, plan, onFirst, onDone, onClose }: Props) {
     const t = useBoardPhotoTranslation();
+    const single = plan.photos === 1;
     const video = useRef<HTMLVideoElement>(null);
     const grid = useRef<HTMLCanvasElement>(null);
     const files = useRef<HTMLInputElement>(null);
-    const [hint, setHint] = useState<CameraHint>(single ? 'frameTiles' : 'frame');
+    const [hint, setHint] = useState<CameraHint>(() => plan.hint(undefined, undefined));
     const [loaded, setLoaded] = useState<number>();
     const [problem, setProblem] = useState<BoardPhotoMessage>();
     const [hasFirst, setHasFirst] = useState(false);
@@ -80,10 +79,9 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
 
     const learn = useCallback((known: FirstPhoto, pose?: Pose) => {
         first.current = known;
-        // A slanted first photo asks for one from above or from another side; after any other, a slanted one is needed.
-        aim.current = { pose: known.found && known.tilt !== undefined && known.tilt >= ABOVE ? pose : undefined, round: aim.current.round + 1 };
-        setHint(hintFor(undefined, known));
-    }, []);
+        aim.current = { pose: plan.wantsOther(known) ? pose : undefined, round: aim.current.round + 1 };
+        setHint(plan.hint(undefined, known));
+    }, [plan]);
 
     const add = useCallback((shot: Shot, from?: { pose: Pose; tilt?: number }) => {
         if (over.current) return;
@@ -141,7 +139,7 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                 setHint(next);
             };
             const advise = (live?: LiveReading, waiting?: 'loading' | 'busy') =>
-                say(single ? tileHint(live, waiting) : hintFor(live, first.current, waiting));
+                say(plan.hint(live, first.current, waiting));
             let told: { eye?: ReaderWorker; round: number } = { round: -1 };
             while (alive && !over.current) {
                 const eye = reader.eye;
@@ -150,7 +148,7 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                     drawGrid(grid.current, 1, 1);
                     advise(undefined, eye ? undefined : reader.starting ? 'loading' : 'busy');
                     // Stored files arrive at once; only a real download is worth numbers.
-                    if (reader.starting && performance.now() - began > 1500 && reader.loaded < READER_BYTES * 0.94) setLoaded(reader.loaded);
+                    if (reader.starting && performance.now() - began > 1500 && reader.loaded < reader.bytes * 0.94) setLoaded(reader.loaded);
                     else setLoaded(undefined);
                     await pause(200);
                     continue;
@@ -170,7 +168,7 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                     const place = pose && { pose, tilt: live.tilt };
                     seen.current = place;
                     const known = !first.current || first.current.found !== undefined;
-                    const good = known && !!place && (single ? live.take : goodEnough(live, first.current));
+                    const good = known && !!place && plan.isGood(live, first.current);
                     drawGrid(grid.current, frame.width, frame.height, live, good);
                     advise(live);
                     if (good && place && first.current) latest.current.add(toShot(full, { ...place, width: frame.width }), place);
@@ -204,12 +202,12 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
             reader.watching = false;
             stream?.getTracks().forEach(track => track.stop());
         };
-    }, [reader, single]);
+    }, [reader, plan]);
 
     const text = problem ? t(problem)
         : hint !== 'loading' ? t(hint)
             : loaded === undefined ? t('starting')
-                : t('loading', { total: Math.round(READER_BYTES / MB), loaded: Math.round(loaded / MB) });
+                : t('loading', { total: Math.round(reader.bytes / MB), loaded: Math.round(loaded / MB) });
 
     return createPortal(
         <div className="fixed inset-0 bg-black flex flex-col landscape:flex-row" style={{ zIndex }} role="dialog" aria-modal="true" aria-label={t('entry')}>

@@ -1,6 +1,6 @@
-import { READER_VERSION } from './readerFiles';
+import { READER_VERSION, READERS, RUNTIME_BYTES, type ReaderName } from './readerFiles';
 
-export const READER_URL = `/photo-reader/worker.js?v=${READER_VERSION}`;
+const READER_URL = `/photo-reader/worker.js?v=${READER_VERSION}`;
 
 type Matrix = number[][];
 /** Which side of the board, and how it lies in a picture of a known size; for loose tiles also the place of each. */
@@ -27,9 +27,7 @@ export interface LiveReading {
     tiles?: Matrix;
 }
 
-/** Which board the reader is for: it loads only that part. */
-export type ReaderGame = 'harmonies' | 'cascadia';
-
+/** Where the board lies in a photo. */
 export interface GridReading {
     found: boolean;
     pose: Matrix;
@@ -38,19 +36,6 @@ export interface GridReading {
     tilt: number;
     oblique: boolean;
     hexes: [number, number][][];
-}
-
-export interface CellReading {
-    faces: string[];
-    heights: number[];
-    doubt: boolean[];
-    top: [number, number][];
-}
-
-export interface PairReading extends CellReading {
-    same: boolean;
-    /** The photo the result is drawn on. */
-    on: number;
 }
 
 interface Reply {
@@ -65,7 +50,7 @@ export class ReaderWorker {
     private sequence = 0;
 
     constructor(
-        game: ReaderGame,
+        game: ReaderName,
         files: Record<string, ArrayBuffer> | undefined,
         private readonly on: {
             ready: (files: Record<string, ArrayBuffer>) => void;
@@ -75,7 +60,7 @@ export class ReaderWorker {
     ) {
         this.worker.onmessage = ({ data }) => this.receive(data);
         this.worker.onerror = () => this.fail();
-        this.worker.postMessage({ type: 'begin', game, files }, files ? Object.values(files) : []);
+        this.worker.postMessage({ type: 'begin', game, version: READERS[game].version, files }, files ? Object.values(files) : []);
     }
 
     private receive(message: any) {
@@ -140,8 +125,11 @@ export class PhotoReader {
     /** The first reader works on a photo; its preview reading would be in the way. */
     reading = false;
     loaded = 0;
+    /** Everything there is to load. */
+    readonly bytes: number;
 
-    constructor(private readonly game: ReaderGame) {
+    constructor(private readonly game: ReaderName) {
+        this.bytes = RUNTIME_BYTES + READERS[game].bytes;
         let ready!: () => void;
         let failed!: (error: Error) => void;
         this.ready = new Promise((resolve, reject) => { ready = resolve; failed = reject; });

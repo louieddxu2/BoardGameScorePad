@@ -34,7 +34,7 @@ const aim = (live: LiveReading): CameraHint =>
     !slanted(live) ? 'lower' : !live.whole ? 'back' : live.work === 'near' ? 'steady' : 'hold';
 
 /** What to tell the player now. `live`: the newest preview reading, if there is a reader. */
-export function hintFor(live: LiveReading | undefined, first: FirstPhoto | undefined, waiting?: 'loading' | 'busy'): CameraHint {
+function stackHint(live: LiveReading | undefined, first: FirstPhoto | undefined, waiting?: 'loading' | 'busy'): CameraHint {
     if (first) {
         const ask: CameraHint = first.found === false ? 'again' : first.tilt === undefined ? 'secondAny'
             : first.tilt < ABOVE ? 'secondSlanted' : 'secondAbove';
@@ -51,7 +51,7 @@ export function hintFor(live: LiveReading | undefined, first: FirstPhoto | undef
 }
 
 /** The same for loose tiles, which need one photo from any natural angle. */
-export function tileHint(live: LiveReading | undefined, waiting?: 'loading' | 'busy'): CameraHint {
+function tileHint(live: LiveReading | undefined, _: FirstPhoto | undefined, waiting?: 'loading' | 'busy'): CameraHint {
     if (waiting) return waiting;
     if (!live || live.state === 'search') return 'frameTiles';
     if ((live.tilt ?? 0) >= FLAT) return 'higher';
@@ -63,7 +63,28 @@ export function tileHint(live: LiveReading | undefined, waiting?: 'loading' | 'b
  * every card is in view. The second is then taken by itself. It has to come from above or from another side after a
  * slanted one, which the reader checks itself.
  */
-export function goodEnough(live: LiveReading, first?: FirstPhoto) {
+function showsStacks(live: LiveReading, first?: FirstPhoto) {
     if (first?.found && first.tilt !== undefined && first.tilt >= ABOVE) return live.take && (!live.above || fromAbove(live, first));
     return live.count >= PASS && !!live.whole && (first ? lowered(live, first) : slanted(live));
 }
+
+/** How the camera helps with one kind of thing on the table. */
+export interface CameraPlan {
+    /** The most photos that help. */
+    photos: 1 | 2;
+    hint: (live: LiveReading | undefined, first: FirstPhoto | undefined, waiting?: 'loading' | 'busy') => CameraHint;
+    /** The frame that was just read makes a good photo. */
+    isGood: (live: LiveReading, first?: FirstPhoto) => boolean;
+    /** After this first photo the preview waits for a view that differs from it. */
+    wantsOther: (first: FirstPhoto) => boolean;
+}
+
+/** Things that stand on a board: a slanted photo shows the heights, a second one what the first does not. */
+export const STACKS: CameraPlan = {
+    photos: 2, hint: stackHint, isGood: showsStacks,
+    // After one from above, or without a board, a slanted one is needed, whatever its side.
+    wantsOther: first => !!first.found && first.tilt !== undefined && first.tilt >= ABOVE,
+};
+
+/** Tiles flat on the table: one photo is all it takes. */
+export const FLAT_TILES: CameraPlan = { photos: 1, hint: tileHint, isGood: live => live.take, wantsOther: () => false };

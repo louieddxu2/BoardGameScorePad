@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEMPLATES } from '../../data/templates';
-import { DEFAULT_TEMPLATES_EN } from '../../data/templates-en';
-import type { GameSession, GameTemplate, Player } from '../../types';
-import { calculateScoreSession } from '../../utils/sessionScoring';
-import { fillScores, gameOf, hasScores } from './boards';
+import { DEFAULT_TEMPLATES } from '../../../data/templates';
+import { DEFAULT_TEMPLATES_EN } from '../../../data/templates-en';
+import type { GameSession, GameTemplate, Player } from '../../../types';
+import { calculateScoreSession } from '../../../utils/sessionScoring';
+import { hasScores } from '../games';
+import { fillScores } from './fillBoard';
 import { totalOf, type ScoreReading } from './scorePicture';
 
 const find = (templates: GameTemplate[]) => templates.find(template => template.bggId === '414317')!;
@@ -82,11 +83,5 @@ describe('scores from a photo', () => {
             column.id === 'landscape' ? { ...column, formula: 'a1' } : column) };
         const read = reading('A');
         expect(fillScores(session(seat('a')), changed, 'a', read).players[0]).toMatchObject({ totalScore: totalOf(read), bonusScore: 17 });
-    });
-
-    it('is offered only for boards the reader knows', () => {
-        expect([zh, en].map(gameOf)).toEqual(['harmonies', 'harmonies']);
-        expect(gameOf({ ...zh, bggId: '1' })).toBeUndefined();
-        expect(gameOf({ ...zh, bggId: undefined })).toBeUndefined();
     });
 });

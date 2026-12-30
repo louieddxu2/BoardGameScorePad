@@ -1,7 +1,21 @@
-import { ABOVE } from './angles';
-import type { CellReading, GridReading, PairReading, PhotoReader, ReaderWorker } from './photoReader';
+import { ABOVE } from '../angles';
+import { PhotoProblem } from '../photoGame';
+import type { GridReading, PhotoReader, ReaderWorker } from '../photoReader';
+import type { Shot } from '../shots';
 import { drawScores, pointRows, type ScoreReading } from './scorePicture';
-import type { Shot } from './shots';
+
+interface CellReading {
+    faces: string[];
+    heights: number[];
+    doubt: boolean[];
+    top: [number, number][];
+}
+
+interface PairReading extends CellReading {
+    same: boolean;
+    /** The photo the result is drawn on. */
+    on: number;
+}
 
 export interface BoardResult {
     reading: ScoreReading;
@@ -16,11 +30,6 @@ interface Part {
     shot: Shot;
     grid: GridReading;
     cards?: unknown;
-}
-
-/** `board`: no board found; `sides`: two photos of different boards. */
-export class PhotoProblem extends Error {
-    constructor(readonly code: 'board' | 'sides') { super(code); }
 }
 
 const gridOf = async (reader: ReaderWorker, shot: Shot) =>

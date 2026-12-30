@@ -1,5 +1,5 @@
 import { KINDS } from './kinds';
-import { layOver, svgOf, text, WARN, WHITE, WIDTH, type Point } from './pictureParts';
+import { layOver, svgOf, text, WARN, WHITE, WIDTH, type Point } from '../pictureParts';
 
 export interface CardReading {
     score: number | null;

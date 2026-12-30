@@ -1,5 +1,5 @@
 import type { PhotoReader } from '../photoReader';
-import { PhotoProblem } from '../readBoard';
+import { PhotoProblem } from '../photoGame';
 import type { Shot } from '../shots';
 import type { TileScores } from './fillTiles';
 import { drawTiles, tilePoints } from './tilePicture';

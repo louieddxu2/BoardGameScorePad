@@ -53,6 +53,11 @@ self.addEventListener('activate', (event) => {
       );
     })
   );
+  // 讀取程式改為每款遊戲一個資料夾，清掉原本放在外層的舊檔。
+  event.waitUntil(caches.open(READER_CACHE).then(async (cache) => {
+    const old = (await cache.keys()).filter(({ url }) => /\/photo-reader\/(py\/|kernels\.js|[^/]+\.bin)/.test(url));
+    await Promise.all(old.map((request) => cache.delete(request)));
+  }));
   return self.clients.claim(); // 立即接管所有頁面控制權
 });
 

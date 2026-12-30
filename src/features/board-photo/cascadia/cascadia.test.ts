@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEMPLATES } from '../../../data/templates';
 import { DEFAULT_TEMPLATES_EN } from '../../../data/templates-en';
 import type { GameSession, Player } from '../../../types';
-import { gameOf } from '../boards';
+import { photoGameOf } from '../games';
 import { scoreCard } from './cards';
 import { fillTiles, missesCards, scoreTiles } from './fillTiles';
 import { Board, largestLand, type Animal, type Tile } from './tiles';
@@ -86,6 +86,6 @@ describe('Cascadia scores from a photo', () => {
     });
 
     it('is offered for both languages', () => {
-        expect([zh, en].map(gameOf)).toEqual(['cascadia', 'cascadia']);
+        expect([zh, en].map(template => photoGameOf(template)?.reader)).toEqual(['cascadia', 'cascadia']);
     });
 });

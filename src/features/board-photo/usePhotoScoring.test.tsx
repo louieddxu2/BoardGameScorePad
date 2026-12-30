@@ -6,7 +6,8 @@ import { LanguageProvider } from '../../i18n';
 import type { GameSession, PhotoScores, Player } from '../../types';
 import { calculateScoreSession } from '../../utils/sessionScoring';
 import { createPlayerSessionCapabilities, hostSessionCapabilities, type SessionCapabilities } from '../multiplayer/sessionCapabilities';
-import type { BoardResult } from './readBoard';
+import type { BoardResult } from './harmonies/readBoard';
+import './harmonies';
 import './PhotoScoreSheet'; // loaded beforehand: the first lazy import is slow here
 import { usePhotoScoring } from './usePhotoScoring';
 
@@ -24,7 +25,7 @@ vi.mock('../../services/imageService', () => ({ imageService: {
 } }));
 vi.mock('../../utils/imageProcessing', () => ({ compressAndResizeImage: async (blob: Blob) => blob }));
 vi.mock('./shots', () => ({ toPhoto: async (canvas: { name: string }) => canvas.name }));
-vi.mock('./readBoard', () => ({ readBoard: mocks.readBoard }));
+vi.mock('./harmonies/readBoard', () => ({ readBoard: mocks.readBoard }));
 vi.mock('./photoReader', () => ({
     PhotoReader: class { broken = false; reading = false; ready = mocks.readerReady; close = mocks.close; },
 }));
