@@ -193,8 +193,8 @@ def load(raw):
     MODEL=np.frombuffer(b[:n],np.uint8).reshape(5,-1).astype(np.float32)/32-4; HUES=np.log(np.exp(MODEL.reshape(5,PLACES,-1)).mean(1))      # HUES: wherever on the rim
     q=np.frombuffer(b[n:],np.float32); n=(len(q)+2)//7; PRINT=(q[:n-1],q[n-1:2*n-2],q[2*n-2:].reshape(n,5)) if len(q) else None
 # ---- the light of a photo, the same for all its tiles: either brightness, tint and strength of the colours, or how strongly red, green and blue shine.
-# The printed pattern hardly minds the light, so it helps to find it. Afterwards the search is repeated in finer steps
-SIDE=WHO.argmax(0); PICK=[np.stack([np.flatnonzero(SIDE==k)[np.linspace(0,(SIDE==k).sum()-1,m).astype(int)] for k in range(6)]).ravel() for m in (120,300)]; ANCHOR=.5
+# The printed pattern hardly minds the light, so it helps to find it, and so do the tokens, whose colours are known. Afterwards the search is repeated in finer steps
+SIDE=WHO.argmax(0); PICK=[np.stack([np.flatnonzero(SIDE==k)[np.linspace(0,(SIDE==k).sum()-1,m).astype(int)] for k in range(6)]).ravel() for m in (120,300)]; ANCHOR=.5; KNOWN=.06; CLOSEBY=.08; OTHER=.2
 LAMPS=[('l',g,a,b,c) for g in(.65,.8,1.,1.25,1.6) for c in(.85,1.,1.25,1.6) for a in(-6,0,6) for b in(-10,0,10)]+[('c',g,r,b,c) for g in(.65,.8,1.,1.25,1.6) for r in(.88,1.,1.14) for b in(.77,1.,1.3) for c in(.9,1.2,1.6)]
 def finer(g):
     if g[0]=='l': return [('l',g[1]*x,g[2]+a,g[3]+b,g[4]*c) for x in(.9,1,1.12) for c in(.87,1,1.15) for a in(-3,0,3) for b in(-5,0,5)]
@@ -205,13 +205,23 @@ def under_lamp(x,l,g):
     if k=='l': L,A,B=l[...,0]*s,l[...,1]*c+a,l[...,2]*c+b
     else: q=cv.cvtColor(np.minimum(x*np.float32([s*b,s,s*a]),1).reshape(1,-1,3),cv.COLOR_BGR2LAB).reshape(x.shape); L,A,B=q[...,0],q[...,1]*c,q[...,2]*c
     return ((L*.08).astype(int).clip(0,7)*20+((A+70)/7).astype(int).clip(0,19))*20+((B+70)/8).astype(int).clip(0,19)
-def lamp(X,Z):
-    """X: rim pixels of all tiles, Z: votes of their print -> the light under which the tiles look most like terrain."""
-    X=X.astype(np.float32)/255
-    def best(G,pick):
-        x=X[:,pick]; l=cv.cvtColor(x.reshape(1,-1,3),cv.COLOR_BGR2LAB).reshape(x.shape); at=PLACE[pick]
-        return max(G,key=lambda g: decide(MODEL[:,at+under_lamp(x,l,g)].reshape(5,len(x),6,-1).mean(-1).transpose(1,2,0)+ANCHOR*Z)[1].mean())
-    a,b=(best(LAMPS[:180],PICK[0]),best(LAMPS[180:],PICK[0])); return best(finer(a)+finer(b),PICK[1])
+def misfit(c,V,g,G):
+    """How badly the tokens fit their known colours (G, with more and more glare) once this light is taken away."""
+    mu,SHIFT,OWN,N=KINDS; k,s,a,b,q=g
+    if k=='l': x=c*[s,q,q]+[0,a,b]
+    else: x=cv.cvtColor(np.clip(cv.cvtColor(c[None].astype(np.float32),cv.COLOR_LAB2BGR)*np.float32([s*b,s,s*a]),0,1),cv.COLOR_BGR2LAB)[0]*[1,q,q]
+    d=(((x[:,None,None]-G)**2/(N+OWN[:,None]+.3*np.diag(SHIFT))).sum(-1)+COST).min(2); return np.minimum(np.minimum(d,30)-4*np.maximum(V-V.max(1,keepdims=True),-3),30).min(1).mean()
+def lamp(X,Z,c=(),V=()):
+    """X: rim pixels of all tiles, Z: votes of their print, c and V: colours and drawings of the tokens -> the one light under which tiles and tokens look most as they should,
+    and what the tiles would be under the other lights that are nearly as good."""
+    X=X.astype(np.float32)/255; G=glared(KINDS[0]); seen={}
+    def tries(L,pick):
+        x=X[:,pick]; l=cv.cvtColor(x.reshape(1,-1,3),cv.COLOR_BGR2LAB).reshape(x.shape); at=PLACE[pick]; out=[]
+        for g in L:
+            v=MODEL[:,at+under_lamp(x,l,g)].reshape(5,len(x),6,-1).mean(-1).transpose(1,2,0); out.append((decide(v+ANCHOR*Z)[1].mean()-(KNOWN*misfit(c,V,g,G) if len(c) else 0),g,v))
+        return out
+    A=tries(LAMPS,PICK[0]); best=lambda q: max(q,key=lambda t:t[0]); a,b=best(A[:180]),best(A[180:]); top=max(a[0],b[0])
+    return best(tries(finer(a[1])+finer(b[1]),PICK[1]))[1],np.stack([decide(v+WEIGHT*Z)[0] for s,g,v in A if s>=top-CLOSEBY])
 def decide(v):
     """v: cells x sides x terrains -> best arrangement, how well it fits, how far ahead of the next."""
     s=v[:,np.arange(6)[None],HYP].sum(2)-np.r_[np.zeros(5),np.full(60,.5)]; o=np.sort(s,1)[:,::-1]; return HYP[s.argmax(1)],o[:,0]/6,o[:,0]-o[:,1]
@@ -223,7 +233,7 @@ def light(L):
     f=lambda g: decide(terrain(L,g,False,3))[1].mean()
     return max((f((g,a,b)),(g,a,b)) for g in(.8,1.,1.25) for a in(-6,0,6) for b in(-10,0,10))[1]
 # ---- the printed pattern: forest is full of light dots, mountains have sharp edges, prairie is smooth. Asked only where colours are close
-WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2
+WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2; HAZE=3
 def pattern(p,hidden):
     """Six sides x features of the light and dark detail at three sizes, and the share of each side that can be seen."""
     l=lab(p); P=[cv.GaussianBlur(l,(0,0),s) for s in (.8,1.6,3.2,6.4)]; M=[]
@@ -241,9 +251,11 @@ def under(tokens):
     return h
 def land(p,g,hidden,z):
     """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print."""
-    w=WHO*~hidden[RING]; seen=w.sum(1); v=np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+under_lamp(p[RING].astype(np.float32)/255,lab(p)[RING],g)])*np.minimum(1,seen/.4)[:,None]
+    w=WHO*~hidden[RING]; seen=w.sum(1); x=p[RING].astype(np.float32)/255
+    def votes(h):      # a tile may lie under a white glare of its own
+        y=((x-h)/(1-h)).clip(0,1); return np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+under_lamp(y,cv.cvtColor(y[None],cv.COLOR_BGR2LAB)[0],g)])*np.minimum(1,seen/.4)[:,None]
     add=lambda q: q[np.arange(6)[None],HYP].sum(1)
-    s=add(v)-np.r_[np.zeros(5),np.full(60,.5)]; near=s>s.max()-CLOSE
+    s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]; near=s>s.max()-CLOSE
     if near.sum()>1: s=np.where(near,s+WEIGHT*add(z),-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1]))
 def key(l): k=((l+[0,75,75])/[4.6,5,5]).astype(int).clip(0,[21,29,29]); return (k[...,0]*30+k[...,1])*30+k[...,2]
@@ -391,12 +403,12 @@ def read(im,view=None,tiles=None):
         same=lambda p,reach,taken:(lambda d:d if d and d[0]>SHARE else None)(alike(p,cols,reach,taken))
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
-    on=sorted(put); kind,sure=animals(np.array([D[i][3] for i in on]),votes(on)) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
-    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); g=lamp(np.stack([a[5][RING] for a in A]),Z)
+    on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
+    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*coins)
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=land(p,g,U[i],Z[i])
         q=proj(Hi,np.vstack([c+HEX*b['p'],c[None],(c+np.array(D[i][1])*b['p'])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
 def ask(px,w,h,pose=''):
     """For the app: a picture as red, green, blue, alpha bytes."""
