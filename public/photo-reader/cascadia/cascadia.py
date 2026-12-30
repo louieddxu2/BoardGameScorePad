@@ -201,7 +201,7 @@ def bared(im,b,c,turn):
         for k in free:
             q=proj(Hi,(c[i]+n[k]*(.5+o[:,None,None])+a[k]*t[None,:,None]).reshape(-1,2)).astype(np.float32); v=np.median(cv.remap(l,q[:,:1],q[:,1:],cv.INTER_LINEAR,borderMode=cv.BORDER_REPLICATE).reshape(len(o),len(t),3),1); e=np.linalg.norm(v-np.median(v[o>.035],0),axis=1); hi=np.median(e[o<-.12])
             j=np.flatnonzero(e>.5*hi)[-1]; at=o[j]+.005
-            if hi<15 or at<-.03 and (e[j+2:].max()>max(3,.1*hi) or e[j-1]<.7*hi): continue      # not the same even table on both sides of the frame, or no sharp edge further in
+            if hi<15 or at<-.03 and (e[j+3:].max()>max(3,.1*hi) or e[j-1]<.7*hi): continue      # not the same even table on both sides of the frame, or no sharp edge further in
             N.append(n[k]); G.append(min(0,at))
         if N and min(G)<-.03: N=np.array(N); out[i]=np.linalg.solve(N.T@N+.05*np.eye(2),N.T@np.array(G))
     return out
