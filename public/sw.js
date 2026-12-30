@@ -1,6 +1,6 @@
 // Cache format: boardgame-scorepad-cache-YYYY-MM-DD-NN.
 // NN is the same-day cache revision, not a global release counter.
-const CACHE_NAME = 'boardgame-scorepad-cache-2026-12-30-01';
+const CACHE_NAME = 'boardgame-scorepad-cache-2026-12-30-02';
 
 // 拍照計分的辨識檔案（約 22 MB）：第一次使用才下載，版本更新時保留，不必重新下載。
 const READER_CACHE = 'photo-reader';
