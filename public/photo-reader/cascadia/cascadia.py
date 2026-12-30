@@ -184,23 +184,46 @@ HYP=np.array([((t,)*6) for t in range(5)]+[tuple(a if (s-k)%6<3 else b for s in 
 def lab(p,s=0): return cv.cvtColor((cv.GaussianBlur(p,(0,0),s) if s else p).astype(np.float32)/255,cv.COLOR_BGR2LAB)
 def colour(l,g=(1.,0,0)):
     return ((l[...,0]*g[0]*.08).astype(int).clip(0,7)*20+((l[...,1]+g[1]+70)/7).astype(int).clip(0,19))*20+((l[...,2]+g[2]+70)/8).astype(int).clip(0,19)
-MODEL=HUES=PRINT=None
+MODEL=HUES=PRINT=KINDS=DRAWN=None
 def load(raw):
-    """How often each colour occurs at each place of each terrain, and the weights of the printed pattern. Numbers only."""
-    global MODEL,HUES,PRINT; b=raw.to_bytes() if hasattr(raw,'to_bytes') else bytes(raw); n=16000*PLACES; MODEL=np.frombuffer(b[:n],np.uint8).reshape(5,-1).astype(np.float32)/32-4; HUES=np.log(np.exp(MODEL.reshape(5,PLACES,-1)).mean(1))      # HUES: wherever on the rim
+    """How often each colour occurs at each place of each terrain, the weights of the printed pattern, and the same for the tokens: colours and weights of the drawing. Numbers only."""
+    global MODEL,HUES,PRINT,KINDS,DRAWN; b=raw.to_bytes() if hasattr(raw,'to_bytes') else bytes(raw); n=16000*PLACES
+    if len(b)>n+4*TAIL:
+        q=np.frombuffer(b[-4*TAIL:],np.float32).astype(float); b=b[:-4*TAIL]; KINDS=(q[:15].reshape(5,3),q[15:24].reshape(3,3),q[24:39].reshape(5,3),q[39:42]); q=q[42:]; DRAWN=(q[:NF],q[NF:2*NF],q[2*NF:].reshape(NF+1,5))
+    MODEL=np.frombuffer(b[:n],np.uint8).reshape(5,-1).astype(np.float32)/32-4; HUES=np.log(np.exp(MODEL.reshape(5,PLACES,-1)).mean(1))      # HUES: wherever on the rim
     q=np.frombuffer(b[n:],np.float32); n=(len(q)+2)//7; PRINT=(q[:n-1],q[n-1:2*n-2],q[2*n-2:].reshape(n,5)) if len(q) else None
+# ---- the light of a photo, the same for all its tiles: either brightness, tint and strength of the colours, or how strongly red, green and blue shine.
+# The printed pattern hardly minds the light, so it helps to find it. Afterwards the search is repeated in finer steps
+SIDE=WHO.argmax(0); PICK=[np.stack([np.flatnonzero(SIDE==k)[np.linspace(0,(SIDE==k).sum()-1,m).astype(int)] for k in range(6)]).ravel() for m in (120,300)]; ANCHOR=.5
+LAMPS=[('l',g,a,b,c) for g in(.65,.8,1.,1.25,1.6) for c in(.85,1.,1.25,1.6) for a in(-6,0,6) for b in(-10,0,10)]+[('c',g,r,b,c) for g in(.65,.8,1.,1.25,1.6) for r in(.88,1.,1.14) for b in(.77,1.,1.3) for c in(.9,1.2,1.6)]
+def finer(g):
+    if g[0]=='l': return [('l',g[1]*x,g[2]+a,g[3]+b,g[4]*c) for x in(.9,1,1.12) for c in(.87,1,1.15) for a in(-3,0,3) for b in(-5,0,5)]
+    return [('c',g[1]*x,g[2]*r,g[3]*b,g[4]*c) for x in(.9,1,1.12) for r in(.94,1,1.07) for b in(.88,1,1.14) for c in(.87,1,1.15)]
+def under_lamp(x,l,g):
+    """Colour numbers of pixels (blue, green, red 0..1, and the same as Lab) once this light is taken away."""
+    k,s,a,b,c=g
+    if k=='l': L,A,B=l[...,0]*s,l[...,1]*c+a,l[...,2]*c+b
+    else: q=cv.cvtColor(np.minimum(x*np.float32([s*b,s,s*a]),1).reshape(1,-1,3),cv.COLOR_BGR2LAB).reshape(x.shape); L,A,B=q[...,0],q[...,1]*c,q[...,2]*c
+    return ((L*.08).astype(int).clip(0,7)*20+((A+70)/7).astype(int).clip(0,19))*20+((B+70)/8).astype(int).clip(0,19)
+def lamp(X,Z):
+    """X: rim pixels of all tiles, Z: votes of their print -> the light under which the tiles look most like terrain."""
+    X=X.astype(np.float32)/255
+    def best(G,pick):
+        x=X[:,pick]; l=cv.cvtColor(x.reshape(1,-1,3),cv.COLOR_BGR2LAB).reshape(x.shape); at=PLACE[pick]
+        return max(G,key=lambda g: decide(MODEL[:,at+under_lamp(x,l,g)].reshape(5,len(x),6,-1).mean(-1).transpose(1,2,0)+ANCHOR*Z)[1].mean())
+    a,b=(best(LAMPS[:180],PICK[0]),best(LAMPS[180:],PICK[0])); return best(finer(a)+finer(b),PICK[1])
 def decide(v):
     """v: cells x sides x terrains -> best arrangement, how well it fits, how far ahead of the next."""
     s=v[:,np.arange(6)[None],HYP].sum(2)-np.r_[np.zeros(5),np.full(60,.5)]; o=np.sort(s,1)[:,::-1]; return HYP[s.argmax(1)],o[:,0]/6,o[:,0]-o[:,1]
-def terrain(L,g,placed=True,step=1):
-    """Votes of the six sides. Whether something is a tile at all is asked without the places."""
-    W=WHO[:,::step]; k=colour(L[:,::step],g); return np.einsum('sp,tnp->nst',W/W.sum(1)[:,None],MODEL[:,PLACE[::step]+k] if placed else HUES[:,k])
-def light(L,P=None):
-    """Brightness and tint of this photo: those under which its tiles look most like terrain. P: votes of the printed pattern, which light does not change; they keep a yellowish forest from passing for wetland."""
-    f=lambda g: decide(terrain(L,g,P is not None,3)+(0 if P is None else LIT*P))[1].mean()
+def terrain(L,g,placed=False,step=1):
+    """Votes of the six sides, wherever on the rim the colours lie: this only asks whether something is a tile at all."""
+    W=WHO[:,::step]; k=colour(L[:,::step],g); return np.einsum('sp,tnp->nst',W/W.sum(1)[:,None],HUES[:,k])
+def light(L):
+    """A first guess of brightness and tint, good enough to tell tiles from the table."""
+    f=lambda g: decide(terrain(L,g,False,3))[1].mean()
     return max((f((g,a,b)),(g,a,b)) for g in(.8,1.,1.25) for a in(-6,0,6) for b in(-10,0,10))[1]
 # ---- the printed pattern: forest is full of light dots, mountains have sharp edges, prairie is smooth. Asked only where colours are close
-WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2; LIT=.3
+WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=1.5; WEIGHT=.2
 def pattern(p,hidden):
     """Six sides x features of the light and dark detail at three sizes, and the share of each side that can be seen."""
     l=lab(p); P=[cv.GaussianBlur(l,(0,0),s) for s in (.8,1.6,3.2,6.4)]; M=[]
@@ -218,7 +241,7 @@ def under(tokens):
     return h
 def land(p,g,hidden,z):
     """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print."""
-    w=WHO*~hidden[RING]; seen=w.sum(1); v=np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+colour(lab(p)[RING],g)])*np.minimum(1,seen/.4)[:,None]
+    w=WHO*~hidden[RING]; seen=w.sum(1); v=np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+under_lamp(p[RING].astype(np.float32)/255,lab(p)[RING],g)])*np.minimum(1,seen/.4)[:,None]
     add=lambda q: q[np.arange(6)[None],HYP].sum(1)
     s=add(v)-np.r_[np.zeros(5),np.full(60,.5)]; near=s>s.max()-CLOSE
     if near.sum()>1: s=np.where(near,s+WEIGHT*add(z),-99)
@@ -269,15 +292,38 @@ def alike(p,cols,reach=.3,taken=()):
                 o=np.sort(np.stack([f(s) for s in S]),0); s=i-.5*o[5]-.5*o[8]; i=int(s.argmax())
                 if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/q,(GY[i]-n)/q),r,c)
     return best
-def animals(C):
-    """Kinds of all tokens of one photo, with one brightness and one tint shared by them."""
-    b=None; W=np.array([.045,.075,.06])
-    for g in (.75,.85,1.,1.15,1.3):
-        for da in (-8,0,8):
-            for db in (-12,-6,0,6,12):
-                d=(((C[:,None]*[g,1,1]+[0,da,db]-PRO)*W)**2).sum(-1); c=np.minimum(d.min(1),4).mean()+((np.log(g)/.25)**2+(da/8)**2+(db/9)**2)*.12
-                if b is None or c<b[0]: b=(c,d)
-    o=np.sort(b[1],1); return b[1].argmin(1),o[:,1]-o[:,0]
+# Which animal: all tokens of a photo are judged together. The light moves all colours alike (SHIFT) and each kind a little on its own (OWN); a glare draws a colour towards white;
+# the drawing on the token does not mind the light
+NF=75; TAIL=42+2*NF+5*(NF+1); NA=96; RR=np.linspace(.04,.92,24); GLARE=np.array([0,.06,.13,.22,.35,.5]); COST=(GLARE/.35)**2*6; CAP=3.
+def unroll(im,Hi,c,p):
+    """A token seen from straight above, rings x angles. c: its middle on the board."""
+    a=np.arange(NA)*2*np.pi/NA; q=c+(RR[:,None,None]*.285*p*np.stack([np.cos(a),np.sin(a)],-1)).reshape(-1,2); z=proj(Hi,q).astype(np.float32).reshape(len(RR),NA,2); return cv.remap(im,z[...,0],z[...,1],cv.INTER_LINEAR,borderMode=cv.BORDER_REPLICATE)
+def drawing(u):
+    """Strength of light and dark in rings and how it changes round the disc, free of brightness and of how the token is turned."""
+    L=lab(u)[...,0]; w=RR/RR.sum(); m=(w[:,None]*L).sum()/NA; z=(L-m)/(np.sqrt((w[:,None]*(L-m)**2).sum()/NA)+1.5); F=[]
+    for a,b in ((0,6),(6,11),(11,16),(16,20),(20,24)):
+        q=z[a:b]; F+=[q.mean(),np.log(q.std()+.1),np.maximum(q,0).mean(),np.minimum(q,0).mean()]+list(np.log(np.abs(np.fft.rfft(q.mean(0)))[1:9]/NA+.02))+[np.log(np.abs(np.diff(q,axis=1,append=q[:,:1])).mean()+.02)]
+    e=np.abs(np.fft.rfft(z,axis=1))[:,1:7]**2; r=np.abs(np.diff(z,axis=0)); return np.array(F+list(np.log((w[:,None]*e).sum(0)/NA**2+1e-3))+[((z**3)*w[:,None]).sum()/NA]+list(np.log(np.array([r[a:b].mean() for a,b in((0,8),(8,16),(16,23))])+.02)))
+def drawn(U):
+    """How much the drawing speaks for each kind."""
+    m,s,B=DRAWN; q=np.c_[(np.array([drawing(u) for u in U])-m)/s,np.ones(len(U))]@B; return q-np.log(np.exp(q-q.max(1,keepdims=True)).sum(1,keepdims=True))-q.max(1,keepdims=True)
+def glared(c):
+    """These colours with more and more white glare on them."""
+    r=cv.cvtColor(c[None].clip([0,-100,-100],[100,100,100]).astype(np.float32),cv.COLOR_LAB2LRGB)[0]; return cv.cvtColor((r[:,None]*(1-GLARE[:,None])+GLARE[:,None]).astype(np.float32),cv.COLOR_LRGB2LAB).astype(float)
+def animals(c,V):
+    """c: colours of the tokens of one photo, V: votes of their drawings -> kinds, and how far each is ahead of the next."""
+    mu,SHIFT,OWN,N=KINDS; Ui=np.linalg.inv(SHIFT); sh=np.linalg.cholesky(SHIFT); ex=-4*np.maximum(V-V.max(1,keepdims=True),-CAP); n5=np.arange(5); one=np.arange(len(c)); B=[]
+    for q in np.stack(np.meshgrid(*[(-1.5,0,1.5)]*3,indexing='ij'),-1).reshape(-1,3):
+        cen=mu+sh@q; last=None
+        for it in range(7):
+            v=glared(cen); d=((c[:,None,None]-v)**2/(N if it else N+OWN[:,None])).sum(-1)+COST; j=d.argmin(2); d=np.minimum(d.min(2),40)+ex; t=d.argmin(1)
+            if it==6 or last is not None and (t==last).all() and it>2: break
+            last=t; cc=c-(v[n5[None],j]-cen)[one,t]; n=np.bincount(t,minlength=5); has=(n>0)[:,None]; m=np.array([cc[t==a].mean(0) if n[a] else mu[a] for a in range(5)]); W=OWN+N/np.maximum(n,1)[:,None]
+            u=np.linalg.solve(Ui+np.diag((has/W).sum(0)),(has*(m-mu)/W).sum(0)); own=mu+u; cen=np.where(has,(own/OWN+n[:,None]*m/N)/(1/OWN+n[:,None]/N),own)
+        B.append((np.minimum(d.min(1),25).sum()+u@Ui@u+(((cen-mu-u)**2/OWN)*has).sum()+2*has.sum(),t,d))
+    b=min(B,key=lambda x:x[0]); o=np.sort(b[2],1); far=o[:,1]-o[:,0]
+    for x in B: far=np.where(x[1]!=b[1],np.minimum(far,x[0]-b[0]),far)      # another reading of the whole photo may be nearly as good
+    return b[1],far
 
 EMPTY=.45; STEPS=8.; PART=.15; CARD=.19; TOKEN=6.3; FAR=7.; SHARE=.72
 def near(n): return [(n[0]+d[0],n[1]+d[1]) for d in STEP]
@@ -339,17 +385,18 @@ def read(im,view=None,tiles=None):
             if i in put: continue
             c=at[i]; d=look(patch(im,Hi,A[i][1],b['p'],2.),reach,[t-c for t in put.values() if np.hypot(*(t-c))<1.3])
             if d and min(range(len(A)),key=lambda j:np.hypot(*(at[j]-c-d[1]))+(j in put))==i: D[i]=d; put[i]=c+d[1]; good[i]=True
+    soft=cv.GaussianBlur(im,(0,0),.5); votes=lambda s: drawn([unroll(soft,Hi,put[i]*b['p'],b['p']) for i in s])
     if put:      # tokens look alike within one photo: those already found show the colours to look for
-        s=list(put); C=np.array([D[i][3] for i in s]); kd=animals(C)[0]; cols=[np.median(C[kd==t],0) for t in np.unique(kd)]
+        s=list(put); C=np.array([D[i][3] for i in s]); kd=animals(C,votes(s))[0]; cols=[np.median(C[kd==t],0) for t in np.unique(kd)]
         same=lambda p,reach,taken:(lambda d:d if d and d[0]>SHARE else None)(alike(p,cols,reach,taken))
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
-    on=sorted(put); kind,sure=animals(np.array([D[i][3] for i in on])) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
-    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); g=light(np.stack([lab(a[5])[RING] for a in A]),Z)
+    on=sorted(put); kind,sure=animals(np.array([D[i][3] for i in on]),votes(on)) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
+    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); g=lamp(np.stack([a[5][RING] for a in A]),Z)
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=land(p,g,U[i],Z[i])
         q=proj(Hi,np.vstack([c+HEX*b['p'],c[None],(c+np.array(D[i][1])*b['p'])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6),unsure=bool((k and (not good[i] or k[1]<.35)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
 def ask(px,w,h,pose=''):
     """For the app: a picture as red, green, blue, alpha bytes."""

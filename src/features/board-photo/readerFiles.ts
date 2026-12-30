@@ -4,7 +4,7 @@
  */
 export const READERS = {
     harmonies: { version: '9e7da046ce', bytes: 3_510_000 },
-    cascadia: { version: 'aa458a2269', bytes: 100_000 },
+    cascadia: { version: '3d9b30c3ff', bytes: 106_000 },
 };
 export type ReaderName = keyof typeof READERS;
 
