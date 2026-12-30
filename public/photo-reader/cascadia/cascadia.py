@@ -260,7 +260,9 @@ def colour(l,g=(1.,0,0)):
 MODEL=HUES=PRINT=KINDS=DRAWN=None
 def load(raw):
     """How often each colour occurs at each place of each terrain, the weights of the printed pattern, and the same for the tokens: colours and weights of the drawing. Numbers only."""
-    global MODEL,HUES,PRINT,KINDS,DRAWN; b=raw.to_bytes() if hasattr(raw,'to_bytes') else bytes(raw); n=16000*PLACES
+    global MODEL,HUES,PRINT,KINDS,DRAWN,MEMORY; b=raw.to_bytes() if hasattr(raw,'to_bytes') else bytes(raw); n=16000*PLACES
+    if b[-4:]==b'KIN1':
+        q=np.frombuffer(b[-760:-4],np.float32).astype(float); b=b[:-760]; i=np.array([[0,1,2],[1,3,4],[2,4,5]]); MEMORY=(q[:30].reshape(10,3),q[30:90].reshape(10,6)[:,i],q[90:150].reshape(10,6)[:,i],q[150:153],q[153:159][i],q[159:].reshape(5,6)[:,i])
     if len(b)>n+4*TAIL:
         q=np.frombuffer(b[-4*TAIL:],np.float32).astype(float); b=b[:-4*TAIL]; KINDS=(q[:15].reshape(5,3),q[15:24].reshape(3,3),q[24:39].reshape(5,3),q[39:42]); q=q[42:]; DRAWN=(q[:NF],q[NF:2*NF],q[2*NF:].reshape(NF+1,5))
     MODEL=np.frombuffer(b[:n],np.uint8).reshape(5,-1).astype(np.float32)/32-4; HUES=np.log(np.exp(MODEL.reshape(5,PLACES,-1)).mean(1))      # HUES: wherever on the rim
@@ -317,7 +319,7 @@ def light(L):
     f=lambda g: decide(terrain(L,g,False,3))[1].mean()
     return max((f((g,a,b)),(g,a,b)) for g in(.8,1.,1.25) for a in(-6,0,6) for b in(-10,0,10))[1]
 # ---- the printed pattern: forest is full of light dots, mountains have sharp edges, prairie is smooth. Asked only where colours are close
-WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=2.5; WEIGHT=.27; HAZE=3
+WEDGE=np.array([((R@DIR.T).max(-1)<.455)&(np.hypot(*R.transpose(2,0,1))>.24)&((R@DIR[k])>.24)&(np.abs(R@TAN[k])<(R@DIR[k])*.52) for k in range(6)]).astype(np.float32); CLOSE=2.5; WEIGHT=.27; HAZE=3; WIDE=6
 ALONG=[(R@DIR[k],np.abs(R@TAN[k]),(R@DIR.T).max(-1)<=R@DIR[k]+1e-6) for k in range(6)]; BANDS=[np.array([m&(d>a)&(d<b)&(t>e)&(t<f) for d,t,m in ALONG]) for a,b,e,f in ((.42,.475,-1,.1),(.42,.475,.16,.27),(.33,.39,-1,.15))]
 def border(p,hidden):
     """How the middle of each edge differs from its ends and from what lies further in: grey rock runs along a mountain's whole edge, water reaches the middle of a river's.
@@ -347,37 +349,55 @@ def land(p,g,hidden,z,j=0):
     def votes(h):      # a tile may lie under a white glare of its own
         y=((x-h)/(1-h)).clip(0,1); return np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+under_lamp(y,cv.cvtColor(y[None],cv.COLOR_BGR2LAB)[0],g)])*np.minimum(1,seen/.4)[:,None]
     add=lambda q: q[np.arange(6)[None],HYP].sum(1)
-    s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]-j; near=s>s.max()-CLOSE; c=np.where(s>s.max()-3,s+WEIGHT*add(z),-99)
+    s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]-j; near=s>s.max()-CLOSE; c=np.where(s>s.max()-WIDE,s+WEIGHT*add(z),-99)
     if near.sum()>1: s=np.where(near,c,-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1])),c
 OUTER=WHO*((PLACE//3200)==2)
-VEIL=(0.,.05,.1,.15)      # a sheen lies over a half like a thin white: blue water turns as grey as rock, but without it water is blue again and rock still grey
-def like(x,t,R):
-    """Whether a colour fits this terrain: not nearer to the middle and to the nearest tile of any other one of the photo."""
-    for u,(r,v) in R.items():
-        e=r-R[t][0]; d,o=[np.linalg.norm(y-x,axis=1).min() for y in (R[t][1],v)]
-        if e@e>144 and (x-R[t][0])@e/(e@e)+d/(d+o)>(1.8 if t+u==5 and min(t,u)==2 else 1): return False
-    return True
-def kin(P,U,S,M,O):
-    """Compares the tiles of the photo with each other. The band along the edge has one colour per terrain, and within one photo two terrains lie apart there whatever the light
-    (52 photos: none of the pairs overlap but prairie and wetland), so the sure tiles show what each terrain looks like here.
-    S: sides, M: how far ahead, O: scores of the other arrangements -> sides, tiles that fit nothing."""
-    F=[]; H=[]; out=[]; odd=set()
-    for i,(p,u) in enumerate(zip(P,U)): w=OUTER*~u[RING]; q=cv.GaussianBlur(p,(0,0),.8)[RING].astype(np.float32)/255; F.append((w@q,w.sum(1)))
-    def mean(i,m,veil=(0.,)):
-        n=F[i][1][m].sum(); x=F[i][0][m].sum(0)/max(n,1e-6); h=np.array(veil,np.float32)[:,None]; return cv.cvtColor(((x-h)/(1-h)).clip(0,1).astype(np.float32)[None],cv.COLOR_BGR2LAB)[0]*[.4,1,1] if n>.7*OUTER[0].sum() else None
-    for i,s in enumerate(S):
-        if M[i]>1.5: H+=[(i,t,x[0]) for t in set(s) for x in [mean(i,s==t)] if x is not None]
-    for i,s in enumerate(S):
-        R={t:(np.median(v,0),np.array(v)) for t in range(5) for v in [[x for j,q,x in H if q==t and j!=i]] if len(v)>1}
-        def fits(h):
-            for m in ([(np.arange(6)-k)%6<3 for k in range(6)] if h.min()==h.max() else [h==t for t in set(h)]):
-                X=mean(i,m,VEIL); t=h[m][0]
-                if X is not None and t in R and not any(like(x,t,R) for x in X): return False
-            return True
-        a=[s]+[HYP[k] for k in np.argsort(-O[i]) if O[i][k]>-99]; g=next((h for h in a if fits(h)),None); out.append(s if g is None else g)
-        if g is None or (g!=s).any(): odd.add(i)
-    return out,odd
+# ---- the memory and how it is adapted: what is remembered is only how the colours of the terrains and animals usually lie to each other, how far each of them drifts from photo to photo and how
+# much things of one kind differ. In every photo the clear cases first show what each kind looks like here; the light, whatever its tint, falls out because it moves all of them alike
+MEMORY=None; TRUST=.3; LEAST=1.5; WORST=12.; ROUNDS=3; RIVAL=3.; BOTH=[(HYP==t).astype(float) for t in range(5)]
+def tone(x): return np.log(np.asarray(x,float)+8)
+
+OLD=6.
+def adapted(T):
+    """T: (kind, colour, how its sides scatter, of how many) of the things of this photo that are clear -> the colour to be expected of each kind here, how far a side may be off, and the light.
+    How much a kind varies is learned from this photo as well: the memory counts like OLD things seen before."""
+    mu,OWN,N,l,S,E=MEMORY; N=N.copy(); E=E.copy(); A=np.linalg.inv(S); b=A@l; G={}
+    for t in {q[0] for q in T}:
+        q=[q for q in T if q[0]==t]; X=np.array([z[1] for z in q]); n=len(X); m=X.mean(0); N[t]=(OLD*N[t]+(X-m).T@(X-m))/(OLD+n-1); G[t]=(m,n); V=np.linalg.inv(OWN[t]+N[t]/n); A=A+V; b=b+V@(m-mu[t])
+        if t<5: E[t]=(3*OLD*E[t]+sum(z[2] for z in q))/(3*OLD+sum(z[3] for z in q))
+    C=np.linalg.inv(A); l=C@b; m=l+mu; V=C+OWN
+    for t,(x,n) in G.items(): I=np.linalg.inv(OWN[t]); K=n*np.linalg.inv(N[t]); V[t]=np.linalg.inv(I+K); m[t]=V[t]@(I@(l+mu[t])+K@x)
+    V=V+N; V[:5]+=E; return m,V,l-MEMORY[3]
+
+SHEEN=[(0.,0.)]+[(h,k) for h in (.015,.035,.065,.1,.15,.22,.3,.4,.5) for k in (0.,1.1,2.2)]; DEAR=6.; ROUGH=.2
+def fits(x,m,V,light):
+    """How well colours fit each kind, as this photo shows it. A sheen adds light to anything, more on one side of a tile than on the other, and has the colour of the photo's light or is whiter:
+    whatever the kind, a side may have it taken off (from the light itself, not from the numbers of the picture), at a price."""
+    w=np.array([h*np.exp(k*(light-light.max())) for h,k in SHEEN])[:,None]; h=np.array(SHEEN)[:,:1,None]; y=((np.exp(x)-8).clip(0)/255)**2.2-w; ok=(y>-.004-ROUGH*w).all(-1); e=tone(255*np.maximum(y,0)**(1/2.2))[:,:,None]-m
+    c=y.clip(0); r=c**(1/2.2)*255; g=ROUGH*w*np.where(c>0,r/np.maximum(2.2*c,.004),0)/(r+8)      # the more is taken off, the less sure is what remains
+    Z=V+np.einsum('hsi,ij->hsij',g*g,np.eye(3))[:,:,None]; d=.5*(np.einsum('hsti,hstij,hstj->hst',e,np.linalg.inv(Z),e)+np.linalg.slogdet(Z)[1])+DEAR*h+np.where(ok,0,99)[...,None]; return -np.minimum(d.min(0),WORST)
+
+def kin(P,U,S,M,O,c=(),kind=()):
+    """Compares the things of the photo with each other. S: sides, M: how far ahead, O: scores of the arrangements, c and kind: colours of the tokens and what they are -> sides, how far ahead, and the tiles whose colours fit another arrangement nearly as well."""
+    X=[]; S=list(S); M=list(M); O=np.array(O); coins=[(5+k,tone(cv.cvtColor(np.float32([[x]]),cv.COLOR_LAB2BGR)[0,0]*255),0,0) for x,k in zip(c,kind)]
+    for p,u in zip(P,U): w=OUTER*~u[RING]; X.append((w@cv.GaussianBlur(p,(0,0),.8)[RING].astype(np.float32),w.sum(1)))
+    full=OUTER[0].sum()
+    for r in range(ROUNDS):
+        clear=[]; new=[]; ahead=[]; odd=set()
+        for i,(q,n) in enumerate(X):
+            z=[]
+            for t in (set(S[i]) if M[i]>LEAST else ()):
+                a=S[i]==t; m=tone(q[a].sum(0)/max(n[a].sum(),1e-6)); e=tone(q[a&(n>.4*full)]/n[a&(n>.4*full),None])-m
+                if n[a].sum()>.7*full: z.append((t,m,e.T@e,max(len(e)-1,0)))
+            clear.append(z)
+        for i,(q,n) in enumerate(X):
+            m,V,light=adapted([t for j,z in enumerate(clear) if j!=i for t in z]+coins); f=fits(tone(q/np.maximum(n,1e-6)[:,None]),m[:5],V[:5],light)*np.minimum(1,n/(.4*full))[:,None]
+            f=sum(BOTH[t]@f[:,t] for t in range(5)); s=O[i]+TRUST*f; o=np.sort(s)[::-1]; new.append(HYP[s.argmax()]); y=np.where(O[i]>-99,f,-99)-f[s.argmax()]; y[s.argmax()]=-99; odd=(odd|{i}) if y.max()>-RIVAL else odd; ahead.append(float(min(9,o[0]-o[1])))
+        same=all((a==b).all() for a,b in zip(S,new)); S,M=new,ahead
+        if same: break
+    return S,M,odd,adapted([z for q in clear for z in q]+coins)
+
 def key(l): k=((l+[0,75,75])/[4.6,5,5]).astype(int).clip(0,[21,29,29]); return (k[...,0]*30+k[...,1])*30+k[...,2]
 def common(k,least):
     """Which colours occur often enough among these."""
@@ -530,12 +550,31 @@ def read(im,view=None,tiles=None):
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
     if len(A)<4: return dict(found=False,tiles=[])
-    b,at,turn=exact(b,[a[1] for a in A],w,h,im,[(i,b['turned'][a[0]]) for i,a in enumerate(A) if a[0] in b['turned']]); on={a[0] for a in A}; own=set()
+    out,more=judged(im,b,A,w,h)
+    if more: out=judged(im,b,A+more,w,h,{a[0] for a in more})[0]
+    return dict(found=len(out)>=4,tiles=out)
+
+ALIKE=4.; APART=12.
+def lost(im,b,A,at,look):
+    """Places beside the tiles that were given up for one weak clue, but whose colours are those of a terrain of this photo and end with a clear step on every outer side."""
+    on=dict(zip([a[0] for a in A],at)); Hi=np.linalg.inv(b['H']); m,V,l=look; h,w=im.shape[:2]; out=[]
+    for q in {q for n in on for q in near(n)}-set(on):
+        c=np.mean([on[n]+centre(q[0]-n[0],q[1]-n[1],1.) for n in near(q) if n in on],0); free=[s for s,n in enumerate(near(q)) if n not in on]; c=place(b['q'],b['g'],b['wt'],c,1.)[0]
+        if not free or not shown(Hi,c,1.,w,h) or min(np.hypot(*(c-x)) for x in at)<.7: continue
+        p=patch(im,Hi,c,1.); e=lab(p,.8)
+        if min(np.linalg.norm(np.median(e[SEC[s]],0)-np.median(e[OUT[s]],0)) for s in free)<APART: continue
+        y=tone(OUTER@cv.GaussianBlur(p,(0,0),.8)[RING].astype(np.float32)/OUTER.sum(1)[:,None]); f=fits(y,m[:5],V[:5],l)
+        if max(f[np.arange(6),t].mean() for t in HYP)>ALIKE: out.append((q,proj(Hi,c[None])[0]))
+    return out
+
+def judged(im,b,A,w,h,found=()):
+    """Exact outlines, tokens and terrain of these tiles, and places where another one was overlooked. found: tiles that such a look has added."""
+    old=b['H']; b,at,turn=exact(b,[a[1] for a in A],w,h,im,[(i,b['turned'][a[0]]) for i,a in enumerate(A) if a[0] in b['turned']]); on={a[0] for a in A}; own=set()
     for i,(a,c) in enumerate(zip(A,at)):
         f=[s for s,q in enumerate(near(a[0])) if q not in on]; z=alone(b,c) if len(f)>1 and turn[i]**2<.01 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.2 else None
         if z: at[i],turn[i]=z; own.add(a[0])
     def bare(a,c): f=[s for s,q in enumerate(near(a[0])) if q not in on]; return a[0] not in own and len(f)>1 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.06      # a gap may have borrowed edges before the outlines were exact
-    k=[i for i,(a,c) in enumerate(zip(A,at)) if not bare(a,c)]; A,at,turn=[A[i] for i in k],at[k],turn[k]; Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
+    k=[i for i,(a,c) in enumerate(zip(A,at)) if a[0] in found or not bare(a,c)]; A,at,turn=[A[i] for i in k],at[k],turn[k]; Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
     D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]
     for i,d in enumerate(D):      # a token whose side or shadow has its colour is first seen a little beside its place
         if d[0]>TOKEN and 4<E[i]<11:
@@ -556,12 +595,12 @@ def read(im,view=None,tiles=None):
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
     on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
     U=[under([(t-c)@o for t in put.values() if np.hypot(*(t-c))<1.1],[((t-c)@o,turn[j]-turn[i]) for j,t in enumerate(at) if j!=i and np.hypot(*(t-c))<1.2]) for i,(c,o) in enumerate(zip(at,axes))]; U=[u|beyond(im,Hi,c,t) for u,c,t in zip(U,at,turn)]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
-    S,M,O=map(list,zip(*(land(a[5],g,*q) for a,*q in zip(A,U,Z,J)))); S,odd=kin([a[5] for a in A],U,S,M,O)
+    S,M,O=map(list,zip(*(land(a[5],g,*q) for a,*q in zip(A,U,Z,J)))); S,M,odd,look=kin([a[5] for a in A],U,S,M,O,coins[0] if coins else (),kind)
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=S[i],M[i]
         q=proj(Hi,np.vstack([c+HEX@axes[i].T,c[None],(c+axes[i]@D[i][1])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or i in odd or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
-    return dict(found=len(out)>=4,tiles=out)
+        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(n in found or m<.6 or i in odd or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+    return out,[] if found else [(q,proj(old,x[None])[0],None,0.,0.) for q,x in lost(im,b,A,at,look)]
 def ask(px,w,h,pose=''):
     """For the app: a picture as red, green, blue, alpha bytes."""
     a=np.frombuffer(px.to_bytes() if hasattr(px,'to_bytes') else bytes(px),np.uint8).reshape(h,w,4); v=json.loads(pose) if pose else []; return json.dumps(read(a[...,2::-1].copy(),np.array(v[1],float) if v else None,{(int(i),int(j)):np.array([x,y]) for i,j,x,y in v[2]} if len(v)>2 else None))
