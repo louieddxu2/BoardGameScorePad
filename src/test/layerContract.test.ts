@@ -34,6 +34,7 @@ const PORTALS = [
   'components/dashboard/HistoryDateFilterModal.tsx',
   'components/dashboard/views/SettingsView.tsx',
   'components/scanner/CameraView.tsx',
+  'components/session/modals/PhotoGalleryModal.tsx',
   'components/session/modals/ScoreDisplayModal.tsx',
   'components/session/parts/ScoreboardModeBar.tsx',
   'components/session/parts/TexturedTotalCell.tsx',

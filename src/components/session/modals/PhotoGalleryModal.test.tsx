@@ -131,13 +131,13 @@ describe('PhotoGalleryModal entry modes', () => {
     });
 
     it('returns to the last viewed thumbnail without reloading photos or closing the album', async () => {
-        const { container } = render(<LanguageProvider><PhotoGalleryModal {...defaultProps} /></LanguageProvider>);
+        render(<LanguageProvider><PhotoGalleryModal {...defaultProps} /></LanguageProvider>);
         await waitFor(() => expect(screen.getAllByRole('img', { name: 'Session Photo' })).toHaveLength(3));
-        const scroll = container.querySelector<HTMLDivElement>('[data-photo-gallery-scroll="true"]')!;
-        const oldest = container.querySelector<HTMLButtonElement>('[data-photo-id="oldest"]')!;
+        const scroll = document.querySelector<HTMLDivElement>('[data-photo-gallery-scroll="true"]')!;
+        const oldest = document.querySelector<HTMLButtonElement>('[data-photo-id="oldest"]')!;
         vi.spyOn(scroll, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 300 } as DOMRect);
         const rect = vi.spyOn(oldest, 'getBoundingClientRect').mockReturnValue({ top: 500, bottom: 600 } as DOMRect);
-        fireEvent.click(container.querySelector('[data-photo-id="newest"]')!);
+        fireEvent.click(document.querySelector('[data-photo-id="newest"]')!);
         act(() => {
             mocks.lightboxProps.mock.lastCall![0].onCurrentPhotoChange('oldest');
             mocks.lightboxProps.mock.lastCall![0].onClose();

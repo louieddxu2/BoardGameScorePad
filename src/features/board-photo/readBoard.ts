@@ -1,10 +1,11 @@
 import { ABOVE } from './angles';
 import type { CellReading, GridReading, PairReading, PhotoReader, ReaderWorker } from './photoReader';
-import { drawScores, type ScoreReading } from './scorePicture';
+import { drawScores, pointRows, type ScoreReading } from './scorePicture';
 import type { Shot } from './shots';
 
 export interface BoardResult {
     reading: ScoreReading;
+    points: [string, number][];
     /** The photo with every score on it, and the other photo when some cards are only there. */
     pictures: HTMLCanvasElement[];
     /** Places marked with a question. */
@@ -37,7 +38,6 @@ const cellsOf = async (reader: ReaderWorker) => (await reader.ask('stacks')).dat
  */
 export async function readBoard(
     reader: PhotoReader, first: Shot, second: Promise<Shot | null>, onGrid: (grid: GridReading) => void,
-    labels: Record<string, string>,
 ): Promise<BoardResult> {
     const { main } = reader;
     let one: Part = { shot: first, grid: await gridOf(main, first) };
@@ -58,7 +58,7 @@ export async function readBoard(
     const readOne = async () => {
         cells ??= cellsOf(main);
         const [read, cards] = await Promise.all([cells, reader.withSecond(by => cardsOf(by, one))]);
-        return finish(main, read, [{ ...one, cards }], labels);
+        return finish(main, read, [{ ...one, cards }]);
     };
     if (!other) return readOne();
 
@@ -81,7 +81,7 @@ export async function readBoard(
                 read.then(() => cardsOf(flat ? by : main, slanted)),
                 cardsOf(flat ? main : by, above),
             ]);
-            return finish(main, result, [{ ...slanted, cards: a }, { ...above, cards: b }], labels);
+            return finish(main, result, [{ ...slanted, cards: a }, { ...above, cards: b }]);
         }
 
         cells ??= cellsOf(main);
@@ -96,12 +96,12 @@ export async function readBoard(
         const pair = (await main.ask('pair', { on: swap })).data as PairReading;
         if (!pair.same) throw new PhotoProblem('sides');
         const parts = [{ ...one, cards: a }, { ...two, cards: b }];
-        return finish(main, pair, pair.on ? parts.reverse() : parts, labels);
+        return finish(main, pair, pair.on ? parts.reverse() : parts);
     });
 }
 
 /** Points of everything, written on the first of the photos. */
-async function finish(main: ReaderWorker, cells: CellReading, parts: Part[], labels: Record<string, string>): Promise<BoardResult> {
+async function finish(main: ReaderWorker, cells: CellReading, parts: Part[]): Promise<BoardResult> {
     const { faces, heights, doubt } = cells;
     const reading = (await main.ask('score', {
         read: { faces, heights, doubt },
@@ -109,12 +109,12 @@ async function finish(main: ReaderWorker, cells: CellReading, parts: Part[], lab
         poses: parts.map(({ grid }) => [grid.side, grid.pose, grid.size]),
     })).data as ScoreReading;
     const [shown, other] = parts;
-    const picture = await drawScores(shown.shot.full, shown.grid.hexes, cells.top, reading, labels);
+    const picture = await drawScores(shown.shot.full, shown.grid.hexes, cells.top, reading);
     const pictures = [picture.canvas];
     const elsewhere = reading.cards.filter(card => card.out);
     if (elsewhere.length && other) {
         const rest = { ...reading, items: [], cards: elsewhere.map(card => ({ ...card, out: false })) };
-        pictures.push((await drawScores(other.shot.full, other.grid.hexes, null, rest, labels, true)).canvas);
+        pictures.push((await drawScores(other.shot.full, other.grid.hexes, null, rest)).canvas);
     }
-    return { reading, pictures, doubts: picture.doubts };
+    return { reading, points: pointRows(reading), pictures, doubts: picture.doubts };
 }

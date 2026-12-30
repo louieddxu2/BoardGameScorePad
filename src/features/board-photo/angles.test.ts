@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { goodEnough, hintFor, tileHint } from './angles';
 import type { LiveReading } from './photoReader';
+import { poseOf, scalePose } from './shots';
 
 const live = (more: Partial<LiveReading> = {}): LiveReading =>
     ({ state: 'follow', count: 60, take: false, whole: true, oblique: true, tilt: 45, ...more });
@@ -11,7 +12,7 @@ describe('what the camera tells the player', () => {
         expect(hintFor(live({ state: 'search' }), undefined)).toBe('frame');
         expect(hintFor(live({ tilt: 12 }), undefined)).toBe('lower');
         expect(hintFor(live({ whole: false }), undefined)).toBe('back');
-        expect(hintFor(live(), undefined)).toBe('hold');
+        expect(hintFor(live(), undefined)).toBe('press');
     });
 
     it('asks for the photo that is still missing, by the angle of the first', () => {
@@ -31,7 +32,7 @@ describe('what the camera tells the player', () => {
         expect(hintFor(live(), { found: true, tilt: 8 })).toBe('hold');
     });
 
-    it('takes a photo by itself from any angle that shows heights, and the second only from another one', () => {
+    it('finds any angle that shows heights good, and for a second photo only another one', () => {
         expect(goodEnough(live({ tilt: 22 }))).toBe(true);
         expect(goodEnough(live({ tilt: 12 }))).toBe(false);
         expect(goodEnough(live({ count: 30 }))).toBe(false);
@@ -41,14 +42,28 @@ describe('what the camera tells the player', () => {
         expect(goodEnough(live({ take: true, above: true, tilt: 19 }), { found: true, tilt: 21 })).toBe(false);
         expect(goodEnough(live({ take: true, above: true, tilt: 5 }), { found: true, tilt: 21 })).toBe(true);
         expect(goodEnough(live({ tilt: 45 }), { found: true, tilt: 8 })).toBe(true);
+        expect(goodEnough(live({ tilt: 21 }), { found: true, tilt: 19 })).toBe(false);
+        expect(goodEnough(live({ tilt: 21 }), { found: false })).toBe(true);
     });
 
     it('asks for the whole board with some table around loose tiles, from any natural angle', () => {
         expect(tileHint(undefined, 'loading')).toBe('loading');
         expect(tileHint(live({ state: 'search' }))).toBe('frameTiles');
         expect(tileHint(live({ whole: false }))).toBe('backTiles');
-        expect(tileHint(live({ tilt: 5 }))).toBe('hold');
+        expect(tileHint(live({ tilt: 5 }))).toBe('press');
         expect(tileHint(live({ tilt: 5, work: 'near' }))).toBe('steady');
         expect(tileHint(live({ tilt: 70 }))).toBe('higher');
+    });
+});
+
+describe('where the preview says the board lies', () => {
+    const pose = [[2, 0, 4], [0, 2, 6], [0, 0, 1]];
+
+    it('has two parts for a board and a third for loose tiles, as the readers expect', () => {
+        expect(poseOf(live())).toBeUndefined();
+        const board = poseOf(live({ side: 'A', pose }))!;
+        expect(scalePose(board, 2)).toEqual(['A', [[4, 0, 8], [0, 4, 12], [0, 0, 1]]]);
+        expect(scalePose(board, 2)).toHaveLength(2);
+        expect(scalePose(poseOf(live({ side: 'tiles', pose, tiles: [[0, 1, 2, 3]] }))!, 1)).toEqual(['tiles', pose, [[0, 1, 2, 3]]]);
     });
 });

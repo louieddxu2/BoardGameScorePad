@@ -2,9 +2,8 @@ export type Point = [number, number];
 
 export const WHITE = '#fff';
 export const WARN = '#ff8a00';
-/** Width of every result picture, and height of the sums below the photo. */
+/** Width of every result picture. */
 export const WIDTH = 1600;
-export const PANEL = 440;
 const FONT = "'Segoe UI','Noto Sans TC','Microsoft JhengHei',system-ui,sans-serif";
 
 export const text = (x: number, y: number, value: string | number, size: number, fill: string, weight = 800) =>

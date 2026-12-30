@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Camera, Image as ImageIcon, Loader2, Upload, Trash2 } from 'lucide-react';
 import { usePhotoImages } from '../../../hooks/usePhotoImages';
 import type { LocalImage, PhotoContentIds } from '../../../types';
@@ -124,7 +125,8 @@ const PhotoGalleryModal: React.FC<PhotoGalleryModalProps> = ({ isOpen, onClose, 
     // [Critical Fix] Ensure component returns null if not open
     if (!isOpen) return null;
 
-    return (
+    // On the page body like the popup it may be opened from, which would cover it otherwise.
+    return createPortal(
         <div 
             className="fixed inset-0 bg-app-bg-deep flex flex-col animate-in fade-in duration-200"
             style={{ zIndex }}
@@ -226,7 +228,8 @@ const PhotoGalleryModal: React.FC<PhotoGalleryModalProps> = ({ isOpen, onClose, 
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 };
 

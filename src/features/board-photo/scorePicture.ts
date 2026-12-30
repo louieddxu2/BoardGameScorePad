@@ -1,4 +1,5 @@
-import { layOver, PANEL, svgOf, text, WARN, WHITE, WIDTH, type Point } from './pictureParts';
+import { KINDS } from './kinds';
+import { layOver, svgOf, text, WARN, WHITE, WIDTH, type Point } from './pictureParts';
 
 export interface CardReading {
     score: number | null;
@@ -21,17 +22,6 @@ export interface ScoreReading {
     cells: { f: string; h: number; doubt: boolean }[];
 }
 
-const COLORS: Record<string, { fill: string; label?: string }> = {
-    tree: { fill: '#4f9a2f', label: '#8fd06b' },
-    mountain: { fill: '#66738a', label: '#a9b6cc' },
-    field: { fill: '#f2b01e' },
-    building: { fill: '#d63b46', label: '#ff8088' },
-    river: { fill: '#1787bd', label: '#5fc0ee' },
-    island: { fill: '#1787bd', label: '#5fc0ee' },
-    card: { fill: '#7a3fc2', label: '#b98cf0' },
-    spirit: { fill: '#e23a94', label: '#ff86c4' },
-};
-
 const sum = (values: number[] = []) => values.reduce((a, b) => a + b, 0);
 
 /** Points by kind; the points of spirit cards count as `spirit`, wherever they were earned. */
@@ -46,6 +36,13 @@ export function pointsByKind({ items, cards }: ScoreReading) {
 }
 
 export const totalOf = (reading: ScoreReading) => sum(Object.values(pointsByKind(reading)).flat());
+
+/** Points of every kind this side of the board has, in the order of the rules. */
+export function pointRows(reading: ScoreReading): [string, number][] {
+    const points = pointsByKind(reading);
+    return ['tree', 'mountain', 'field', 'building', reading.side === 'B' ? 'island' : 'river', 'card', ...(points.spirit ? ['spirit'] : [])]
+        .map(kind => [kind, sum(points[kind])]);
+}
 
 function hull(points: Point[]): Point[] {
     const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -73,8 +70,8 @@ interface Placed {
     cards: (CardReading & { size: number })[];
 }
 
-/** Every score written where it was earned, plus the sum below, as an SVG to lay over the photo. */
-function render(reading: ScoreReading, placed: Placed, labels: Record<string, string>, bare: boolean) {
+/** Every score written where it was earned, as an SVG to lay over the photo. */
+function render(reading: ScoreReading, placed: Placed) {
     const { unit, cells, cards, w, h } = placed;
     const seen = cards.filter(card => !card.out);
     const corners = cells.flatMap(cell => cell.hex);
@@ -89,13 +86,13 @@ function render(reading: ScoreReading, placed: Placed, labels: Record<string, st
     const x1 = Math.min(w, Math.max(...xs) + margin);
     const y1 = Math.min(h, Math.max(...ys) + margin);
     const k = WIDTH / (x1 - x0);
-    const H = (y1 - y0) * k;
+    const H = Math.round((y1 - y0) * k);
     const U = unit * k;
     const at = (p: Point): Point => [(p[0] - x0) * k, (p[1] - y0) * k];
     const list = (points: Point[]) => points.map(p => at(p).map(v => v.toFixed(1)).join()).join(' ');
     const top = (cell: number) => at(cells[cell].top);
 
-    let doubts = 0; // one question for one doubt; the panel counts them
+    let doubts = 0; // one question for one doubt
     const question = (x: number, y: number, r: number) => {
         doubts++;
         return `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${WARN}" stroke="${WHITE}" stroke-width="${r * 0.18}"/>${text(x, y + r * 0.04, '?', r * 1.5, WHITE)}</g>`;
@@ -108,8 +105,8 @@ function render(reading: ScoreReading, placed: Placed, labels: Record<string, st
         y = Math.max(y, r * 1.4);
         const written = String(value);
         const size = written.startsWith('+') ? 1.02 : written.length > 1 ? 1.15 : 1.4;
-        const fill = kind ? COLORS[kind].fill : '#7d8492';
-        const mark = `<g filter="url(#drop)"><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${WHITE}" stroke-width="${r * 0.1}"/>${text(x, y + r * 0.03, written, r * size, kind === 'field' ? '#3a2600' : WHITE)}</g>`;
+        const fill = kind ? KINDS[kind].fill : '#7d8492';
+        const mark = `<g filter="url(#drop)"><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${WHITE}" stroke-width="${r * 0.1}"/>${text(x, y + r * 0.03, written, r * size, (kind && KINDS[kind].ink) || WHITE)}</g>`;
         return sure ? mark : mark + question(x + r * 0.85, y - r * 0.85, r * 0.5);
     };
     const lines = (pairs: [Point, Point][], color: string, width = 0.05) => {
@@ -158,16 +155,16 @@ function render(reading: ScoreReading, placed: Placed, labels: Record<string, st
             // Earned nothing, but not certain: only the question.
             if (!sure) high.push(question(x + U * 0.22, y + U * 0.2, R * 0.62));
         } else if (kind === 'island') {
-            if (islands > 1) low.push(lines(shore(group), COLORS.island.fill, 0.045));
+            if (islands > 1) low.push(lines(shore(group), KINDS.island.fill, 0.045));
             high.push(badge(...roomIn(group), points, kind, R));
         } else if (kind === 'spirit') {
             const left = group.map(top).sort((a, b) => a[0] - b[0])[0];
-            low.push(lines(joined(group), COLORS.spirit.fill));
+            low.push(lines(joined(group), KINDS.spirit.fill));
             high.push(badge(left[0] - U * 0.3, left[1] - U * 0.2, `+${points}`, kind, R));
         } else if (group.length > 1) {
             const pairs = kind === 'river'
                 ? group.slice(1).map((cell, n) => [top(group[n]), top(cell)] as [Point, Point]) : joined(group);
-            low.push(lines(pairs, COLORS[kind].fill));
+            low.push(lines(pairs, KINDS[kind].fill));
             const [a, b] = pairs[pairs.length >> 1];
             high.push(badge((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, points, kind, R, sure));
         } else high.push(badge(x + U * 0.22, y + U * 0.2, points, kind, R, sure));
@@ -186,39 +183,16 @@ function render(reading: ScoreReading, placed: Placed, labels: Record<string, st
             Math.max(size * 0.4, WIDTH * 0.025), card.sure));
     }
 
-    // Two rows of numbers beside the total: large enough on a phone held upright.
-    const points = pointsByKind(reading);
-    const order = ['tree', 'mountain', 'field', 'building', reading.side === 'B' ? 'island' : 'river', 'card', ...(points.spirit ? ['spirit'] : [])];
-    const left = 480;
-    const perRow = Math.ceil(order.length / 2);
-    const column = (WIDTH - left - 20) / perRow;
-    const chip = (kind: string, i: number) => {
-        const x = left + (i % perRow + 0.5) * column;
-        const y = H + 30 + (i >= perRow ? 200 : 0);
-        const value = sum(points[kind]);
-        const { fill, label } = COLORS[kind];
-        return `<g opacity="${value ? 1 : 0.5}">${text(x, y + 55, value, 100, WHITE)}<text x="${x}" y="${y + 140}" font-size="54" font-weight="700" fill="${label ?? fill}" text-anchor="middle" dominant-baseline="central">${labels[kind]}</text></g>`;
-    };
-    const height = Math.round(H + (bare ? 0 : PANEL));
-    const cx = left / 2;
-    const panel = bare ? '' : `<rect y="${H}" width="${WIDTH}" height="${PANEL + 1}" fill="#141a28"/>${text(cx, H + (doubts ? 170 : 215), totalOf(reading), 230, WHITE)}${doubts
-        ? `<circle cx="${cx - 170}" cy="${H + 350}" r="32" fill="${WARN}"/>${text(cx - 170, H + 352, '?', 48, WHITE)}<text x="${cx - 122}" y="${H + 352}" font-size="54" font-weight="700" fill="#ffb457" dominant-baseline="central">${labels.check.replace('{n}', String(doubts))}</text>` : ''}${order.map(chip).join('')}`;
     const clear = `<g stroke-width="${U * 0.2}"><polygon points="${list(hull(board))}"/></g>${seen.map(card => `<polygon points="${list(card.quad)}" stroke-width="${U * 0.1}"/>`).join('')}`;
-    const svg = svgOf(height, `
+    const svg = svgOf(H, `
 <defs><filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="${U * 0.025}" stdDeviation="${U * 0.03}" flood-opacity=".55"/></filter><filter id="soft"><feGaussianBlur stdDeviation="${U * 0.16}"/></filter>
 <mask id="out"><rect width="${WIDTH}" height="${H}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft)">${clear}</g></mask></defs>
-<rect width="${WIDTH}" height="${H}" fill="#0b1020" fill-opacity=".62" mask="url(#out)"/>${low.join('')}${high.join('')}${panel}`);
-    return { svg, height, doubts, photo: [-x0 * k, -y0 * k, w * k, h * k] as const };
+<rect width="${WIDTH}" height="${H}" fill="#0b1020" fill-opacity=".62" mask="url(#out)"/>${low.join('')}${high.join('')}`);
+    return { svg, height: H, doubts, photo: [-x0 * k, -y0 * k, w * k, h * k] as const };
 }
 
-/**
- * Draws the scores on the photo. `tops`: where the top face of every cell was seen, if known.
- * `bare`: only the marks, without the sum.
- */
-export async function drawScores(
-    photo: HTMLCanvasElement, hexes: Point[][], tops: Point[] | null, reading: ScoreReading,
-    labels: Record<string, string>, bare = false,
-) {
+/** Draws the scores on the photo. `tops`: where the top face of every cell was seen, if known. */
+export async function drawScores(photo: HTMLCanvasElement, hexes: Point[][], tops: Point[] | null, reading: ScoreReading) {
     const { width: w, height: h } = photo;
     const px = (p: Point): Point => [p[0] * w, p[1] * h];
     const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -233,7 +207,7 @@ export async function drawScores(
         cards: reading.cards.map(card => ({
             ...card, quad: card.quad.map(px), mid: px(card.mid), size: far(px(card.mid), px(card.down)),
         })),
-    }, labels, bare);
+    });
 
     return { canvas: await layOver(photo, svg, height, place), doubts };
 }

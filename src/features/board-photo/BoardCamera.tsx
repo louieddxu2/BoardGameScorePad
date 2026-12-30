@@ -6,7 +6,7 @@ import { useBoardPhotoTranslation, type BoardPhotoMessage } from '../../i18n/boa
 import { ABOVE, goodEnough, hintFor, tileHint, type CameraHint, type FirstPhoto } from './angles';
 import type { GridReading, LiveReading, PhotoReader, Pose, ReaderWorker } from './photoReader';
 import { READER_BYTES } from './readerFiles';
-import { grab, openPhoto, preview, toShot, type Shot } from './shots';
+import { grab, openPhoto, poseOf, preview, toShot, type Shot } from './shots';
 
 interface Props {
     reader: PhotoReader;
@@ -42,7 +42,7 @@ function drawGrid(canvas: HTMLCanvasElement | null, width: number, height: numbe
     }
 }
 
-/** Camera for one player's board: follows the grid, says how to hold the phone and takes the photo when it is good. */
+/** Camera for one player's board: follows the grid and says how to hold the phone. The second photo is taken by itself when it is good. */
 export default function BoardCamera({ reader, playerName, single, onFirst, onDone, onClose }: Props) {
     const t = useBoardPhotoTranslation();
     const video = useRef<HTMLVideoElement>(null);
@@ -166,13 +166,14 @@ export default function BoardCamera({ reader, playerName, single, onFirst, onDon
                     const live = (await eye.ask('frame', {}, frame)).data as LiveReading;
                     if (!alive || over.current) return;
                     if (aim.current.round !== now) continue;
-                    const place = live.pose && live.side ? { pose: [live.side, live.pose, live.tiles] as Pose, tilt: live.tilt } : undefined;
+                    const pose = poseOf(live);
+                    const place = pose && { pose, tilt: live.tilt };
                     seen.current = place;
                     const known = !first.current || first.current.found !== undefined;
                     const good = known && !!place && (single ? live.take : goodEnough(live, first.current));
                     drawGrid(grid.current, frame.width, frame.height, live, good);
                     advise(live);
-                    if (good && place) latest.current.add(toShot(full, { ...place, width: frame.width }), place);
+                    if (good && place && first.current) latest.current.add(toShot(full, { ...place, width: frame.width }), place);
                 } catch {
                     await pause(300);
                 }

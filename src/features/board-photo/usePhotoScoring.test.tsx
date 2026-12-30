@@ -3,19 +3,25 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TEMPLATES } from '../../data/templates';
 import { LanguageProvider } from '../../i18n';
-import type { GameSession, Player } from '../../types';
+import type { GameSession, PhotoScores, Player } from '../../types';
 import { calculateScoreSession } from '../../utils/sessionScoring';
 import { createPlayerSessionCapabilities, hostSessionCapabilities, type SessionCapabilities } from '../multiplayer/sessionCapabilities';
 import type { BoardResult } from './readBoard';
+import './PhotoScoreSheet'; // loaded beforehand: the first lazy import is slow here
 import { usePhotoScoring } from './usePhotoScoring';
 
 const mocks = vi.hoisted(() => ({
     confirm: vi.fn(), showToast: vi.fn(), readBoard: vi.fn(), save: vi.fn(), close: vi.fn(),
+    kept: [] as PhotoScores[],
     readerReady: Promise.resolve() as Promise<void>,
 }));
 vi.mock('../../hooks/useConfirm', () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
-vi.mock('../../services/imageService', () => ({ imageService: { saveImage: mocks.save } }));
+vi.mock('../../services/imageService', () => ({ imageService: {
+    saveImage: mocks.save, getImage: async () => undefined,
+    setPhotoScores: async (scores: PhotoScores) => { mocks.kept.push(scores); },
+    getPhotoScores: async (_: string, playerId: string) => mocks.kept.filter(scores => scores.playerId === playerId).pop(),
+} }));
 vi.mock('../../utils/imageProcessing', () => ({ compressAndResizeImage: async (blob: Blob) => blob }));
 vi.mock('./shots', () => ({ toPhoto: async (canvas: { name: string }) => canvas.name }));
 vi.mock('./readBoard', () => ({ readBoard: mocks.readBoard }));
@@ -39,7 +45,7 @@ const seat = (id: string, more: Partial<Player> = {}): Player => ({ id, name: id
 const game = (...players: Player[]) =>
     ({ id: 's', templateId: template.id, name: '', startTime: 0, status: 'active', players, photos: ['old'] }) as unknown as GameSession;
 const result = (points: number, doubts = 0): BoardResult => ({
-    doubts, pictures: [{ name: 'result' } as unknown as HTMLCanvasElement],
+    doubts, points: [['tree', points], ['mountain', 0]], pictures: [{ name: 'result' } as unknown as HTMLCanvasElement],
     reading: { side: 'A', near: [], cells: [], cards: [], items: [{ kind: 'tree', cells: [0], points }] },
 });
 
@@ -49,12 +55,12 @@ function Table({ start, capabilities }: { start: GameSession; capabilities: Sess
     const [session, setSession] = useState(start);
     current = session;
     const photo = usePhotoScoring({
-        session, template, capabilities, onTaken: () => undefined,
+        session, template, capabilities, onTaken: () => undefined, onView: () => undefined,
         onUpdate: (next, mediaOnly) => { updates.push(!!mediaOnly); setSession(calculateScoreSession(next, template)); },
     });
     return <>
         {session.players.map(player => <div key={player.id}>
-            <button disabled={!photo.start} onClick={() => photo.start?.(player.id)}>{`score ${player.id}`}</button>
+            <button disabled={!photo.open} onClick={() => photo.open?.(player.id)}>{`score ${player.id}`}</button>
             <span data-testid={player.id}>{`${photo.reading.has(player.id) ? 'reading' : player.totalScore} ${photo.capabilities.canEditTotal(player.id)
                 && photo.capabilities.canEditScore(player.id, template.columns[0]) ? 'open' : 'locked'}`}</span>
         </div>)}
@@ -64,11 +70,13 @@ function Table({ start, capabilities }: { start: GameSession; capabilities: Sess
 const show = (start: GameSession, capabilities = hostSessionCapabilities) =>
     render(<LanguageProvider><Table start={start} capabilities={capabilities} /></LanguageProvider>);
 const press = async (name: string) => act(async () => { fireEvent.click(await screen.findByText(name)); });
-const photograph = async (id: string) => { await press(`score ${id}`); await press('take'); await press('done'); };
+const openCamera = async (id: string) => { await press(`score ${id}`); await press('Take photo'); };
+const photograph = async (id: string) => { await openCamera(id); await press('take'); await press('done'); };
 
 beforeEach(() => {
     vi.stubGlobal('Worker', class {});
     updates = [];
+    mocks.kept.length = 0;
     Object.values(mocks).forEach(mock => { if (vi.isMockFunction(mock)) mock.mockReset(); });
     let count = 0;
     mocks.save.mockImplementation(async (blob: unknown) => ({ id: `${blob} #${++count}` }));
@@ -91,6 +99,26 @@ describe('scoring from photos', () => {
         await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('7 open'));
         expect(current.photos).toEqual(['old', 'photo of a #1', 'result #2']);
         expect(mocks.showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning', message: expect.stringContaining('7') }));
+    });
+
+    it('shows the points of the last photo to that player only', async () => {
+        let finish!: (value: BoardResult) => void;
+        mocks.readBoard.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+        show(game(seat('a'), seat('b')));
+        await photograph('a');
+        await waitFor(() => expect(current.photos).toHaveLength(2));
+        await act(async () => finish(result(7, 2)));
+        await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('7 open'));
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(mocks.kept).toEqual([{ playerId: 'a', pictures: ['result #2'], points: [['tree', 7], ['mountain', 0]], doubts: 2 }]);
+
+        await press('score a');
+        expect(await screen.findByText('Take a new photo')).toBeTruthy();
+        expect(screen.getByRole('dialog').textContent).toContain('7');
+        expect(screen.getByRole('dialog').textContent).toContain('2 uncertain');
+        await press('score b');
+        expect(await screen.findByText('Take photo')).toBeTruthy();
+        expect(screen.queryByText('Take a new photo')).toBeNull();
     });
 
     it('takes the next player\'s photo while the first is still being read, one after the other', async () => {
@@ -122,7 +150,7 @@ describe('scoring from photos', () => {
     it('forgets the photo when the player leaves the camera', async () => {
         mocks.readBoard.mockImplementation(async (_: unknown, __: unknown, second: Promise<unknown>) => { await second; return result(7); });
         show(game(seat('a')));
-        await press('score a');
+        await openCamera('a');
         await press('take');
         await press('leave');
         expect(screen.getByTestId('a').textContent).toBe('0 open');
@@ -133,7 +161,7 @@ describe('scoring from photos', () => {
     it('asks before replacing scores', async () => {
         mocks.confirm.mockResolvedValue(false);
         show(game(seat('a', { bonusScore: 5, totalScore: 5 })));
-        await press('score a');
+        await openCamera('a');
         expect(mocks.confirm).toHaveBeenCalledOnce();
         expect(screen.queryByTestId('camera')).toBeNull();
     });

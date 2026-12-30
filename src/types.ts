@@ -168,6 +168,18 @@ export interface LocalImage {
   isSynced?: boolean;  // Whether it has been uploaded
   contentId?: string; // Revision of the actual photo blob, not a display transform
   rotationSource?: { blob: Blob; quarterTurns: 1 | 2 | 3 }; // Avoid cumulative JPEG loss while rotating
+  photoScores?: PhotoScores; // Only on the first result picture of a photo the scores were read from
+}
+
+/** What was read from the photo of one player's board. Stays on this device, with its picture. */
+export interface PhotoScores {
+  playerId: string;
+  /** Every result picture, this one first. */
+  pictures: string[];
+  /** Points by kind of score; null: not counted. */
+  points: [string, number | null][];
+  /** Places marked with a question. */
+  doubts: number;
 }
 
 export interface OfflineBackupIssue {

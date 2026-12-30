@@ -88,9 +88,13 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
     const player = session.players[multiplayerPreviewIndex];
     return player ? createPlayerSessionCapabilities(player.id) : hostSessionCapabilities;
   }, [props.multiplayerCapabilities, session.players, multiplayerPreviewIndex]);
+  const viewPhoto = (photoId: string) => sessionState.setUiState(p => ({
+    ...p, isPhotoGalleryOpen: true, galleryParams: { mode: 'default', initialPhotoId: photoId, entryMode: 'direct-lightbox' },
+  }));
   const photoScoring = usePhotoScoring({
     session, template, capabilities: ownCapabilities,
     onUpdate: (next, mediaOnly) => handleSessionUpdate(next, mediaOnly),
+    onView: viewPhoto,
     onTaken: playerId => {
       // On to the next player's total, where the next photo starts; closed after the last one.
       const next = session.players[session.players.findIndex(player => player.id === playerId) + 1];
@@ -558,21 +562,13 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         canEditPlayers={capabilities.canEditPlayers}
         mediaOnlyTools={capabilities.role === 'player'}
         onToolboxInputFocusChange={setIsToolboxInputFocused}
-        onPhotoScore={photoScoring.start}
+        onPhotoScore={photoScoring.open}
         readingPlayerIds={photoScoring.reading}
         toolboxTopContent={session.photos?.length ? (
           <HistoryPhotoStrip
             photoIds={session.photos}
             photoContentIds={session.photoContentIds}
-            onPhotoClick={(photoId) => setUiState(p => ({
-              ...p,
-              isPhotoGalleryOpen: true,
-              galleryParams: {
-                mode: 'default',
-                initialPhotoId: photoId,
-                entryMode: 'direct-lightbox',
-              },
-            }))}
+            onPhotoClick={viewPhoto}
           />
         ) : undefined}
       />

@@ -1,6 +1,6 @@
 
 import { db } from '../db';
-import { LocalImage } from '../types';
+import { LocalImage, PhotoScores } from '../types';
 import { generateId } from '../utils/idGenerator';
 
 export class ImageService {
@@ -43,6 +43,17 @@ export class ImageService {
      */
     async getImagesByRelatedId(relatedId: string): Promise<LocalImage[]> {
         return await db.images.where('relatedId').equals(relatedId).toArray();
+    }
+
+    /** Keep what was read from a photo with its result picture. */
+    async setPhotoScores(scores: PhotoScores): Promise<void> {
+        await db.images.update(scores.pictures[0], { photoScores: scores });
+    }
+
+    /** The newest result of one player's photos in this game. */
+    async getPhotoScores(sessionId: string, playerId: string): Promise<PhotoScores | undefined> {
+        const images = (await this.getImagesByRelatedId(sessionId)).filter(image => image.photoScores?.playerId === playerId);
+        return images.sort((a, b) => b.createdAt - a.createdAt)[0]?.photoScores;
     }
 
     /**
