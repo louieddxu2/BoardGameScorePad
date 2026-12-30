@@ -3,7 +3,8 @@ The grid comes from straight edges only: no artwork, no game. Terrain and tokens
 with a small table of how often each colour occurs on each terrain (no pictures)."""
 import json
 import cv2 as cv, numpy as np
-F=.75                     # usual phone focal length over the long side
+F=LENS=.75                # usual phone focal length over the long side
+LONG=(1.5,3.); FEW=7      # longer ones, tried when fewer tiles than this are found
 W=1280
 def fit(im):
     f=W/max(im.shape[:2]); return cv.resize(im,None,fx=f,fy=f,interpolation=cv.INTER_AREA if f<1 else cv.INTER_CUBIC)
@@ -16,9 +17,9 @@ def segments(im):
     s=np.vstack(out); return s[np.hypot(s[:,2]-s[:,0],s[:,3]-s[:,1])>14]
 def rot(v):
     return cv.Rodrigues(np.array([v[0],v[1],0.]))[0]
-def rectify(v,w,h,f=F):
+def rectify(v,w,h):
     """Homography that turns the picture into one taken from straight above, up to scale."""
-    k=f*max(w,h); K=np.array([[k,0,w/2],[0,k,h/2],[0,0,1.]]); return K@rot(v)@np.linalg.inv(K)
+    k=F*max(w,h); K=np.array([[k,0,w/2],[0,k,h/2],[0,0,1.]]); return K@rot(v)@np.linalg.inv(K)
 def proj(H,p):
     q=np.c_[p,np.ones(len(p))]@H.T; return q[:,:2]/q[:,2:]
 def order(S,v,w,h):
@@ -347,7 +348,7 @@ def disc(p,reach=.3,taken=()):
         s=np.minimum(o[2],25)*.6+np.minimum(o[NS//2],40)*.4-1.3*v; i=int(s.argmax())
         if best is None or s[i]>best[0]: best=(float(s[i]),((GX[i]-n)/Q,(GY[i]-n)/Q),r,m[i])
     return best
-WHOLE=8.; SURE=12.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
+WHOLE=8.; SURE=15.; _a=np.arange(48)*2*np.pi/48; _p=np.arange(-.03,.031,.01); _c=np.stack(np.meshgrid(_p,_p),-1).reshape(-1,1,1,2); _r=np.array([.26,.27,.28,.29,.30,.31])[:,None]+[-.075,-.055,-.035,.025,.045]; _u=_c+(_r.ravel()[None,:,None,None]*np.stack([np.cos(_a),np.sin(_a)],-1))
 def whole(im,Hi,c,turn,at):
     """Whether a token lies here, a disc of the size it must have on this tile: all the way round, the band inside its edge has one colour and what follows outside has another.
     Printed icons are smaller, and what a circle of this size meets there is icon, icon and ground."""
@@ -459,7 +460,13 @@ def known(im,A):
     H=np.linalg.inv(A); h,w=im.shape[:2]; H=H/(H[2]@[w/2,h/2,1]); S=segments(im); q,g,wt=points(S,H); return dict(H=H,p=1.,o=np.zeros(2),q=q,g=g,wt=wt,S=S,v=(0,0))
 def read(im,view=None,tiles=None):
     """Every tile: place in the grid, terrain of its six sides, its token, and where that is in the photo (shares of its size)."""
+    global F
     f=W/max(im.shape[:2]); im=fit(im); h,w=im.shape[:2]; b,T=find(im); A,Hi,g=cells(im,b,T) if len(T)>3 else ([],0,0)
+    if len(A)<FEW:      # perhaps the lens is a longer one: with few tiles the view cannot be corrected from their sides
+        for F in LONG:
+            b2,T=find(im); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
+            if len(Z[0])>len(A): b=b2; A,Hi,g=Z
+        F=LENS
     if view is not None and len(A)<len(tiles or ()):      # the preview saw more
         b2,T=find(im,known(im,np.diag([f,f,1.])@view),tiles); Z=cells(im,b2,T) if len(T)>3 else ([],0,0)
         if len(Z[0])>len(A): b=b2; A,Hi,g=Z
@@ -467,7 +474,7 @@ def read(im,view=None,tiles=None):
     b,at,turn=exact(b,[a[1] for a in A],w,h,im); on={a[0] for a in A}
     def bare(a,c): f=[s for s,q in enumerate(near(a[0])) if q not in on]; return len(f)>1 and np.mean(place(b['q'],b['g'],b['wt'],c,1.)[1][f])<.06      # a gap may have borrowed edges before the outlines were exact
     k=[i for i,(a,c) in enumerate(zip(A,at)) if not bare(a,c)]; A,at,turn=[A[i] for i in k],at[k],turn[k]; Hi=np.linalg.inv(b['H']); A=[(a[0],c,*a[2:5],patch(im,Hi,c,1.,turn=t)) for a,c,t in zip(A,at,turn)]; axes=[turned(t) for t in turn]
-    D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if E[i]>(WHOLE if d[0]>TOKEN else SURE)}; good={i:D[i][0]-TOKEN>2.5 for i in put}
+    D=[disc(a[5]) for a in A]; E=[whole(im,Hi,at[i],turn[i],d[1]) if d[0]>TOKEN-2.5 else 0 for i,d in enumerate(D)]; put={i:at[i]+axes[i]@d[1] for i,d in enumerate(D) if E[i]>(WHOLE if d[0]>TOKEN else SURE-d[0])}; good={i:D[i][0]-TOKEN>2.5 for i in put}
     def missed(look,reach):
         """Looks again on the tiles without a token; a token belongs to the tile it lies nearest to."""
         for i in range(len(A)):
