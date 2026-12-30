@@ -211,20 +211,31 @@ def misfit(c,V,g,G):
     if k=='l': x=c*[s,q,q]+[0,a,b]
     else: x=cv.cvtColor(np.clip(cv.cvtColor(c[None].astype(np.float32),cv.COLOR_LAB2BGR)*np.float32([s*b,s,s*a]),0,1),cv.COLOR_BGR2LAB)[0]*[1,q,q]
     d=(((x[:,None,None]-G)**2/(N+OWN[:,None]+.3*np.diag(SHIFT))).sum(-1)+COST).min(2); return np.minimum(np.minimum(d,30)-4*np.maximum(V-V.max(1,keepdims=True),-3),30).min(1).mean()
-def lamp(X,Z,c=(),V=()):
+def lamp(X,Z,c=(),V=(),J=0):
     """X: rim pixels of all tiles, Z: votes of their print, c and V: colours and drawings of the tokens -> the one light under which tiles and tokens look most as they should,
     and what the tiles would be under the other lights that are nearly as good."""
     X=X.astype(np.float32)/255; G=glared(KINDS[0]); seen={}
     def tries(L,pick):
         x=X[:,pick]; l=cv.cvtColor(x.reshape(1,-1,3),cv.COLOR_BGR2LAB).reshape(x.shape); at=PLACE[pick]; out=[]
         for g in L:
-            v=MODEL[:,at+under_lamp(x,l,g)].reshape(5,len(x),6,-1).mean(-1).transpose(1,2,0); out.append((decide(v+ANCHOR*Z)[1].mean()-(KNOWN*misfit(c,V,g,G) if len(c) else 0),g,v))
+            v=MODEL[:,at+under_lamp(x,l,g)].reshape(5,len(x),6,-1).mean(-1).transpose(1,2,0); out.append((decide(v+ANCHOR*Z,J)[1].mean()-(KNOWN*misfit(c,V,g,G) if len(c) else 0),g,v))
         return out
     A=tries(LAMPS,PICK[0]); best=lambda q: max(q,key=lambda t:t[0]); a,b=best(A[:180]),best(A[180:]); top=max(a[0],b[0])
-    return best(tries(finer(a[1])+finer(b[1]),PICK[1]))[1],np.stack([decide(v+WEIGHT*Z)[0] for s,g,v in A if s>=top-CLOSEBY])
-def decide(v):
-    """v: cells x sides x terrains -> best arrangement, how well it fits, how far ahead of the next."""
-    s=v[:,np.arange(6)[None],HYP].sum(2)-np.r_[np.zeros(5),np.full(60,.5)]; o=np.sort(s,1)[:,::-1]; return HYP[s.argmax(1)],o[:,0]/6,o[:,0]-o[:,1]
+    return best(tries(finer(a[1])+finer(b[1]),PICK[1]))[1],np.stack([decide(v+WEIGHT*Z,J)[0] for s,g,v in A if s>=top-CLOSEBY])
+# ---- the dividing line: a walk along the rim meets a change of colour at two opposite corners. Which terrains they are does not matter, nor does the light
+BITS=5; _d=(R@DIR.T); _s=_d.argmax(-1); _r=_d.max(-1); _t=np.take_along_axis(R@TAN.T,_s[...,None],2)[...,0]/np.maximum(_r,.01); EDGE=(_r>.4)&(_r<.47); BIT=(_s*BITS+np.clip(((_t/.577+1)/2*BITS).astype(int),0,BITS-1))[EDGE]; BITN=np.bincount(BIT,minlength=6*BITS); LINE=5
+def across(p,hidden):
+    """What speaks against each arrangement of HYP because its dividing line is not where the rim changes most."""
+    l=np.log(cv.GaussianBlur(p.astype(np.float32),(0,0),.8)[EDGE]+8); l=np.c_[l.mean(1)*.5,l[:,2]-l[:,1],l[:,1]-l[:,0]]; m=~hidden[EDGE]; n=np.bincount(BIT[m],minlength=6*BITS); q=np.stack([np.bincount(BIT[m],l[m,c],6*BITS) for c in range(3)],1)/np.maximum(n,1)[:,None]; w=np.where(n>.3*BITN,n/BITN,0)
+    def left(s): W=max(w[s].sum(),1e-6); return ((q[s]-(q[s]*w[s,None]).sum(0)/W)**2*w[s,None]).sum()
+    al=np.arange(6*BITS); T=left(al)+1e-6; e=np.zeros(3)
+    for c in range(3):
+        a=(al//BITS-c)%6<3
+        if min(w[a].sum(),w[~a].sum())>.8: e[c]=1-(left(a)+left(~a))/T
+    return np.r_[np.zeros(5),np.tile(LINE*(e.max()-e),20)]
+def decide(v,J=0):
+    """v: cells x sides x terrains, J: what speaks against each arrangement -> best arrangement, how well it fits, how far ahead of the next."""
+    s=v[:,np.arange(6)[None],HYP].sum(2)-np.r_[np.zeros(5),np.full(60,.5)]-J; o=np.sort(s,1)[:,::-1]; return HYP[s.argmax(1)],o[:,0]/6,o[:,0]-o[:,1]
 def terrain(L,g,placed=False,step=1):
     """Votes of the six sides, wherever on the rim the colours lie: this only asks whether something is a tile at all."""
     W=WHO[:,::step]; k=colour(L[:,::step],g); return np.einsum('sp,tnp->nst',W/W.sum(1)[:,None],HUES[:,k])
@@ -256,13 +267,13 @@ def under(tokens):
     h=np.zeros((NP,NP),bool)
     for t in tokens: h|=np.hypot(R[...,0]-t[0],R[...,1]-t[1])<.36
     return h
-def land(p,g,hidden,z):
-    """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print."""
+def land(p,g,hidden,z,j=0):
+    """Terrain of a tile without what is hidden, and how far it is ahead of the next. z: votes of its print, j: what the dividing line says."""
     w=WHO*~hidden[RING]; seen=w.sum(1); x=p[RING].astype(np.float32)/255
     def votes(h):      # a tile may lie under a white glare of its own
         y=((x-h)/(1-h)).clip(0,1); return np.einsum('sp,tp->st',w/np.maximum(seen,.05)[:,None],MODEL[:,PLACE+under_lamp(y,cv.cvtColor(y[None],cv.COLOR_BGR2LAB)[0],g)])*np.minimum(1,seen/.4)[:,None]
     add=lambda q: q[np.arange(6)[None],HYP].sum(1)
-    s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]; near=s>s.max()-CLOSE
+    s=np.max([add(votes(h))-HAZE*h for h in (0,.1,.2,.35)],0)-np.r_[np.zeros(5),np.full(60,.5)]-j; near=s>s.max()-CLOSE
     if near.sum()>1: s=np.where(near,s+WEIGHT*add(z),-99)
     o=np.sort(s)[::-1]; return HYP[s.argmax()],float(min(9,o[0]-o[1]))
 def key(l): k=((l+[0,75,75])/[4.6,5,5]).astype(int).clip(0,[21,29,29]); return (k[...,0]*30+k[...,1])*30+k[...,2]
@@ -411,9 +422,9 @@ def read(im,view=None,tiles=None):
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
     on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
-    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*coins)
+    U=[under([t-c for t in put.values() if np.hypot(*(t-c))<1.1]) for c in at]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
     for i,(n,c,s,v,m,p) in enumerate(A):
-        s,m=land(p,g,U[i],Z[i])
+        s,m=land(p,g,U[i],Z[i],J[i])
         q=proj(Hi,np.vstack([c+HEX*b['p'],c[None],(c+np.array(D[i][1])*b['p'])[None]]))/[w,h]; k=K.get(i)
         out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(m<.6 or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and D[i][0]>TOKEN-2.5)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return dict(found=len(out)>=4,tiles=out)
