@@ -1,4 +1,6 @@
 import type { Point } from '../pictureParts';
+import { coloursOf, PER_NEIGHBOUR, rulesOf, WHISPER } from './crescendo';
+import type { Modules } from './modules';
 
 /** The rules of Harmonies: what everything on a player's board earns. */
 
@@ -18,11 +20,16 @@ export interface Cell {
     doubt: boolean;
     /** What it might be, the likeliest first: `.`, or colour and height such as `G3`. */
     more?: string[];
+    /** A sanctuary, finished (four high) or begun, from the top down. It is no landscape: only its top counts, for its neighbours. */
+    stack?: string;
+    /** A whisper cube: 1 by itself, 2 beside another cube. */
+    whisper?: number;
+    whisperDoubt?: boolean;
 }
 
 /** The reader knows no rules. A stack it sees that cannot be, such as one of four, gives way to the likeliest that can, and stays uncertain. */
 export function allowedCell(cell: Cell): Cell {
-    if (isAllowed(`${cell.f}${cell.h || ''}`)) return cell;
+    if (cell.stack || isAllowed(`${cell.f}${cell.h || ''}`)) return cell;
     const other = cell.more?.find(isAllowed);
     return other ? { ...cell, f: other[0], h: Number(other[1] ?? 0), doubt: true } : { ...cell, doubt: true };
 }
@@ -48,6 +55,8 @@ export interface BoardReading {
     near: number[][];
     cells: Cell[];
     cards: Card[];
+    /** With the expansion: what of it is in play. */
+    modules?: Modules;
 }
 
 export interface Item {
@@ -73,6 +82,9 @@ export const SPIRITS: Record<string, { colour: Colour; heights?: Record<number, 
     yellow3: { colour: 'Y', from: 1, points: [2, 2, 10] },
 };
 
+/** What a cell counts as in the landscape: a sanctuary is none of it. */
+const landOf = (cells: Cell[]) => cells.map(({ f, stack }) => stack ? '' : f);
+
 function groupsOf(cells: number[], near: number[][]) {
     const left = new Set(cells);
     return cells.flatMap(first => {
@@ -84,15 +96,15 @@ function groupsOf(cells: number[], near: number[][]) {
 }
 
 /** The longest of the shortest ways between two water cells. */
-function riverOf(cells: Cell[], near: number[][]) {
+function riverOf(land: string[], near: number[][]) {
     let best: number[] = [];
-    cells.forEach(({ f }, start) => {
+    land.forEach((f, start) => {
         if (f !== 'B') return;
         const back = new Map<number, number | null>([[start, null]]);
         let last = start;
         for (const i of back.keys()) {
             last = i;
-            for (const j of near[i]) if (cells[j].f === 'B' && !back.has(j)) back.set(j, i);
+            for (const j of near[i]) if (land[j] === 'B' && !back.has(j)) back.set(j, i);
         }
         const way: number[] = [];
         for (let i: number | null = last; i !== null; i = back.get(i)!) way.push(i);
@@ -103,19 +115,28 @@ function riverOf(cells: Cell[], near: number[][]) {
 
 function itemsOf({ side, near, cells }: BoardReading): Item[] {
     const all = cells.map((_, i) => i);
+    const land = landOf(cells);
+    const rules = rulesOf(side);
+    /** On board D, dry ground counts for nothing unless water lies beside it. */
+    const isFertile = (i: number) => !rules.wet || rules.wet.includes(i) || near[i].some(j => land[j] === 'B');
     const items = all.flatMap((i): Item[] => {
-        const { f, h } = cells[i];
+        const { h, stack, whisper } = cells[i];
         const around = near[i].map(j => cells[j].f);
-        if (f === 'G') return [{ kind: 'tree', cells: [i], points: BY_HEIGHT[Math.min(h, 3)] }];
-        if (f === 'S') return [{ kind: 'mountain', cells: [i], points: around.includes('S') ? BY_HEIGHT[Math.min(h, 3)] : 0 }];
-        if (f === 'R') return [{ kind: 'building', cells: [i], points: h === 2 && new Set(around.filter(c => c !== '.')).size >= 3 ? 5 : 0 }];
-        return [];
+        const own: Item[] = whisper ? [{ kind: 'whisper', cells: [i], points: WHISPER[whisper] }] : [];
+        const colours = stack && coloursOf(stack);
+        if (colours) own.push({ kind: 'sanctuary', cells: [i], points: PER_NEIGHBOUR * around.filter(c => colours.includes(c)).length });
+        if (land[i] === 'G') own.push({ kind: 'tree', cells: [i], points: isFertile(i) ? rules.tree[Math.min(h, 3)] : 0 });
+        if (land[i] === 'S') own.push({ kind: 'mountain', cells: [i], points: near[i].some(j => land[j] === 'S') ? BY_HEIGHT[Math.min(h, 3)] : 0 });
+        if (land[i] === 'R') own.push({ kind: 'building', cells: [i], points: h === 2 && new Set(around.filter(c => c !== EMPTY)).size >= rules.around ? rules.building : 0 });
+        return own;
     });
-    for (const group of groupsOf(all.filter(i => cells[i].f === 'Y'), near)) items.push({ kind: 'field', cells: group, points: group.length > 1 ? 5 : 0 });
-    if (side === 'B') {
-        return [...items, ...groupsOf(all.filter(i => cells[i].f !== 'B'), near).map(group => ({ kind: 'island', cells: group, points: 5 }))];
+    for (const group of groupsOf(all.filter(i => land[i] === 'Y'), near)) {
+        items.push({ kind: 'field', cells: group, points: group.length > 1 && group.some(isFertile) ? rules.field : 0 });
     }
-    const way = riverOf(cells, near);
+    if (side === 'B') {
+        return [...items, ...groupsOf(all.filter(i => land[i] !== 'B'), near).map(group => ({ kind: 'island', cells: group, points: 5 }))];
+    }
+    const way = riverOf(land, near);
     return way.length ? [...items, { kind: 'river', cells: way, points: RIVER[way.length] ?? 15 + 4 * (way.length - 6) }] : items;
 }
 
@@ -123,7 +144,7 @@ function itemsOf({ side, near, cells }: BoardReading): Item[] {
 function spiritItems({ name, placed }: Card, { cells, near }: BoardReading): Item[] {
     const rule = SPIRITS[name!];
     if (!placed || !rule) return [];
-    const own = cells.flatMap(({ f, h }, i) => f === rule.colour && (f !== 'R' || h === 2) ? [i] : []);
+    const own = landOf(cells).flatMap((f, i) => f === rule.colour && (f !== 'R' || cells[i].h === 2) ? [i] : []);
     if (rule.heights) return own.flatMap(i => rule.heights![cells[i].h] ? [{ kind: 'spirit', cells: [i], points: rule.heights![cells[i].h] }] : []);
     const { from = 1, points = [] } = rule;
     return groupsOf(own, near).filter(group => group.length >= from)

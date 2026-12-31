@@ -3,9 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TEMPLATES } from '../../data/templates';
 import { LanguageProvider } from '../../i18n';
-import type { GameSession, PhotoScores, Player } from '../../types';
+import type { GameSession, GameTemplate, PhotoScores, Player } from '../../types';
 import { calculateScoreSession } from '../../utils/sessionScoring';
 import { createPlayerSessionCapabilities, hostSessionCapabilities, type SessionCapabilities } from '../multiplayer/sessionCapabilities';
+import { CRESCENDO_BOARD } from './harmonies/crescendoBoard.fixture';
+import { BOARD_MODES } from './harmonies/modules';
 import type { BoardResult } from './harmonies/readBoard';
 import type { Shot } from './shots';
 import './harmonies';
@@ -16,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     confirm: vi.fn(), showToast: vi.fn(), readBoard: vi.fn(), save: vi.fn(), close: vi.fn(), remove: vi.fn(),
     originals: [{ name: 'photo again', src: 'photo', naturalWidth: 400, naturalHeight: 300 }],
     kept: [] as PhotoScores[],
+    addOns: [] as string[][],
     shots: {} as Record<string, unknown>,
     readerReady: Promise.resolve() as Promise<void>,
 }));
@@ -35,7 +38,7 @@ vi.mock('./useOriginals', () => ({ useOriginals: (ids?: string[]) => ids && mock
 vi.mock('./shots', () => ({ toPhoto: async (canvas: { name: string }) => canvas.name }));
 vi.mock('./harmonies/readBoard', () => ({ readBoard: mocks.readBoard }));
 vi.mock('./photoReader', () => ({
-    PhotoReader: class { broken = false; reading = false; ready = mocks.readerReady; close = mocks.close; },
+    PhotoReader: class { constructor(_: string, readonly addOns: string[]) { mocks.addOns.push(addOns); } broken = false; reading = false; ready = mocks.readerReady; close = mocks.close; },
 }));
 vi.mock('./BoardCamera', () => ({
     default: ({ playerName, onFirst, onDone, onClose }: any) => {
@@ -68,12 +71,12 @@ const result = (points: number, doubts = 0, player = 'a'): BoardResult => ({
 
 let current: GameSession;
 let updates: boolean[];
-function Table({ start, capabilities }: { start: GameSession; capabilities: SessionCapabilities }) {
+function Table({ start, capabilities, template: board = template }: { start: GameSession; capabilities: SessionCapabilities; template?: GameTemplate }) {
     const [session, setSession] = useState(start);
     current = session;
     const photo = usePhotoScoring({
-        session, template, capabilities, onTaken: () => undefined, onView: () => undefined,
-        onUpdate: (next, mediaOnly) => { updates.push(!!mediaOnly); setSession(calculateScoreSession(next, template)); },
+        session, template: board, capabilities, onTaken: () => undefined, onView: () => undefined,
+        onUpdate: (next, mediaOnly) => { updates.push(!!mediaOnly); setSession(calculateScoreSession(next, board)); },
     });
     return <>
         {session.players.map(player => <div key={player.id}>
@@ -84,8 +87,8 @@ function Table({ start, capabilities }: { start: GameSession; capabilities: Sess
         {photo.view}
     </>;
 }
-const show = (start: GameSession, capabilities = hostSessionCapabilities) =>
-    render(<LanguageProvider><Table start={start} capabilities={capabilities} /></LanguageProvider>);
+const show = (start: GameSession, capabilities = hostSessionCapabilities, board?: GameTemplate) =>
+    render(<LanguageProvider><Table start={start} capabilities={capabilities} template={board} /></LanguageProvider>);
 const press = async (name: string) => act(async () => { fireEvent.click(await screen.findByText(name)); });
 const openCamera = async (id: string) => { await press(`score ${id}`); await press('Take photo'); };
 const photograph = async (id: string) => { await openCamera(id); await press('take'); await press('done'); };
@@ -94,6 +97,7 @@ beforeEach(() => {
     vi.stubGlobal('Worker', class {});
     updates = [];
     mocks.kept.length = 0;
+    mocks.addOns.length = 0;
     Object.values(mocks).forEach(mock => { if (vi.isMockFunction(mock)) mock.mockReset(); });
     let count = 0;
     mocks.save.mockImplementation(async (blob: unknown) => ({ id: `${blob} #${++count}` }));
@@ -191,6 +195,23 @@ describe('scoring from photos', () => {
         await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('7 open'));
         expect(updates[updates.length - 1]).toBe(false);
         expect(updates[updates.length - 2]).toBe(true);
+    });
+
+    it('loads the expansion only once it is in play, and says when it is not', async () => {
+        const play = (side: string) => ({ ...game(seat('a')), templateId: CRESCENDO_BOARD.id, enabledModeIds: [BOARD_MODES[side]] });
+        mocks.readBoard.mockRejectedValue(Object.assign(new Error('board'), { code: 'board' }));
+        show(play('A'), undefined, CRESCENDO_BOARD);
+        await photograph('a');
+        await waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('turn the expansion on') })));
+        expect(mocks.addOns).toEqual([[]]);
+        cleanup();
+
+        mocks.showToast.mockClear();
+        show(play('D'), undefined, CRESCENDO_BOARD);
+        await photograph('a');
+        await waitFor(() => expect(mocks.showToast).toHaveBeenCalledOnce());
+        expect(mocks.showToast.mock.calls[0][0].message).not.toContain('expansion');
+        expect(mocks.addOns[mocks.addOns.length - 1]).toEqual(['crescendo']);
     });
 
     describe('corrected afterwards', () => {

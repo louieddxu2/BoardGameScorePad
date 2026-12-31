@@ -8,7 +8,7 @@ import { compressAndResizeImage } from '../../utils/imageProcessing';
 import { seatDisplayName } from '../../utils/playerSeats';
 import type { SessionCapabilities } from '../multiplayer/sessionCapabilities';
 import { correctScores } from './correctScores';
-import { hasScores, photoGameOf } from './games';
+import { addOnsOf, hasScores, isExpansionOff, photoGameOf } from './games';
 import type { PhotoGame } from './photoGame';
 import type { GridReading, PhotoReader } from './photoReader';
 import { layOver } from './pictureParts';
@@ -115,8 +115,12 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
             const [{ PhotoReader: Reader }, parts] = await Promise.all([import('./photoReader'), game.load()]);
             if (live.current !== session.id) return;
             clearTimeout(rest.current);
-            if (!reader.current || reader.current.broken) {
-                const fresh = reader.current = new Reader(game.reader);
+            const addOns = addOnsOf(game, template, session.enabledModeIds);
+            const old = reader.current;
+            const isFitting = !!old && !old.broken && old.addOns.join() === addOns.join();
+            if (old && !isFitting) void queue.current.then(() => old.close()); // it may still read an earlier photo
+            if (!isFitting) {
+                const fresh = reader.current = new Reader(game.reader, addOns);
                 fresh.ready.catch(() => {
                     if (reader.current !== fresh) return;
                     reader.current = undefined;
@@ -124,10 +128,16 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
                     showToast({ type: 'error', message: latest.current.t('loadFailed') });
                 });
             }
-            setCamera({ playerId, reader: reader.current, parts });
+            setCamera({ playerId, reader: reader.current!, parts });
         } catch {
             showToast({ type: 'error', message: t('loadFailed') });
         }
+    };
+
+    /** A guest cannot change which modules are in play. */
+    const boardNow = () => {
+        const { session, template, capabilities } = latest.current;
+        return { session, template, isFixed: !capabilities.canManageSession };
     };
 
     const read = (first: Shot, second: Promise<Shot | null>, onGrid: (grid: GridReading) => void) => {
@@ -141,7 +151,7 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
             try {
                 await by.ready;
                 by.reading = true;
-                const { reading, shots } = await parts.read({ reader: by, first, second, onGrid });
+                const { reading, shots } = await parts.read({ reader: by, first, second, onGrid, board: boardNow() });
                 if (!await decided || live.current !== sessionId) return;
                 const drawings = shots.map(({ full }, view) => parts.draw(reading, view, full, latest.current));
                 const points = parts.points(reading, latest.current);
@@ -159,7 +169,7 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
                 }
                 if (live.current !== sessionId) return;
                 const now = latest.current;
-                const filled = parts.fill(reading, now, playerId);
+                const filled = parts.fill(reading, boardNow(), playerId);
                 const next = { ...filled, photos: [...now.session.photos ?? [], ...photos] };
                 // A guest's scores and photos travel separately: the photos stay on this device.
                 if (now.capabilities.role === 'player') await now.onUpdate({ ...now.session, photos: next.photos }, true);
@@ -173,7 +183,8 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
                 });
             } catch (error) {
                 if (await decided && live.current === sessionId) {
-                    const code = (error as { code?: string }).code ?? 'other';
+                    const known = (error as { code?: string }).code ?? 'other';
+                    const code = known === 'board' && isExpansionOff(game!, latest.current.template, latest.current.session.enabledModeIds) ? 'expansion' : known;
                     showToast({ type: 'error', duration: 8000, message: latest.current.t(`failed_${code}` as BoardPhotoMessage, { name: nameOf(playerId) }) });
                 }
             } finally {
@@ -222,7 +233,7 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
             });
             if (live.current !== sessionId) return;
             const now = latest.current;
-            const next = correctScores(parts, now, scores, reading);
+            const next = correctScores(parts, boardNow(), scores, reading);
             const old = new Set(scores.pictures);
             next.photos = [...(now.session.photos ?? []).filter(id => !old.has(id)), ...pictures];
             if (now.capabilities.role === 'player') await now.onUpdate({ ...now.session, photos: next.photos }, true);

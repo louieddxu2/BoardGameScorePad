@@ -51,6 +51,7 @@ export class ReaderWorker {
 
     constructor(
         game: ReaderName,
+        addOns: ReaderName[],
         files: Record<string, ArrayBuffer> | undefined,
         private readonly on: {
             ready: (files: Record<string, ArrayBuffer>) => void;
@@ -60,7 +61,7 @@ export class ReaderWorker {
     ) {
         this.worker.onmessage = ({ data }) => this.receive(data);
         this.worker.onerror = () => this.fail();
-        this.worker.postMessage({ type: 'begin', game, version: READERS[game].version, files }, files ? Object.values(files) : []);
+        this.worker.postMessage({ type: 'begin', game, version: READERS[game].version, addOns: addOns.map(name => ({ name, version: READERS[name].version })), files }, files ? Object.values(files) : []);
     }
 
     private receive(message: any) {
@@ -128,14 +129,15 @@ export class PhotoReader {
     /** Everything there is to load. */
     readonly bytes: number;
 
-    constructor(private readonly game: ReaderName) {
-        this.bytes = RUNTIME_BYTES + READERS[game].bytes;
+    /** `addOns`: folders that add expansions to the game's own reader. */
+    constructor(private readonly game: ReaderName, readonly addOns: ReaderName[] = []) {
+        this.bytes = [game, ...addOns].reduce((sum, name) => sum + READERS[name].bytes, RUNTIME_BYTES);
         let ready!: () => void;
         let failed!: (error: Error) => void;
         this.ready = new Promise((resolve, reject) => { ready = resolve; failed = reject; });
         this.ready.catch(() => undefined);
         this.fail = () => failed(new Error('stopped'));
-        this.main = new ReaderWorker(game, undefined, {
+        this.main = new ReaderWorker(game, addOns, undefined, {
             ready: files => {
                 this.isReady = true;
                 ready();
@@ -151,7 +153,7 @@ export class PhotoReader {
     }
 
     private startHelper(files: Record<string, ArrayBuffer>) {
-        this.helper = new ReaderWorker(this.game, files, {
+        this.helper = new ReaderWorker(this.game, this.addOns, files, {
             ready: () => { this.helperReady = true; },
             broken: () => { this.helper = undefined; this.helperReady = false; },
         });

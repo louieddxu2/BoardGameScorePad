@@ -11,6 +11,8 @@ export const KINDS: Record<string, Kind> = {
     building: { fill: '#d63b46' },
     river: { fill: '#1787bd' },
     island: { fill: '#1787bd' },
+    sanctuary: { fill: '#8a5a2b' },
+    whisper: { fill: '#c9a4f0', ink: '#2c1150' },
     card: { fill: '#7a3fc2' },
     spirit: { fill: '#e23a94' },
 };

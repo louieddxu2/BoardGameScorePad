@@ -35,15 +35,17 @@ def look(c,t,kd,b,am,ph,M,ins,lab):
         R.append((k,n if k=='bare' else None,s,round(mid,2) if s>.6 else a,rd,ink and k=='cube'))
         if not k: break
     return R
-SERIES=[(9,4),(11,5),(12,5),(12,6),(18,8),(13,8,4),(14,9,4),(15,9,4),(16,9,4),(16,10,4),(17,10,5),(18,11,5),(13,8,4,2),(14,9,5,2),(15,10,6,3),(17,12,8,5)]     # this game's number columns: figures, no pictures
+PALE_CUBE=.2     # share of amber on a place whose cube is out of focus
+SERIES=[(9,4),(11,5),(12,5),(12,6),(18,8),(13,8,4),(14,9,4),(15,9,4),(16,9,4),(16,10,4),(17,10,5),(18,11,5),(13,8,4,2),(14,9,5,2),(15,10,6,3),(17,12,8,5),(17,12,8,5,2)]     # this game's number columns: figures, no pictures
 def series(R,i0):
     """the known column that agrees best with all bare places from place i0 down -> (agreement, first number, lead over a column with another first number, what else it might be: other columns, then the places above and below in this one)"""
     if not all(q[4] for q in R): return None
     o={}; by={}
     for s in SERIES:
-        if len(s)<i0+len(R): continue
+        if len(s)<i0+len(R) or len(s)==5 and len(R)<2: continue      # five places can be read into many pictures: one number is no proof, nor are weak ones
         v=0
         for q,n in zip(R,s[i0:]): d={b:a for a,b in q[4]}; v+=d.get(n,min(d.values())-.05)
+        if len(s)==5 and v/len(R)<.65: continue
         if v/len(R)>o.get(s[i0],-9): o[s[i0]]=v/len(R); by[s[i0]]=s[max(i0-1,0):i0+2]
     if not o: return None
     z=sorted(((v,n) for n,v in o.items()),reverse=True); return z[0][0],z[0][1],(z[0][0]-z[1][0])*len(R) if len(z)>1 else 1.,[n for _,n in z[1:3]]+[n for n in by[z[0][1]] if n!=z[0][1]]
@@ -65,6 +67,10 @@ def whole(k):
         if ((ex>.5*S)&(ex<(w-.5)*S)&(ey>.5*S)&(ey<(h-.5)*S)).any(): return      # would lie over the board's cells
         if any(np.hypot(*(first-q))<.4*S for q in taken): return      # the same card, or one place lower on it
         R=look(c,t,kd,b,am,ph,M,ins,lab); ks=[q[0] for q in R]; N=[q[1] for q in R if q[1]]; used=[i for i,q in enumerate(ks) if q]; falls=all(x>y for x,y in zip(N,N[1:])); seen=[i for i in used if ks[i]!='out']
+        i0=next((i for i,q in enumerate(ks) if q=='bare'),0); i0-=i0>0 and ks[i0-1]=='?' and bool(R[i0-1][4]) and R[i0-1][4][0][0]>=.5     # a place with some number in sight
+        if i0>0 and '?' in ks[:i0] and all(ks[i]=='cube' or ks[i]=='?' and R[i][3]>PALE_CUBE and (not R[i][4] or R[i][4][0][0]<.4) for i in range(i0)):      # pale cubes: amber, no number, and the numbers below fit the column from there on
+            run=list(itertools.takewhile(lambda i:R[i][4],range(i0,len(R)))); v=series([R[i] for i in run],i0) if len(run)>1 else None
+            if v and v[0]>=.65: ks[:i0]=['cube']*i0; R=[('cube',None,*q[2:5],True) for q in R[:i0]]+R[i0:]
         alone=len(used)==1 and R[-1][5]=='other' and ks[0]=='bare'     # one number peeping out from under another card
         if (len(used)<2 and not alone) or not seen or z[0]<(WITH if N and falls else ALONE) or (len(seen)<len(used) and not N): return
         order=''.join('c' if ks[i]=='cube' else 'b' for i in seen); m=len(order)-len(order.lstrip('c')); m+=len(order[m:])-len(order[m:].lstrip('b'))

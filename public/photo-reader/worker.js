@@ -1,11 +1,13 @@
 // Runs the Python reader off the main thread. Knows no game: every folder beside the runtime has a game.js that names its files and answers its requests.
+// The folder of an expansion has one too, which sets self.addOn instead of self.game and is only loaded when the expansion is in play.
 // Messages: {type:'progress'|'ready'|'error'}, and an answer of the same type to every request
 const V = new URL('pyodide-0.28.3/', self.location.href).href; // served by the app itself; another version gets another folder
 // Large files are kept compressed and unpacked here. What the first reader has loaded is handed to the second, which loads nothing itself.
 // Every folder carries its own version (?v=...), so that a stored older copy is never used and a change to one game costs nothing for another. The runtime carries none: it is large and stays the same.
 const TAG = self.location.search, plainFetch = self.fetch.bind(self), plainImport = self.importScripts.bind(self), PACKED = /(pyodide\.asm\.wasm|numbers\.bin)$/, loaded = {};
-let HOME, homeTag, got = 0;
-const tagged = u => { const p = new URL(u, self.location.href).href; return p.startsWith(V) ? u : u + (HOME && p.startsWith(HOME) ? homeTag : TAG); };
+let got = 0;
+const homes = {}; // folder -> its version
+const tagged = u => { const p = new URL(u, self.location.href).href; return p.startsWith(V) ? u : u + (Object.entries(homes).find(([home]) => p.startsWith(home))?.[1] ?? TAG); };
 async function bytes(r) { // counts what has arrived, for the progress shown on the screen
   const parts = []; for (const reader = r.body.getReader(); ;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; postMessage({ type: 'progress', loaded: got }); }
   return new Blob(parts).arrayBuffer();
@@ -23,22 +25,28 @@ const say = (type, data) => postMessage({ type, ...data });
 const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; };
 
 async function boot() {
-  const { game: name, version } = await given;
+  const { game: name, version, addOns = [] } = await given;
   const t0 = performance.now();
-  HOME = new URL(`${name}/`, self.location.href).href; homeTag = `?v=${version}`;
+  const homeOf = ({ name, version }) => { const home = new URL(`${name}/`, self.location.href).href; homes[home] = `?v=${version}`; return home; };
+  const HOME = homeOf({ name, version });
   importScripts(V + 'pyodide.js', HOME + 'game.js');
-  const { common = [], scripts = [], code, data, start } = self.game;
+  const { scripts = [], start } = self.game;
   if (scripts.length) importScripts(...scripts.map(f => HOME + f));
   py = await loadPyodide({ indexURL: V });
   await py.loadPackage(['numpy', 'opencv-python'], { messageCallback() {} });
   py.FS.mkdirTree('/app');
-  const numbers = {};
-  await Promise.all([
-    ...data.map(f => get(HOME + f).then(r => r.arrayBuffer()).then(b => { numbers[f] = new Uint8Array(b); })),
-    ...[...common.map(f => ['common/' + f, f]), ...code.map(f => [HOME + f, f])].map(([url, f]) => get(url).then(r => r.text()).then(text => py.FS.writeFile('/app/' + f, text))),
-  ]);
+  const load = async (home, { common = [], code, data }) => { // -> its data files
+    const numbers = {};
+    await Promise.all([
+      ...data.map(f => get(home + f).then(r => r.arrayBuffer()).then(b => { numbers[f] = new Uint8Array(b); })),
+      ...[...common.map(f => ['common/' + f, f]), ...code.map(f => [home + f, f])].map(([url, f]) => get(url).then(r => r.text()).then(text => py.FS.writeFile('/app/' + f, text))),
+    ]);
+    return numbers;
+  };
+  const more = addOns.map(addOn => { const home = homeOf(addOn); importScripts(home + 'game.js'); return { home, ...self.addOn }; });
+  const [numbers, ...others] = await Promise.all([load(HOME, self.game), ...more.map(addOn => load(addOn.home, addOn))]);
   py.runPython('import sys; sys.path.insert(0, "/app")');
-  reader = start(py, numbers);
+  reader = more.reduce((base, addOn, n) => addOn.start(py, others[n], base), start(py, numbers)); // an expansion takes the game's reader and gives back one that knows more
   const files = { ...loaded }; for (const k in loaded) delete loaded[k];
   postMessage({ type: 'ready', ms: performance.now() - t0, mb: py._module.HEAPU8.length / 1e6, files }, Object.values(files));
 }

@@ -12,6 +12,7 @@ $excludeFileSubstrings = @(
     "/ErrorBoundary.tsx",  # 安全網元件：刻意使用硬編碼雙語字串，不依賴 LanguageProvider
     ".test.ts",
     ".test.tsx",
+    ".fixture.ts",
     "/mocks/",
     "/tests/",
     "/services/cloud/googleDriveClient.ts", # 內部開發用錯誤訊息，非對外 UI

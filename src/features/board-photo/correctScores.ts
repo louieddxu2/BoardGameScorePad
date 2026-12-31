@@ -8,13 +8,14 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Brings a player's scores from an earlier reading of the photo to the corrected one. Only columns whose points
  * change are written: what the player entered or adjusted elsewhere since then stays.
  */
-export function correctScores(game: PhotoGame, { session, template }: Scoreboard, scores: PhotoScores, reading: unknown): GameSession {
+export function correctScores(game: PhotoGame, { session, template, isFixed }: Scoreboard, scores: PhotoScores, reading: unknown): GameSession {
     const { playerId } = scores;
     const playerOf = (filled: GameSession) => filled.players.find(player => player.id === playerId)!;
-    const before = playerOf(game.fill(scores.reading, { session: { ...session, enabledModeIds: scores.modes }, template }, playerId));
-    const after = playerOf(game.fill(reading, { session, template }, playerId));
+    const before = playerOf(game.fill(scores.reading, { session: { ...session, enabledModeIds: scores.modes }, template, isFixed }, playerId));
+    const filled = game.fill(reading, { session, template, isFixed }, playerId);
+    const after = playerOf(filled);
     return calculateScoreSession({
-        ...session,
+        ...filled,
         players: session.players.map(player => {
             if (player.id !== playerId) return player;
             const entries = { ...player.scores };

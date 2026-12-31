@@ -21,12 +21,15 @@ export interface PhotoJob {
     second: Promise<Shot | null>;
     /** Tells the camera, which may still be open, how the first photo lies. */
     onGrid: (grid: GridReading) => void;
+    board: Scoreboard;
 }
 
 /** The scoreboard the points are for. */
 export interface Scoreboard {
     session: GameSession;
     template: GameTemplate;
+    /** The modules of this play are chosen by someone else. */
+    isFixed?: boolean;
 }
 
 export type Translate = (key: BoardPhotoMessage, params?: Record<string, string | number>) => string;
@@ -69,6 +72,7 @@ export interface PhotoGame<Reading = any> {
     read: (job: PhotoJob) => Promise<{ reading: Reading; shots: Shot[] }>;
     /** Points of every kind; null: could not be counted, such as an animal without a chosen card. */
     points: (reading: Reading, board: Scoreboard) => [string, number | null][];
+    /** Fills in one player's scores; also turns on the modules the photo shows to be in play. */
     fill: (reading: Reading, board: Scoreboard, playerId: string) => GameSession;
     /** The marks for one of the photos. `wide`: with room around, for places that may have been overlooked. */
     draw: (reading: Reading, view: number, photo: Size, board: Scoreboard, wide?: boolean) => Drawing;

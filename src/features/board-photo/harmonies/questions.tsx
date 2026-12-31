@@ -4,6 +4,8 @@ import { likeliest, type Option, type Question, type Translate } from '../photoG
 import { WHITE, type Spot } from '../pictureParts';
 import { TOKENS } from './kinds';
 import type { PhotographedBoard } from './readBoard';
+import { BEGUN, coloursOf, SANCTUARIES } from './crescendo';
+import type { Modules } from './modules';
 import { EMPTY, HIGHEST, SPIRITS, type Card, type Cell, type Colour } from './rules';
 
 type BoardOption = Option<PhotographedBoard>;
@@ -14,13 +16,17 @@ ROWS[0].unshift(EMPTY);
 /** Every number on the cards of this game. */
 const NUMBERS = Array.from({ length: 19 }, (_, n) => n);
 
-function StackIcon({ colour, height }: { colour: Colour; height: number }) {
-    const under = colour === 'G' || colour === 'R' ? TOKENS.N : TOKENS[colour];
+/** An ordinary stack from the top down. */
+const stackOf = (colour: string, height: number) => colour + (colour === 'G' || colour === 'R' ? 'N' : colour).repeat(height - 1);
+
+/** `stack`: from the top down. */
+function StackIcon({ stack }: { stack: string }) {
+    const height = stack.length;
     return (
         <svg viewBox="0 0 40 40" className="w-10 h-10" aria-hidden="true">
             {Array.from({ length: height }, (_, n) => {
-                const y = 26 - n * 8;
-                const fill = n === height - 1 ? TOKENS[colour] : under;
+                const y = 26 - n * (height > 3 ? 6.5 : 8);
+                const fill = TOKENS[stack[height - 1 - n] as Colour];
                 return (
                     <g key={n} stroke={WHITE} strokeWidth="1">
                         <path d={`M5 ${y}v7a15 5.5 0 0 0 30 0v-7z`} fill={fill} />
@@ -38,19 +44,43 @@ const EmptyIcon = () => (
     </svg>
 );
 
-function askCell({ f, h, more = [] }: Cell, i: number, t: Translate): Question<PhotographedBoard> {
+const changeCell = (i: number, change: Partial<Cell>): BoardOption['change'] => old =>
+    ({ ...old, board: { ...old.board, cells: old.board.cells.map((cell, n) => n === i ? { ...cell, ...change } : cell) } });
+
+function askCell({ f, h, stack, more = [] }: Cell, i: number, t: Translate, modules?: Modules): Question<PhotographedBoard> {
+    const colour = (key: string) => t(`colour_${key}` as BoardPhotoMessage);
     const option = (key: string): BoardOption => {
-        const [colour, height] = key === EMPTY ? [EMPTY, 0] : [key[0] as Colour, Number(key[1])];
+        const [top, height] = key === EMPTY ? [EMPTY, 0] : [key[0], Number(key[1])];
         return {
             key,
-            label: key === EMPTY ? t('emptyCell') : t('stack', { colour: t(`colour_${colour}` as BoardPhotoMessage), n: height }),
-            icon: key === EMPTY ? <EmptyIcon /> : <StackIcon colour={colour as Colour} height={height} />,
-            change: old => ({ ...old, board: { ...old.board, cells: old.board.cells.map((cell, n) => n === i ? { ...cell, f: colour, h: height, doubt: false } : cell) } }),
+            label: key === EMPTY ? t('emptyCell') : t('stack', { colour: colour(top), n: height }),
+            icon: key === EMPTY ? <EmptyIcon /> : <StackIcon stack={stackOf(top, height)} />,
+            change: changeCell(i, { f: top, h: height, stack: undefined, doubt: false }),
         };
     };
-    const now = f === EMPTY ? EMPTY : `${f}${h}`;
+    const special = (key: string): BoardOption => ({
+        key,
+        label: [...coloursOf(key) ?? key].map(colour).join(t('and')),
+        icon: <StackIcon stack={key} />,
+        change: changeCell(i, { f: key[0], h: key.length, stack: key, doubt: false }),
+    });
+    const now = stack ?? (f === EMPTY ? EMPTY : `${f}${h}`);
     const all = ROWS.flatMap(row => row.map((key, n) => ({ ...option(key), row: !n })));
-    return { key: 'cell', title: t('ask_cell'), now, likely: likeliest(all, now, more), all };
+    if (modules?.sanctuaries) {
+        all.push(
+            { key: 'sanctuary', label: t('label_sanctuary'), icon: <StackIcon stack="BBSS" />, then: Object.values(SANCTUARIES).map(special), row: true },
+            { key: 'begun', label: t('begun'), icon: <StackIcon stack="BSS" />, then: BEGUN.map(special), row: false },
+        );
+    }
+    // Four high, it can only be one of the sanctuaries with that top.
+    const ranked = more.flatMap(key => key[1] === '4' ? Object.values(SANCTUARIES).filter(name => name[0] === key[0]) : [key]);
+    return { key: 'cell', title: t('ask_cell'), now, likely: likeliest(all, now, ranked), all };
+}
+
+function askWhisper({ whisper = 0 }: Cell, i: number, t: Translate): Question<PhotographedBoard> {
+    const all = (['noWhisper', 'whisperAlone', 'whisperShared'] as const).map((label, n): BoardOption =>
+        ({ key: String(n), label: t(label), change: changeCell(i, { whisper: n || undefined, whisperDoubt: false }) }));
+    return { key: 'whisper', title: t('label_whisper'), now: String(whisper), likely: all, all };
 }
 
 function askCard(card: Card, i: number, t: Translate): Question<PhotographedBoard> {
@@ -77,5 +107,10 @@ function askCard(card: Card, i: number, t: Translate): Question<PhotographedBoar
 /** What stands on a cell, or what a card earns. */
 export function askBoard({ board }: PhotographedBoard, { key }: Pick<Spot, 'key'>, t: Translate): Question<PhotographedBoard>[] {
     const i = Number(key.replace(/^\D+/, ''));
-    return [key.startsWith('card') ? askCard(board.cards[i], i, t) : askCell(board.cells[i], i, t)];
+    if (key.startsWith('card')) return [askCard(board.cards[i], i, t)];
+    const cell = board.cells[i];
+    const questions = [askCell(cell, i, t, board.modules)];
+    // A finished sanctuary holds no whisper.
+    if (board.modules?.whispers && (cell.whisper || cell.f !== EMPTY && !cell.stack)) questions.push(askWhisper(cell, i, t));
+    return cell.whisperDoubt && !cell.doubt ? questions.reverse() : questions;
 }

@@ -29,7 +29,8 @@ export const totalOf = (reading: ScoreReading) => sum(Object.values(pointsByKind
 /** Points of every kind this side of the board has, in the order of the rules. */
 export function pointRows(reading: ScoreReading): [string, number][] {
     const points = pointsByKind(reading);
-    return ['tree', 'mountain', 'field', 'building', reading.side === 'B' ? 'island' : 'river', 'card', ...(points.spirit ? ['spirit'] : [])]
+    return ['tree', 'mountain', 'field', 'building', reading.side === 'B' ? 'island' : 'river',
+        ...(reading.modules?.sanctuaries ? ['sanctuary'] : []), ...(reading.modules?.whispers ? ['whisper'] : []), 'card', ...(points.spirit ? ['spirit'] : [])]
         .map(kind => [kind, sum(points[kind])]);
 }
 
@@ -131,6 +132,8 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
             const left = group.map(top).sort((a, b) => a[0] - b[0])[0];
             low.push(lines(joined(group), KINDS.spirit.fill));
             high.push(badge(left[0] - U * 0.3, left[1] - U * 0.2, `+${points}`, kind, R));
+        } else if (kind === 'whisper') {
+            high.push(badge(x - U * 0.24, y - U * 0.2, points, kind, R));
         } else if (group.length > 1) {
             const pairs = kind === 'river'
                 ? group.slice(1).map((cell, n) => [top(group[n]), top(cell)] as [Point, Point]) : joined(group);
@@ -188,8 +191,8 @@ export function drawScores({ width: w, height: h }: Size, hexes: Point[][], tops
     return render(reading, {
         w, h,
         unit: steps[steps.length >> 1],
-        cells: reading.cells.map(({ f, doubt }, i) => ({
-            f, doubt, hex: hexes[i].map(px), base: bases[i], top: f === '.' || !tops ? bases[i] : px(tops[i]),
+        cells: reading.cells.map(({ f, doubt, whisperDoubt }, i) => ({
+            f, doubt: doubt || !!whisperDoubt, hex: hexes[i].map(px), base: bases[i], top: f === '.' || !tops ? bases[i] : px(tops[i]),
         })),
         cards: reading.cards.map(card => ({
             ...card, quad: card.quad.map(px), mid: px(card.mid), size: far(px(card.mid), px(card.down)),
