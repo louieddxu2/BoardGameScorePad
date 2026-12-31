@@ -73,14 +73,17 @@ export default function ScoreboardModeBar({ options, selected, readOnly, width, 
 
     // "Default" is the base setup: the modules marked as part of it, or none.
     const isBase = sameModeSet(selected, getBaseModeIds(options));
-    // Modules switched on and off share the first line. Groups that pick one module share a line of
-    // their own below it (or join the first line when nothing else is there), and a group that uses
-    // several modules gets a line of its own, headed by its name, so its places read as one set.
+    // Modules switched on and off share the first line, and a lone group that picks one module stands
+    // among them in the order of the module list. Several such groups share a line of their own below
+    // (or the first line when nothing else is there). A group that uses several modules gets a line of
+    // its own, headed by its name, so its places read as one set.
     const groups = getModeGroups(options);
     const modes: Entry[] = options.filter(option => !option.group).map(option => ({ kind: 'mode', option }));
     const singleGroups: Entry[] = groups.filter(group => group.pick === 1).map(group => ({ kind: 'group', group }));
-    const firstLine = modes.length ? modes : singleGroups;
-    const choiceLine = modes.length ? singleGroups : [];
+    const ownLine = modes.length > 0 && singleGroups.length > 1;
+    const positionOf = (entry: Entry) => options.indexOf(entry.kind === 'mode' ? entry.option : entry.group.members[0]);
+    const firstLine = ownLine ? modes : [...modes, ...singleGroups].sort((left, right) => positionOf(left) - positionOf(right));
+    const choiceLine = ownLine ? singleGroups : [];
     const setGroups = groups.filter(group => group.pick > 1);
     const renderEntry = (entry: Entry) => {
         if (entry.kind === 'group') return groupChips(entry.group);

@@ -42,6 +42,18 @@ it('shows a group of alternatives as one chip that opens a menu of its modules',
     expect(screen.queryByRole('button', { name: 'Bear B' })).toBeNull();
 });
 
+it('keeps a lone pick-one group on the first line, in the order of the module list', () => {
+    const board = [
+        { id: 'spirits', name: 'Spirits' }, { id: 'sideA', name: 'Side A', group: 'Board' },
+        { id: 'solo', name: 'Solo' }, { id: 'sideB', name: 'Side B', group: 'Board' },
+    ];
+    render(<LanguageProvider><ScoreboardModeBar options={board} selected={['sideA']} readOnly={false}
+        onSelect={vi.fn()} onSelectGroup={vi.fn()} /></LanguageProvider>);
+    const lines = screen.getByRole('group', { name: 'Modules for this game' }).children;
+    expect([...lines].map(line => [...line.querySelectorAll('button')].map(button => button.textContent)))
+        .toEqual([['Default', 'Spirits', 'Board: Side A', 'Solo']]);
+});
+
 it('keeps the menu clear of its button when the grid moves', () => {
     renderBar(['bearA']);
     const button = screen.getByRole('button', { name: 'Bear A' });
