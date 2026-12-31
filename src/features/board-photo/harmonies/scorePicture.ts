@@ -74,6 +74,22 @@ const CROWDED = WIDTH * 0.075;
 const WORTH = 1.2;
 const GAP = 14;
 
+/** Whether a place lies in an outline whose corners go round. */
+const isInside = ([x, y]: Point, outline: Point[]) => {
+    const sides = outline.map(([ax, ay], n) => {
+        const [bx, by] = outline[(n + 1) % outline.length];
+        return (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 0;
+    });
+    return sides.every(side => side === sides[0]);
+};
+
+/** Numbers of what the tokens do not show. */
+const NUMBERS: Record<string, { fill: string; rim: string }> = {
+    whisper: { fill: '#dcc2ff', rim: '#2c1150' },
+    spirit: { fill: WHITE, rim: '#a3155f' },
+    card: { fill: WHITE, rim: '#5a2b99' },
+};
+
 /** Every score written where it was earned. */
 function render(reading: ScoreReading, placed: Placed): Drawing {
     const { unit, cells, cards, tiles } = placed;
@@ -92,34 +108,31 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
     const top = (cell: number) => at(cells[cell].top);
 
     let doubts = 0; // one question for one doubt
-    const question = (x: number, y: number, r: number) => {
-        doubts++;
-        return `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${WARN}" stroke="${WHITE}" stroke-width="${r * 0.18}"/>${text(x, y + r * 0.04, '?', r * 1.5, WHITE)}</g>`;
-    };
-    const taken: Point[] = []; // where a badge already is
+    const taken: Point[] = []; // where a number already is
     let edge = near.y;
-    const badge = (x: number, y: number, value: number | string, kind: string | null, r: number, sure = true) => {
+    /** A bare number: the tokens under it show what it is for. What is uncertain is orange. */
+    const note = (x: number, y: number, value: number | string, kind: string | null, size: number, sure = true) => {
         taken.push([x, y]);
+        if (!sure) doubts++;
+        const written = sure ? String(value) : `${value}?`;
         // Never cut off by the edge of the picture.
-        x = Math.min(Math.max(x, r * 1.2), WIDTH - r * 1.4);
-        y = Math.max(y, edge + r * 1.4);
-        const written = String(value);
-        const size = written.startsWith('+') ? 1.02 : written.length > 1 ? 1.15 : 1.4;
-        const fill = kind ? KINDS[kind].fill : '#7d8492';
-        const mark = `<g filter="url(#drop)"><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${WHITE}" stroke-width="${r * 0.1}"/>${text(x, y + r * 0.03, written, r * size, (kind && KINDS[kind].ink) || WHITE)}</g>`;
-        return sure ? mark : mark + question(x + r * 0.85, y - r * 0.85, r * 0.5);
+        const half = size * (0.2 + 0.3 * written.length);
+        x = Math.min(Math.max(x, half), WIDTH - half);
+        y = Math.max(y, edge + size * 0.7);
+        const { fill, rim } = (kind && NUMBERS[kind]) || { fill: WHITE, rim: '#10151f' };
+        return `<g stroke="${rim}" stroke-width="${size * 0.24}" stroke-linejoin="round" paint-order="stroke">${text(x, y, written, size, sure ? fill : WARN)}</g>`;
     };
-    const lines = (pairs: [Point, Point][], color: string, width = 0.05) => {
+    const lines = (pairs: [Point, Point][], color: string, width = 0.03) => {
         const drawn = pairs.map(([a, b]) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`).join('');
-        return `<g stroke="${WHITE}" stroke-width="${U * (width + 0.035)}" stroke-linecap="round">${drawn}</g><g stroke="${color}" stroke-width="${U * width}" stroke-linecap="round">${drawn}</g>`;
+        return `<g stroke="${WHITE}" stroke-width="${U * (width + 0.02)}" stroke-linecap="round">${drawn}</g><g stroke="${color}" stroke-width="${U * width}" stroke-linecap="round">${drawn}</g>`;
     };
     const joined = (group: number[]) => group.flatMap((a, n) => group.slice(n + 1)
         .filter(b => reading.near[a].includes(b)).map(b => [top(a), top(b)] as [Point, Point]));
 
     const low: string[] = [];
     const high: string[] = [];
-    const marked = new Set<number>(); // cells with a score of their own
-    const R = Math.max(Math.min(U * 0.27, WIDTH * 0.031), WIDTH * 0.021);
+    const marked = new Set<number>(); // cells with a number of their own
+    const size = Math.max(Math.min(U * 0.34, WIDTH * 0.036), WIDTH * 0.024);
     const islands = reading.items.filter(item => item.kind === 'island').length;
 
     /** The outer edge of an island. */
@@ -148,35 +161,41 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
         return spots.reduce((a, b) => room(b) > room(a) + 1 ? b : a);
     };
 
+    /** The outline of every stack, from its foot to its top. */
+    const bodies = cells.map(({ hex, base, top: up }) => hull([base, up].flatMap(c => hex.map(p => at([c[0] + (p[0] - base[0]) * 0.9, c[1] + (p[1] - base[1]) * 0.9])))));
+    /** Beside the middle of a top, on the side asked for if no nearer stack or number is there. */
+    const beside = (i: number, dx: number, dy: number): Point => {
+        const [x, y] = top(i);
+        const nearer = bodies.filter((_, j) => cells[j].f !== '.' && cells[j].base[1] > cells[i].base[1]);
+        const spots = [[dx, dy], [dx, -dy], [-dx, dy], [-dx, -dy], [0, -0.35], [0.3, -0.42], [-0.3, -0.42], [0.45, -0.25], [-0.45, -0.25]].map(([a, b]) => [x + a * U, y + b * U] as Point);
+        return spots.find(p => !nearer.some(body => [-0.12, 0.12].some(side => isInside([p[0] + side * U, p[1]], body))) && taken.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > U * 0.28)) ?? spots[0];
+    };
+
     // One mark for one score; what was counted together is joined by a thin line. Islands last: they can stand anywhere on their ground.
     for (const { kind, cells: group, points } of [...reading.items].sort((a, b) => Number(a.kind === 'island') - Number(b.kind === 'island'))) {
         if (!points) continue;
-        const [x, y] = top(group[0]);
         if (kind === 'island') {
-            if (islands > 1) low.push(lines(shore(group), KINDS.island.fill, 0.045));
-            high.push(badge(...roomIn(group), points, kind, R));
+            if (islands > 1) low.push(lines(shore(group), KINDS.island.fill, 0.035));
+            high.push(note(...roomIn(group), points, kind, size));
         } else if (kind === 'spirit') {
             const left = group.map(top).sort((a, b) => a[0] - b[0])[0];
             low.push(lines(joined(group), KINDS.spirit.fill));
-            high.push(badge(left[0] - U * 0.3, left[1] - U * 0.2, `+${points}`, kind, R));
+            high.push(note(left[0] - U * 0.3, left[1] - U * 0.2, `+${points}`, kind, size));
         } else if (kind === 'whisper') {
-            high.push(badge(x - U * 0.24, y - U * 0.2, points, kind, R));
+            high.push(note(...beside(group[0], -0.27, -0.2), points, kind, size));
         } else if (group.length > 1) {
             const pairs = kind === 'river'
                 ? group.slice(1).map((cell, n) => [top(group[n]), top(cell)] as [Point, Point]) : joined(group);
             low.push(lines(pairs, KINDS[kind].fill));
             const [a, b] = pairs[pairs.length >> 1];
-            high.push(badge((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, points, kind, R));
+            high.push(note((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, points, kind, size));
         } else {
-            high.push(badge(x + U * 0.22, y + U * 0.2, points, kind, R));
+            high.push(note(...beside(group[0], 0.25, 0.22), points, kind, size, kind === 'field' || !cells[group[0]].doubt));
             if (kind !== 'field') marked.add(group[0]);
         }
     }
-    // Every uncertain cell has its own question, whether it earned anything or not.
     cells.forEach(({ doubt }, i) => {
-        if (!doubt) return;
-        const [x, y] = [top(i)[0] + U * 0.22, top(i)[1] + U * 0.2];
-        high.push(marked.has(i) ? question(x + R * 0.85, y - R * 0.85, R * 0.5) : question(x, y, R * 0.62));
+        if (doubt && !marked.has(i)) high.push(note(...beside(i, 0.25, 0.22), '', null, size, false));
     });
 
     // The score right beside the number it was read from.
@@ -186,21 +205,21 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
             if (card.score == null || !card.sure) doubts++;
             continue;
         }
-        const size = card.size * table.k;
         const [x, y] = table.at(card.mid);
-        if (card.score == null) high.push(question(x - size * 0.62, y, Math.max(size * 0.25, WIDTH * 0.018)));
-        else high.push(badge(x - size * 0.7, y, card.score, card.score ? (card.spirit ? 'spirit' : 'card') : null,
-            Math.max(size * 0.4, WIDTH * 0.025), card.sure));
+        const tall = Math.max(card.size * table.k * 0.5, WIDTH * 0.034);
+        high.push(note(x - card.size * table.k * 0.7, y, card.score ?? '', card.spirit ? 'spirit' : 'card', tall, card.score != null && card.sure));
     }
 
     // What was not read lies in the dark.
     const shades = frames.map(({ y, height, k, list }, n) => {
         const cell = unit * k;
-        const lit = frames.length > 1 && n ? [] : [...seen.map(card => card.quad), ...tiles];
-        return `<filter id="soft${n}"><feGaussianBlur stdDeviation="${cell * 0.16}"/></filter><mask id="out${n}"><rect y="${y}" width="${WIDTH}" height="${height}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft${n})"><polygon points="${list(hull(board))}" stroke-width="${cell * 0.2}"/>${lit.map(quad => `<polygon points="${list(quad)}" stroke-width="${cell * 0.1}"/>`).join('')}</g></mask>`;
+        // Each part lights only what is written in it.
+        const onCards = frames.length > 1 && !n;
+        const lit = n ? [] : [...seen.map(card => card.quad), ...tiles];
+        return `<filter id="soft${n}"><feGaussianBlur stdDeviation="${cell * 0.16}"/></filter><mask id="out${n}"><rect y="${y}" width="${WIDTH}" height="${height}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft${n})">${onCards ? '' : `<polygon points="${list(hull(board))}" stroke-width="${cell * 0.2}"/>`}${lit.map(quad => `<polygon points="${list(quad)}" stroke-width="${cell * 0.1}"/>`).join('')}</g></mask>`;
     });
     const svg = svgOf(H, `
-<defs><filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="${R * 0.09}" stdDeviation="${R * 0.11}" flood-opacity=".55"/></filter>${shades.join('')}</defs>
+<defs>${shades.join('')}</defs>
 ${frames.map(({ y, height }, n) => `<rect y="${y}" width="${WIDTH}" height="${height}" fill="#0b1020" fill-opacity=".62" mask="url(#out${n})"/>`).join('')}${low.join('')}${high.join('')}`);
     // A stack can be tapped from its foot to its top; the front ones last, as they cover those behind.
     const stacks = cells.map((cell, i) => {
