@@ -30,6 +30,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         en: 'When you select a game, the setup panel uses your play history to preselect a win condition, such as co-op mode.' },
       { kind: 'improved', zh: '無法加入多人房間時，會提示和房主連上同一個 Wi-Fi 或手機熱點再試。',
         en: 'If joining a room fails, the app now suggests using the same Wi-Fi or phone hotspot as the host.' },
+      { kind: 'fixed', zh: '模組分組中沒有專屬計分項目的選項（例如圖板 A 面）現在會顯示，也能設為開局預設。',
+        en: 'Options in a module group that have no scoring items of their own, such as side A of a board, now appear and can be the starting default.' },
       { kind: 'fixed', zh: '多人房間就緒後才會顯示 QR Code，連線較慢時也有更充裕的時間加入。',
         en: 'The QR code appears once the room is ready, and players on slower connections have more time to join.' },
       { kind: 'fixed', zh: '續玩多人遊戲時，加入的玩家會收到該局原本使用的內建計分板版本。',

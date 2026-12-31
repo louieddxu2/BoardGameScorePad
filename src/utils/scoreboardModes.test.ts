@@ -4,7 +4,7 @@ import { applyScoreValuePatch } from '../features/multiplayer/scoreValuePatch';
 import { loadSessionActivation } from '../hooks/sessionActivation';
 import type { GameSession, GameTemplate, ScoreColumn } from '../types';
 import { calculateScoreSession } from './sessionScoring';
-import { findAmbiguousReplacements, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, resolveScoreboardModes, toggleMode, chooseGroupMode, getBaseModeIds, normalizeModeIds, moveShownRow, sortGroupsByItems } from './scoreboardModes';
+import { findAmbiguousReplacements, getPlayableModeOptions, getItemColumns, hasAnyItem, getEnabledModeNames, getRowOrder, getStartModeIds, isScoreboardModes, resolveScoreboardModes, toggleMode, chooseGroupMode, getBaseModeIds, normalizeModeIds, moveShownRow, sortGroupsByItems } from './scoreboardModes';
 
 const shards: ScoreColumn = { id: 'shards', name: 'Shards', isScoring: true, inputType: 'keypad', formula: 'a1', unit: 'pieces' };
 const extra: ScoreColumn = { ...shards, id: 'award-a', name: 'Awards' };
@@ -388,5 +388,42 @@ describe('a group shown as one run of rows', () => {
         expect(next).toEqual(['festival', 'vigneto']);
         expect(shown(moved, next)).toEqual(['festival-row', 'vigneto-row', 'building', 'fruit']);
         expect(moveShownRow(table, keys(table, ids), keys(table, ids))).toBe(table);
+    });
+});
+
+describe('a group member without items', () => {
+    const river: ScoreColumn = { ...shards, id: 'river', name: 'River' };
+    const sides: GameTemplate = {
+        ...board, columns: [river],
+        scoreboardModes: {
+            options: [
+                { id: 'side-a', name: 'Side A', group: 'Board', inBase: true },
+                { id: 'side-b', name: 'Side B', group: 'Board' },
+                { id: 'side-c', name: 'Side C', group: 'Board' },
+                { id: 'unused', name: 'Unused' },
+                { id: 'lone', name: 'Lone', group: 'Empty group' },
+            ],
+            columns: [
+                { requiredModeIds: ['side-b'], column: { ...river, id: 'river-b', formula: 'a1×c1', constants: { c1: 5 } } },
+                { requiredModeIds: ['side-c'], column: { ...shards, id: 'spirit', name: 'Spirit' } },
+            ],
+        },
+    };
+
+    it('is a choice of its group and shows as chosen, while modules that change nothing stay hidden', () => {
+        expect(getPlayableModeOptions(sides.scoreboardModes).map(option => option.id)).toEqual(['side-a', 'side-b', 'side-c']);
+        const start = getStartModeIds(sides.scoreboardModes);
+        const result = resolveScoreboardModes(sides, start);
+        expect(result.enabled).toEqual(['side-a']);
+        expect(result.template.columns.map(column => column.id)).toEqual(['river']);
+        expect(getEnabledModeNames(sides, ['side-c'])).toEqual(['Side C']);
+    });
+
+    it('starts a play when the last one left its group unchosen, but keeps another choice', () => {
+        expect(getStartModeIds(sides.scoreboardModes, [])).toEqual(['side-a']);
+        expect(getStartModeIds(sides.scoreboardModes, ['side-c'])).toEqual(['side-c']);
+        const defaultB = { ...sides.scoreboardModes!, options: sides.scoreboardModes!.options.map(({ inBase: _base, ...option }) =>
+            option.id === 'side-b' ? { ...option, inBase: true } : option) };
+        expect(getStartModeIds(defaultB, [])).toEqual([]);
     });
 });

@@ -15,13 +15,18 @@ interface RowProps {
     lifted?: boolean;
 }
 
+/** The place in the list where the row being dragged will land; the row itself floats above it. */
+export const DROP_SLOT = 'relative z-10 rounded-lg outline-dashed outline-2 -outline-offset-2 outline-brand-primary bg-brand-primary/10';
+/** The dragged row, lifted off the list. */
+export const LIFTED = 'bg-surface-alt shadow-lg ring-1 ring-brand-primary';
+
 /**
  * One line of an editable list: its drag handle and what is chosen on the left, the content, and its actions
  * on the right, away from the handle.
  */
 export function ListRow({ handle, lead, children, actions, lifted = false }: RowProps) {
     return (
-        <div data-reveal className={`flex min-h-11 items-center gap-1 rounded-lg ${lifted ? 'bg-surface-alt shadow' : ''}`}>
+        <div data-reveal className={`flex min-h-11 items-center gap-1 rounded-lg ${lifted ? LIFTED : ''}`}>
             {handle !== undefined && <span className="shrink-0 w-7 flex justify-center">{handle}</span>}
             <span className="shrink-0 w-8 flex justify-center">{lead}</span>
             <div className="flex flex-1 min-w-0 items-center gap-1">{children}</div>

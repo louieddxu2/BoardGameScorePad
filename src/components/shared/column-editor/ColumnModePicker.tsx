@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import BottomPanel from '../../ui/BottomPanel';
 import DraftField from '../../ui/DraftField';
-import { ListRow, RowHandle, RowIcon } from '../../ui/ListRow';
+import { DROP_SLOT, LIFTED, ListRow, RowHandle, RowIcon } from '../../ui/ListRow';
 import { useScoreboardModesTranslation } from '../../../i18n/scoreboard_modes';
 import type { ScoreboardMode } from '../../../types';
 import { generateId } from '../../../utils/idGenerator';
@@ -258,7 +258,9 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                     {reorder.order.map((slot, index) => {
                         if (slot.startsWith(GROUP_SLOT)) {
                             const group = groups.find(item => GROUP_SLOT + item.name === slot);
-                            return group && <div key={slot} data-drag-id={slot} ref={editingGroup === group ? activeHeader : undefined}>
+                            const lifted = reorder.dragging === slot;
+                            return group && <div key={slot} data-drag-id={slot} ref={editingGroup === group ? activeHeader : undefined}
+                                className={lifted ? DROP_SLOT : ''}><div className={lifted ? `rounded-lg ${LIFTED}` : ''}>
                                 <ColumnModeGroupHeader minimum={minimums.get(group.name) ?? 1} group={group} options={options} open={openGroup === group.name}
                                     settings={editingGroup === group}
                                     setSettings={show => toggleDefaults(group.name, show)}
@@ -273,7 +275,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                                     }}
                                     handle={sortable ? renderHandle(slot, t('dragOrder', { name: group.name }),
                                         () => { if (openGroup === group.name) setOpenGroup(undefined); }) : noHandle} />
-                            </div>;
+                            </div></div>;
                         }
                         const option = options.find(item => item.id === slot);
                         // A folded group's members leave the list, also while it is folded for a drag.
@@ -300,7 +302,7 @@ export default function ColumnModePicker({ assignment, summary, open, onToggle, 
                             </div>;
                         }
                         return <Fragment key={option.id}>
-                            <div data-drag-id={option.id} data-mode-group={option.group} className={inOpenGroup(index) ? groupIndent : ''}>
+                            <div data-drag-id={option.id} data-mode-group={option.group} className={`${inOpenGroup(index) ? groupIndent : ''} ${reorder.dragging === option.id ? DROP_SLOT : ''}`}>
                                 <ListRow lifted={reorder.dragging === option.id}
                                     handle={sortable ? renderHandle(option.id, t('dragOrder', { name: option.name })) : noHandle}
                                     lead={<input type="checkbox" aria-label={option.name} checked={requiredModeIds.includes(option.id)}

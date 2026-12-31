@@ -13,7 +13,7 @@ interface Props extends Passed {
 
 /**
  * A text edited in place. What is typed stays a draft until the field is left; afterwards the field shows
- * the current value again, so an empty or refused text goes back by itself.
+ * the current value again, so an empty or refused text goes back by itself. Entering the field selects all of it.
  */
 export default function DraftField({ label, value, onCommit, onEdit, className = '', ...input }: Props) {
     const [draft, setDraft] = useState<string>();
@@ -24,6 +24,7 @@ export default function DraftField({ label, value, onCommit, onEdit, className =
     };
     return <input type="text" {...input} aria-label={label} value={draft ?? value} className={`field text-sm ${className}`}
         onChange={event => { setDraft(event.target.value); onEdit?.(); }}
+        onFocus={event => event.currentTarget.select()}
         onBlur={commit}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />;
 }

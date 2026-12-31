@@ -474,3 +474,38 @@ it('says so when a group is given the name of another group', () => {
     fireEvent.change(name, { target: { value: 'Sea' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+
+it('selects the whole name when a module or group name is entered', () => {
+    render(<LanguageProvider><ColumnModePicker open onToggle={() => undefined} onChange={() => undefined}
+        assignment={{ options: [{ id: 'a', name: 'Side A', group: 'Board' }, { id: 'x', name: 'Other' }], requiredModeIds: [] }} /></LanguageProvider>);
+    for (const label of ['Name of group “Board”', 'Name of “Other”']) {
+        const field = screen.getByRole<HTMLInputElement>('textbox', { name: label });
+        fireEvent.focus(field);
+        expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe(field.value);
+    }
+});
+
+it('lifts a dragged group under the finger and marks where it will land', async () => {
+    const onChange = vi.fn();
+    render(<LanguageProvider><ColumnModePicker open onToggle={() => undefined} onChange={onChange}
+        assignment={{ options: [{ id: 'a', name: 'Side A', group: 'Board' }, { id: 'x', name: 'Other' }, { id: 'y', name: 'Third' }], requiredModeIds: [] }} /></LanguageProvider>);
+    const rows = () => [...document.body.querySelectorAll<HTMLElement>('[data-drag-id]')];
+    rows().forEach(row => {
+        row.getBoundingClientRect = () => { const top = rows().indexOf(row) * 40; return { top, height: 40, bottom: top + 40 } as DOMRect; };
+    });
+    const slot = rows()[0];
+    const held = slot.firstElementChild as HTMLElement;
+    const handle = screen.getByRole('button', { name: 'Drag to reorder “Board”' });
+    fireEvent.pointerDown(handle, { pointerId: 1, button: 0, clientY: 10 });
+    expect(slot.className).toContain('outline-dashed');
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 25 });
+    expect(held.style.transform).toBe('translateY(15px)');
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 70 });
+    // The place moved down one row (40px); the row itself stays with the finger (60px from the start).
+    expect(rows().indexOf(slot)).toBe(1);
+    expect(held.style.transform).toBe('translateY(20px)');
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 70 });
+    await waitFor(() => expect(slot.className).not.toContain('outline-dashed'));
+    expect(held.style.transform).toBe('');
+    expect(onChange.mock.calls[0][0].options.map((option: { id: string }) => option.id)).toEqual(['x', 'a', 'y']);
+});

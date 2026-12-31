@@ -59,10 +59,17 @@ interface ModeColumnSource {
 /** Suffix of the row used when expansions conflict; its points are kept apart from any quantity. */
 export const DIRECT_INPUT_SUFFIX = '~direct';
 
+const getUsedModeIds = (config: ScoreboardModes) => new Set(config.columns.flatMap(entry => entry.requiredModeIds));
+
+/**
+ * The modules a play can choose. One without items changes nothing by itself, but in a group it is
+ * the choice that keeps the always-shown items as they are (such as side A of a board).
+ */
 export function getPlayableModeOptions(config: ScoreboardModes | undefined): readonly ScoreboardMode[] {
     if (!config) return [];
-    const used = new Set(config.columns.flatMap(entry => entry.requiredModeIds));
-    return config.options.filter(option => used.has(option.id));
+    const used = getUsedModeIds(config);
+    const groups = new Set(config.options.flatMap(option => option.group && used.has(option.id) ? [option.group] : []));
+    return config.options.filter(option => used.has(option.id) || (option.group && groups.has(option.group)));
 }
 
 export const sameModeSet = (left: readonly string[], right: readonly string[]) =>
@@ -81,12 +88,19 @@ export function getEnabledModeNames(template: GameTemplate | undefined, ids: rea
 
 /**
  * The expansions a new play starts with: the last saved play's choice, or the base setup when
- * there is none (or none of its expansions still exist).
+ * there is none (or none of its expansions still exist). A group left unchosen starts on its default
+ * when that default has no items: both score the same, and the default says which one is used.
  */
 export function getStartModeIds(config: ScoreboardModes | undefined, last?: readonly string[]): string[] {
     const options = config?.options ?? [];
     const carried = normalizeModeIds(options, last);
-    if (last && (carried.length || !last.length)) return sortGroupsByItems(config, carried);
+    if (config && last && (carried.length || !last.length)) {
+        const used = getUsedModeIds(config);
+        const plain = getModeGroups(getPlayableModeOptions(config))
+            .filter(group => !group.members.some(member => carried.includes(member.id)))
+            .flatMap(group => getBaseModeIds(group.members).filter(id => !used.has(id)));
+        return sortGroupsByItems(config, normalizeModeIds(options, [...carried, ...plain]));
+    }
     return sortGroupsByItems(config, getBaseModeIds(options));
 }
 
