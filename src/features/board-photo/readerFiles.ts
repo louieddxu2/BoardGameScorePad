@@ -3,8 +3,8 @@
  * phones fetch a changed file again and a change to one game costs nothing for another. `readerFiles.test.ts` tells the new values.
  */
 export const READERS = {
-    harmonies: { version: '25f3bbd081', bytes: 3_510_000 },
-    cascadia: { version: '55f3cbe09d', bytes: 131726 },
+    harmonies: { version: '3ebf171cb9', bytes: 3_508_247 },
+    cascadia: { version: '3d44f1489c', bytes: 132_728 },
 };
 export type ReaderName = keyof typeof READERS;
 

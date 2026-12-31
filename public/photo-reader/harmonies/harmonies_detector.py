@@ -1,4 +1,4 @@
-"""Offline A-side Harmonies research detector. Uses two reference photos, no answer data."""
+"""Harmonies board geometry, stack detection and colour measurements."""
 
 from pathlib import Path
 import argparse
@@ -39,9 +39,7 @@ def pose(c):
     return cv.getPerspectiveTransform(board.astype("f"), np.array(c, "f"))
 
 
-template = pose(
-    np.array([[175, 365], [386, 372], [384, 626], [160, 618]]) * 1200 / 540.0
-)
+template = None
 s = cv.SIFT_create(nfeatures=11000, contrastThreshold=0.012)
 
 
@@ -107,13 +105,10 @@ def find(a, b, shape, *, include_points=False):
 
 
 def references():
-    return list(refs(read(REFERENCE), template, [1, 0.8, 0.6, 0.45])) + list(
-        refs(
-            resized(read(SECOND)),
-            pose(np.array([[185, 191], [232, 191], [232, 244], [185, 244]]) * 4),
-            [1, 0.75, 0.55, 0.4],
-        )
-    )
+    """Optional offline probes can provide a blank image and its board transform."""
+    if ref is None or template is None:
+        raise ValueError("Supply a reference image and board transform for this offline probe")
+    return list(refs(cv.cvtColor(ref, cv.COLOR_BGR2GRAY), template, [1, .8, .6, .45]))
 
 
 def pose_candidates(im, references, *, include_points=False):
@@ -291,6 +286,8 @@ def floor_likeness(im, points, mask, palette):
 
 
 def border_chroma(im, H):
+    if ref is None or template is None:
+        return refcol / refcol.mean()
     g = grid
     p = project(H, g)
     r0 = project(template, g)

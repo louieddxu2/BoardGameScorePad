@@ -3,6 +3,7 @@
 離線優先（PWA）的桌遊計分與對局紀錄 App，支援：
 - 自訂計分板模板（Template）
 - 進行中對局（Session）與歷史紀錄（History）
+- [拍照計分](public/photo-reader/)可讀取《和諧之森》和《卡斯卡迪亞》的盤面，並在照片上修正辨識結果。
 - 本地資料庫（IndexedDB / Dexie）
 - Google Drive 雲端備份與還原
 - 中英雙語 UI（i18n）

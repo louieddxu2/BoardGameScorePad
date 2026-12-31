@@ -14,6 +14,7 @@ def segments(im):
     for c in (lab[...,0],lab[...,1],lab[...,2]):
         s=cv.createLineSegmentDetector(cv.LSD_REFINE_STD).detect(c)[0]
         if s is not None: out.append(s.reshape(-1,4))
+    if not out: return np.empty((0,4),np.float32)
     s=np.vstack(out); return s[np.hypot(s[:,2]-s[:,0],s[:,3]-s[:,1])>14]
 def rot(v):
     return cv.Rodrigues(np.array([v[0],v[1],0.]))[0]
@@ -84,6 +85,7 @@ def lattice(q,g,wt,lo,hi):
     return s,p,np.array([u+v/2,v*np.sqrt(3)/2])*p,out
 def start(im):
     h,w=im.shape[:2]; S=segments(im); best=None
+    if not len(S): return None
     for s,a,b in tilt(S,w,h):
         s,a0=order(S,(a,b),w,h); H=view((a,b),a0,w,h); q,g,wt=points(S,H)
         r=proj(H,np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); sc=np.sqrt(abs(np.linalg.det(r[1:]-r[0])))      # size of a pixel in the middle
@@ -132,6 +134,7 @@ def alone(b,c):
 def grow(b,w,h,T0=None):
     """Follow the tiles outwards from the clearest one, or from T0 (places already known); every tile keeps its own small shift."""
     global PX
+    if b is None: return {}
     q,g,wt,p,o=b['q'],b['g'],b['wt'],b['p'],b['o']; Hi=np.linalg.inv(b['H']); r=proj(b['H'],np.array([[w/2,h/2],[w/2+1,h/2],[w/2,h/2+1]])); PX=np.sqrt(abs(np.linalg.det(r[1:]-r[0])))
     inside=lambda c:shown(Hi,c,p,w,h) if ((np.c_[c+HEX*p,np.ones(6)]@Hi[2])>0).all() else False
     mid=np.array([w/2,h/2]); base=np.round((proj(b['H'],mid[None])[0]-o)/p*[1,2/np.sqrt(3)]); S0=[]
@@ -539,7 +542,9 @@ def seen(b,T):
     k=b.get('seed') or max(T,key=lambda t:T[t][1].sum()); c=T[k][0]-centre(k[0],k[1],b['p']); return np.linalg.inv(b['H'])@np.array([[b['p'],0,c[0]],[0,b['p'],c[1]],[0,0,1.]])
 def known(im,A):
     """The picture under a view known beforehand."""
-    H=np.linalg.inv(A); h,w=im.shape[:2]; H=H/(H[2]@[w/2,h/2,1]); S=segments(im); q,g,wt=points(S,H); return dict(H=H,p=1.,o=np.zeros(2),q=q,g=g,wt=wt,S=S,v=(0,0))
+    H=np.linalg.inv(A); h,w=im.shape[:2]; H=H/(H[2]@[w/2,h/2,1]); S=segments(im)
+    if not len(S): return None
+    q,g,wt=points(S,H); return dict(H=H,p=1.,o=np.zeros(2),q=q,g=g,wt=wt,S=S,v=(0,0))
 def read(im,view=None,tiles=None):
     """Every tile: place in the grid, terrain of its six sides, its token, and where that is in the photo (shares of its size)."""
     global F

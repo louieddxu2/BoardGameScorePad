@@ -43,7 +43,7 @@ def proj(M, Q):
     return (t[:, :2] / t[:, 2:]).transpose(0, 2, 1)
 
 
-# Symmetric half-seam measurements from fr1_1 (harmonies_print_probe.blank).
+# Symmetric half-seam profile in cell units.
 # Radius along the side normal every 0.01 pitch from the side midpoint.
 PRINT_RADII = np.array(
     [

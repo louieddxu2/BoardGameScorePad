@@ -1,27 +1,9 @@
-"""Development replay for oblique A-side photos, with four possible heights.
-Run python scripts/harmonies_grid_probe.py from the checkout with local images.
-The 45 hand-selected visible cells are not a blind test. Compare all labeled
-fields separately using the original rule-aware classifier on both poses.
-"""
+"""Measure support for projected grid edges in a board photograph."""
 
-import argparse
-import json
 import numpy as np
 import cv2 as cv
 import harmonies_detector as m
 from harmonies_geometry import print_contour
-
-VISIBLE = {
-    "18": [7, 21, 13, 18, 8],
-    "19": [2, 18, 5, 23, 9],
-    "ho1_2": [12, 14, 23, 22, 18],
-    "ho4_9": [19, 22, 18, 14, 9],
-    "ho5_6": [3, 9, 7, 14, 18, 13, 15],
-    "nw1_3": [4, 18, 14, 5, 22],
-    "nw8_5": [8, 13, 22, 6, 15],
-    "nw9_0": [5, 14, 23, 20, 10],
-    "nw9_4": [7, 15, 20],
-}
 
 
 def seam_scores(im, Hs, front_only=False):
@@ -79,7 +61,7 @@ def outer_scores(im, Hs, base):
         ).astype(float)
         return gray[:, :-2] - gray[:, 2:]
 
-    if not len(n):
+    if not len(n) or m.ref is None or m.template is None:
         return np.zeros((len(Hs), 0))
     expected = profile(cv.cvtColor(m.ref, cv.COLOR_BGR2GRAY), m.template)
 
@@ -192,64 +174,3 @@ def local_score(raw, A, j, h, *, grid=m.xy):
         + 0.6 * np.mean(weight[0][mask[0]])
         - 0.04 * (z[:2] @ z[:2]) / 0.065**2
     )
-
-
-def evaluate(c, im, color, width, H):
-    T = m.transforms(H, im)
-    T4 = np.concatenate([T, [T[3] + (T[1] - T[0])]])
-    B = np.array([m.findstack(im, T4, r) for r in [0.81, 0.83, 0.85, 0.87, 0.89]])
-    f, h = m.surfaces(color, T, B[:, :, :3].copy(), width)[:2]
-    bad = e.compare(c, dict(faces=f, heights=h))[2]
-    rows = []
-    key = c["id"]
-    for k in VISIBLE[key]:
-        vals = [local_score(color, T4, k - 1, h) for h in range(1, 5)]
-        V = B[:, k - 1, :, 0].mean(0)
-        rows.append((key, k, int(c["heights"][k - 1]), V, np.array(vals)))
-    return bad, rows
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--front-only",
-        action="store_true",
-        help="Use only the 13 closest seams for scoring",
-    )
-    args = parser.parse_args()
-    refs = m.references()
-    ref = json.loads(e.MANIFEST.read_text(encoding="utf-8-sig"))
-    before = []
-    after = []
-    for c in ref["cases"] + ref["additional"]:
-        key = c["id"]
-        if key not in VISIBLE:
-            continue
-        path = e.path_for(c)
-        gray = m.read(path)
-        im = m.resized(gray)
-        color = m.resized(m.read(path, 1))
-        candidates = sorted(
-            m.pose_candidates(im, refs, include_points=True), key=lambda r: -r[0]
-        )
-        if not candidates:
-            raise RuntimeError("Missing board " + key)
-        base = np.array(candidates[0][1])
-        H, j, merged = choose_pose(im, candidates, args.front_only)
-        old = evaluate(c, im, color, gray.shape[1], base)
-        new = evaluate(c, im, color, gray.shape[1], H) if j else old
-        print(
-            key, "rank", j + 1, "merged", merged, "errors", old[0], new[0], flush=True
-        )
-        before.extend(old[1])
-        after.extend(new[1])
-    for label, rows in [("original", before), ("seams", after)]:
-        for w in [0, 0.05, 0.1, 0.2, 0.4]:
-            errors = [
-                (key, k) for key, k, t, v, f in rows if (v + w * f).argmax() + 1 != t
-            ]
-            print(label, w, len(rows) - len(errors), len(rows), errors)
-
-
-if __name__ == "__main__":
-    main()
