@@ -23,11 +23,13 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     items: [
-      { kind: 'new', zh: '和諧之森和卡斯卡迪亞可以拍照計分：輸入總分時按「拍照計分」拍照，就會自動填入分數，看錯的地方可以點照片修正；卡斯卡迪亞的動物要選好計分卡才會算。',
-        en: 'Score Harmonies and Cascadia from a photo: tap “Photo score” while entering a total, and the scores are filled in; tap the photo to correct anything misread. For Cascadia, wildlife counts once its scoring cards are chosen.' },
+      { kind: 'new', zh: '和諧之森和卡斯卡迪亞可以拍照計分：輸入總分時按「拍照計分」拍照，就會自動填入分數，看錯的地方可以點照片修正；卡斯卡迪亞的動物要選好計分卡才會算，和諧之森的擴充要先開啟擴充模組。',
+        en: 'Score Harmonies and Cascadia from a photo: tap “Photo score” while entering a total, and the scores are filled in; tap the photo to correct anything misread. For Cascadia, wildlife counts once its scoring cards are chosen; for the Harmonies expansion, turn its modules on first.' },
       { kind: 'new', zh: '新增內建計分板「天燈谷」。' },
       { kind: 'new', zh: '選好遊戲後，開局面板會依遊玩紀錄預選勝負規則，例如合作模式。',
         en: 'When you select a game, the setup panel uses your play history to preselect a win condition, such as co-op mode.' },
+      { kind: 'new', zh: '多人連線視窗會顯示目前的連線方式，例如直連或中繼。',
+        en: 'The multiplayer window shows how devices are connected, such as directly or through a relay.' },
       { kind: 'improved', zh: '無法加入多人房間時，會提示和房主連上同一個 Wi-Fi 或手機熱點再試。',
         en: 'If joining a room fails, the app now suggests using the same Wi-Fi or phone hotspot as the host.' },
       { kind: 'fixed', zh: '模組分組中沒有專屬計分項目的選項（例如圖板 A 面）現在會顯示，也能設為開局預設。',
