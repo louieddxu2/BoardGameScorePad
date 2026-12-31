@@ -5,19 +5,24 @@ import { useSessionTranslation } from '../../../i18n/session';
 import { useCommonTranslation } from '../../../i18n/common';
 import { MultiplayerConnectionStatus } from '../../../features/multiplayer/multiplayerSessionManager';
 
+import { describeRoutes } from '../parts/multiplayerRoutes';
+import type { RoomRoutes } from '../../../features/multiplayer/relay/roomAccess';
+
 interface MultiplayerParticipantRoomModalProps {
+  routes?: RoomRoutes;
   isOpen: boolean;
   onLeave: () => void | Promise<void>;
   onClose: () => void;
   connectionStatus?: MultiplayerConnectionStatus;
 }
 
-const MultiplayerParticipantRoomModal: React.FC<MultiplayerParticipantRoomModalProps> = ({ isOpen, onLeave, onClose, connectionStatus }) => {
+const MultiplayerParticipantRoomModal: React.FC<MultiplayerParticipantRoomModalProps> = ({ isOpen, onLeave, onClose, connectionStatus, routes }) => {
   const { t } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
   const { zIndex } = useModalBackHandler(isOpen, onClose, 'multiplayer-participant-room');
 
   if (!isOpen) return null;
+  const active = connectionStatus === 'connected' && describeRoutes(t, routes, false);
 
   return (
     <div className="modal-backdrop p-4" style={{ zIndex }} onClick={onClose}>
@@ -27,6 +32,9 @@ const MultiplayerParticipantRoomModal: React.FC<MultiplayerParticipantRoomModalP
           <button type="button" onClick={onClose} className="p-2 -mr-2 text-txt-muted hover:text-txt-primary" aria-label={tCommon('close')}><X size={20} /></button>
         </div>
         <p className="text-sm leading-relaxed text-txt-secondary">{t('multiplayer_connection_desc')}</p>
+        {active && (
+          <p role="status" className="mt-4 text-sm font-bold text-txt-primary">{active}</p>
+        )}
         {connectionStatus === 'reconnecting' && (
           <div className="mt-4 flex items-center gap-2 rounded-lg border border-status-warning/40 bg-status-warning/10 px-3 py-2 text-sm text-status-warning">
             <RefreshCw size={16} className="shrink-0 animate-spin" />

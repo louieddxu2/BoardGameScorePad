@@ -1,3 +1,5 @@
+import { parseRelayFragment, relayFragment } from './relay/roomAccess';
+
 export const MULTIPLAYER_PENDING_JOIN_STORAGE_KEY = 'boardgame-scorepad-pending-room-join';
 export const MULTIPLAYER_UPDATE_JOIN_STORAGE_KEY = 'boardgame-scorepad-update-room-join';
 export const MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM = 'resumeRoom';
@@ -5,7 +7,7 @@ export const MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM = 'resumeRoom';
 const UPDATE_AUTHORIZATION_TTL_MS = 60_000;
 const LEGACY_PENDING_JOIN_TTL_MS = 30 * 60_000;
 
-type StoredRoomJoin = { roomId: string; createdAt: number };
+type StoredRoomJoin = { roomId: string; createdAt: number; fragment?: string };
 
 const readStoredRoomJoin = (storage: Pick<Storage, 'getItem'>, key: string): StoredRoomJoin | null => {
   try {
@@ -13,7 +15,7 @@ const readStoredRoomJoin = (storage: Pick<Storage, 'getItem'>, key: string): Sto
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<StoredRoomJoin>;
     return typeof value.roomId === 'string' && value.roomId !== '' && typeof value.createdAt === 'number' && Number.isFinite(value.createdAt)
-      ? { roomId: value.roomId, createdAt: value.createdAt }
+      ? { roomId: value.roomId, createdAt: value.createdAt, ...(typeof value.fragment === 'string' ? { fragment: value.fragment } : {}) }
       : null;
   } catch {
     return null;
@@ -32,8 +34,10 @@ export const rememberPendingMultiplayerRoomJoin = (
   storage: Pick<Storage, 'setItem'>,
   roomId: string,
   now = Date.now(),
+  hash = '',
 ) => {
-  storage.setItem(MULTIPLAYER_PENDING_JOIN_STORAGE_KEY, JSON.stringify({ roomId, createdAt: now }));
+  const fragment = relayFragment(parseRelayFragment(hash));
+  storage.setItem(MULTIPLAYER_PENDING_JOIN_STORAGE_KEY, JSON.stringify({ roomId, createdAt: now, ...(fragment && { fragment }) }));
 };
 
 export const clearPendingMultiplayerRoomJoin = (storage: Pick<Storage, 'removeItem'>) => {

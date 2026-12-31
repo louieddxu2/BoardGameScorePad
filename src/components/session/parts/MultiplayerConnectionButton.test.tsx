@@ -44,6 +44,28 @@ describe('multiplayer connection button', () => {
     expect(onClick).toHaveBeenCalledTimes(10);
   });
 
+  it('shows the active routes, reserving the cloud badge for a live relay', () => {
+    const routes = { direct: 1, turn: 0, webRtc: 0, relay: 0, directReady: true, relayReady: true, relayEnabled: true };
+    const props: Props = { role: 'host', status: 'connected', routes, connectionCount: 1,
+      onClick: vi.fn(), onMouseDown: vi.fn() };
+    const { getByRole, rerender } = render(buttonView(props));
+    const button = getByRole('button');
+    expect(button).toHaveAccessibleName(/P2P 直連 1 台/);
+    expect(button.querySelector('.lucide-cloud')).toBeNull();
+    rerender(buttonView({ ...props, connectionCount: 2, routes: { ...routes, relay: 1 } }));
+    expect(button).toHaveAccessibleName(/P2P 直連 1 台 · 雲端中繼 1 台/);
+    expect(button.querySelector('.lucide-cloud')).toBeInTheDocument();
+    rerender(buttonView({ ...props, role: 'player', routes: { ...routes, direct: 0, relay: 1 } }));
+    expect(button).toHaveAccessibleName(/雲端中繼$/);
+    rerender(buttonView({ ...props, role: 'player', routes: { ...routes, direct: 0, turn: 1 } }));
+    expect(button).toHaveAccessibleName(/TURN 中繼$/);
+    rerender(buttonView({ ...props, role: 'player', routes: { ...routes, direct: 0, webRtc: 1 } }));
+    expect(button).toHaveAccessibleName(/WebRTC（路徑未確認）$/);
+    rerender(buttonView({ ...props, role: 'player', status: 'reconnecting', routes: { ...routes, direct: 0 } }));
+    expect(button).not.toHaveAccessibleName(/雲端中繼|P2P/);
+    expect(button.querySelector('.lucide-cloud')).toBeNull();
+  });
+
   it('distinguishes an empty open room from board sync progress and interruptions', () => {
     const props: Props = { role: 'host', status: 'connecting', connectionCount: 0,
       onClick: vi.fn(), onMouseDown: vi.fn() };

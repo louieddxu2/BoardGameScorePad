@@ -6,7 +6,11 @@ import { useSessionTranslation } from '../../../i18n/session';
 import { useCommonTranslation } from '../../../i18n/common';
 import type { BoardSyncStatus } from '../../../features/multiplayer/multiplayerRoomController';
 
+import { describeRoutes } from '../parts/multiplayerRoutes';
+import { getRelayEndpoint, type RoomRoutes } from '../../../features/multiplayer/relay/roomAccess';
+
 interface MultiplayerRoomModalProps {
+  routes?: RoomRoutes;
   isOpen: boolean;
   isReconnecting?: boolean;
   joinUrl: string;
@@ -20,11 +24,17 @@ interface MultiplayerRoomModalProps {
   onClose: () => void;
 }
 
-const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, isReconnecting = false, joinUrl, connectionCount, boardSyncStatus, isOpeningRoom = false, hasOpenError = false, onOpenRoom, onPublishBoardUpdate, onCloseRoom, onClose }) => {
+const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ routes, isOpen, isReconnecting = false, joinUrl, connectionCount, boardSyncStatus, isOpeningRoom = false, hasOpenError = false, onOpenRoom, onPublishBoardUpdate, onCloseRoom, onClose }) => {
   const { t } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
   const { zIndex } = useModalBackHandler(isOpen, onClose, 'multiplayer-room');
   const description = joinUrl ? 'multiplayer_room_desc' : isReconnecting ? 'multiplayer_reconnecting' : 'multiplayer_intro_desc';
+  const routeLabel = describeRoutes(t, routes, true);
+  const readiness = routes?.relayEnabled && (
+    !routes.relayReady ? t('multiplayer_relay_unavailable') :
+    !routes.directReady ? t('multiplayer_relay_only') :
+    !routes.relay ? t('multiplayer_relay_standby') : ''
+  );
   const handlePublish = async () => {
     if (boardSyncStatus !== 'error') return;
     try {
@@ -73,9 +83,14 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, isR
             {joinUrl && (
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2.5 text-sm font-medium text-txt-secondary">
                 <UsersRound size={17} className="shrink-0 text-brand-primary" />
-                <span>{connectionCount > 0 ? t('multiplayer_connected_count', { count: connectionCount }) : t('multiplayer_waiting')}</span>
+                <div aria-live="polite" aria-atomic="true">
+                  <span>{connectionCount > 0 ? t('multiplayer_connected_count', { count: connectionCount }) : t('multiplayer_waiting')}</span>
+                  {routeLabel && <p className="font-bold text-txt-primary">{routeLabel}</p>}
+                  {readiness && <p className="text-xs">{readiness}</p>}
+                </div>
               </div>
             )}
+            <p className="mt-2 text-xs text-txt-secondary">{t('multiplayer_host_awake')}</p>
             {onCloseRoom && (
               <div className="mt-5 border-t border-surface-border pt-4">
                 <button type="button" onClick={() => { void onCloseRoom(); }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-status-danger bg-status-danger px-3 py-3 text-base font-bold text-txt-on-color transition-colors hover:bg-status-danger/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-status-danger">
@@ -87,6 +102,7 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ isOpen, isR
           </>
         ) : (
           <>
+            {getRelayEndpoint() && <p className="text-sm text-txt-secondary">{t('multiplayer_relay_notice')}</p>}
             {hasOpenError && <p role="alert" className="mt-4 rounded-lg border border-status-danger/40 bg-status-danger/10 px-3 py-2 text-sm text-status-danger">{t('multiplayer_create_failed')}</p>}
             <div className="mt-5">
               <button type="button" onClick={() => { void onOpenRoom?.(); }} disabled={isOpeningRoom || !onOpenRoom} className="btn-action-primary min-h-12 w-full justify-center gap-2 text-base disabled:opacity-70">

@@ -7,12 +7,13 @@ import { createMultiplayerP2PRuntimeTransport } from './multiplayerP2PRuntimeTra
 import { createMultiplayerHostRoomRuntime } from './multiplayerRoomRuntime';
 import { multiplayerSessionManager } from './multiplayerSessionManager';
 import { MULTIPLAYER_JOIN_DEADLINE_MS } from './multiplayerConnectionLifecycle';
+import { createRelayAccess, type RelayAccess } from './relay/roomAccess';
 import { releaseMultiplayerRoomOwnership, retainMultiplayerCompletionRelay } from './multiplayerPersistence';
 
-/** New and resumed rooms advertise the same ID only while PeerJS has registered it. */
-export const createMultiplayerHostTransport = (roomId: string, onReady?: () => void) =>
+/** Show the invitation only when at least one route has registered. */
+export const createMultiplayerHostTransport = (roomId: string, relay?: RelayAccess, onReady?: () => void) =>
   createMultiplayerP2PRuntimeTransport({
-    Peer,
+    Peer, relay,
     adapter: createLocalScoreStateSyncAdapter(roomId, 'host'),
     logger: message => console.info('[multiplayer]', message),
     onHostReadyChange: ready => {
@@ -40,13 +41,15 @@ export const openMultiplayerHostRoom = async ({
   let timeout: number | undefined;
   const cancelRegistration = () => settleRegistration?.(false);
   try {
-    const deviceId = await getOrCreateMultiplayerDeviceId(multiplayerDeliveryStore);
+    const [deviceId, relay] = await Promise.all([
+      getOrCreateMultiplayerDeviceId(multiplayerDeliveryStore), createRelayAccess(),
+    ]);
     const { currentSession: roomSession, activeTemplate: roomTemplate } = readBoard();
     if (!isCurrentRequest() || !roomSession || !roomTemplate) return;
 
-    roomId = `scorepad-${generateId(12)}`;
+    roomId = `scorepad-${generateId(24)}`;
     const createdRoomId = roomId;
-    transport = createMultiplayerHostTransport(roomId, () => settleRegistration?.(true));
+    transport = createMultiplayerHostTransport(roomId, relay, () => settleRegistration?.(true));
     const callbacks = multiplayerSessionManager.createRuntimeCallbacks(roomId);
     const runtime = await createMultiplayerHostRoomRuntime({
       roomId,

@@ -2,6 +2,7 @@ import { ScoreStateSyncAdapter, SyncItem } from './scoreStateSyncAdapter';
 
 export interface P2PDataConnection {
   peer?: string;
+  peerConnection?: RTCPeerConnection;
   open: boolean;
   send(data: unknown): void;
   close(): void;
@@ -76,6 +77,7 @@ export const createP2PHandshakeSync = (options: {
   onMessage?: (message: unknown, connection: P2PDataConnection) => void | Promise<void>;
   onConnectionOpen?: (connection: P2PDataConnection) => void | Promise<void>;
   onHostReadyChange?: (ready: boolean) => void;
+  onClientFailure?: () => void;
   onConnectionClose?: (connection: P2PDataConnection) => void | Promise<void>;
   onConnectionChange?: (connectionCount: number) => void | Promise<void>;
   logger?: (message: string, level?: 'info' | 'error') => void;
@@ -281,6 +283,7 @@ export const createP2PHandshakeSync = (options: {
         log(`Join failed: ${String(error)}`, 'error');
         disposeTransport();
         scheduleReconnect('join-error');
+        options.onClientFailure?.();
       }
     });
     nextPeer.on('error', (error) => {
@@ -288,6 +291,7 @@ export const createP2PHandshakeSync = (options: {
       log(`Join error: ${String(error)}`, 'error');
       disposeTransport();
       scheduleReconnect('peer-error');
+      options.onClientFailure?.();
     });
     return nextPeer;
   };

@@ -1,0 +1,15 @@
+{
+  "name": "scorepad-room-relay",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  // Fail closed. Set ALLOWED_ORIGINS to the exact app origins at deploy time.
+  "vars": { "ALLOWED_ORIGINS": "" },
+  "ratelimits": [
+    { "name": "HANDSHAKES", "namespace_id": "473021", "simple": { "limit": 90, "period": 60 } }
+  ],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ScoreRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ScoreRoom"] }]
+}

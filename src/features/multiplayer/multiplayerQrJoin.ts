@@ -9,6 +9,7 @@ type JoinTransport = ReturnType<typeof createMultiplayerP2PRuntimeTransport>;
 /** Owns the network side of a fresh QR join; the caller owns its UI and deadline. */
 export const startMultiplayerQrJoin = async (options: {
   roomId: string;
+  relay?: import('./relay/roomAccess').RelayAccess;
   isCurrent: () => boolean;
   isJoining: () => boolean;
   onRoomClosed: () => void;
@@ -56,6 +57,7 @@ export const startMultiplayerQrJoin = async (options: {
     Peer,
     adapter,
     forceInitialSync: true,
+    relay: options.relay,
     logger: (message) => console.info('[multiplayer]', message),
   });
   options.onTransportCreated(transport);

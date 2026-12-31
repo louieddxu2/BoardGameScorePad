@@ -105,14 +105,15 @@ export const useMultiplayerRoomLifecycle = ({
   const clearRoomUrlQuery = useCallback(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has('room') && !url.searchParams.has(MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM)) return;
+    if (url.hash.startsWith('#relay=')) url.hash = '';
     url.searchParams.delete('room');
     url.searchParams.delete(MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM);
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
-  const rememberPendingRoomJoin = useCallback((roomId: string) => {
+  const rememberPendingRoomJoin = useCallback((roomId: string, hash = '') => {
     try {
-      rememberPendingMultiplayerRoomJoin(sessionStorage, roomId);
+      rememberPendingMultiplayerRoomJoin(sessionStorage, roomId, Date.now(), hash);
       (window as ScorePadWindow).__boardGameScorePadMultiplayerJoinRoomId = roomId;
     } catch {
       // Storage can be unavailable in private or embedded browser contexts.
@@ -445,6 +446,7 @@ export const useMultiplayerRoomLifecycle = ({
     : null;
   const multiplayerJoinUrl = activeMultiplayerRoom?.role === 'host' && multiplayerRoomState?.status === 'connected'
     ? createMultiplayerJoinUrl(window.location.origin, window.location.pathname, activeMultiplayerRoom.roomId)
+      + (multiplayerRoomState.runtime?.role === 'host' ? multiplayerRoomState.runtime.inviteFragment ?? '' : '')
     : '';
 
   const handlePublishMultiplayerBoardUpdate = useCallback(async () => {

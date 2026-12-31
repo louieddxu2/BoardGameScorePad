@@ -5,6 +5,7 @@ import { LanguageProvider } from '../../i18n';
 import { AppView } from '../../types';
 import { _resetActiveCountForTesting } from '../../hooks/useModalBackHandler';
 import AppWorkspace from './AppWorkspace';
+import MultiplayerParticipantRoomModal from '../session/modals/MultiplayerParticipantRoomModal';
 
 // Other screens are outside this test; retain the real room modal and its history handling.
 vi.mock('../dashboard/Dashboard', () => ({ default: () => null }));
@@ -25,6 +26,23 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+it('shows the player the current route and clears it while reconnecting', () => {
+  const route = { direct: 0, turn: 0, webRtc: 0, relay: 1, directReady: true, relayReady: true, relayEnabled: true };
+  const modal = (connected: boolean, routes = route) => (
+    <LanguageProvider>
+      <MultiplayerParticipantRoomModal isOpen routes={routes} onClose={vi.fn()} onLeave={vi.fn()}
+        connectionStatus={connected ? 'connected' : 'reconnecting'} />
+    </LanguageProvider>
+  );
+  const { rerender } = render(modal(true));
+  expect(screen.getByRole('status')).toHaveTextContent('Cloud relay');
+  rerender(modal(false));
+  expect(screen.queryByText('Cloud relay')).toBeNull();
+  expect(screen.getByText(/Reconnecting/)).toBeVisible();
+  rerender(modal(true, { ...route, direct: 1, relay: 0 }));
+  expect(screen.getByRole('status')).toHaveTextContent('Direct (P2P)');
+});
 
 it('routes the entry to the introduction without a host room, then shows QR in the same dialog after confirmation', async () => {
   type Props = React.ComponentProps<typeof AppWorkspace>;
@@ -79,6 +97,21 @@ it('routes the entry to the introduction without a host room, then shows QR in t
 
   expect(screen.getByRole('dialog')).toBe(dialog);
   expect(screen.getByRole('img')).toBeInTheDocument();
+  const routes = { direct: 1, turn: 0, webRtc: 0, relay: 0, directReady: true, relayReady: true, relayEnabled: true };
+  const state = {
+    role: 'host', roomId: 'room-1', status: 'connected', routes, connectionCount: 1,
+    isViewAttached: true, runtime: null, participantClaims: {}, boardSyncStatus: 'synced', hasUnpublishedBoardUpdate: false,
+  } as const;
+  props.multiplayer = { ...props.multiplayer, activeMultiplayerRoomState: state };
+  rerender(workspace());
+  expect(screen.getByText('Direct (P2P) · 1')).toBeVisible();
+  expect(screen.getByText('Cloud relay on standby')).toBeVisible();
+  props.multiplayer = { ...props.multiplayer, activeMultiplayerRoomState: {
+    ...state, connectionCount: 2, routes: { ...routes, relay: 1 },
+  } };
+  rerender(workspace());
+  expect(screen.getByText('Direct (P2P) · 1 · Cloud relay · 1')).toBeVisible();
+  expect(screen.queryByText('Cloud relay on standby')).toBeNull();
   const previousUrl = props.multiplayer.multiplayerJoinUrl;
   props.multiplayer = { ...props.multiplayer, multiplayerJoinUrl: '' };
   rerender(workspace());

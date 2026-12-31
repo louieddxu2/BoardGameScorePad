@@ -1,5 +1,7 @@
 import React from 'react';
-import { Check, Circle, CircleAlert, RefreshCw, UsersRound } from 'lucide-react';
+import { Check, Circle, CircleAlert, Cloud, RefreshCw, UsersRound } from 'lucide-react';
+import { describeRoutes } from './multiplayerRoutes';
+import type { RoomRoutes } from '../../../features/multiplayer/relay/roomAccess';
 import { useSessionTranslation, type SessionTranslationKey } from '../../../i18n/session';
 import type { MultiplayerConnectionStatus } from '../../../features/multiplayer/multiplayerSessionManager';
 import type { BoardSyncStatus } from '../../../features/multiplayer/multiplayerRoomController';
@@ -8,6 +10,7 @@ interface MultiplayerConnectionButtonProps {
   role?: 'host' | 'player';
   status?: MultiplayerConnectionStatus;
   connectionCount?: number;
+  routes?: RoomRoutes;
   boardSyncStatus?: BoardSyncStatus;
   onClick: () => void;
   onMouseDown: React.MouseEventHandler<HTMLButtonElement>;
@@ -46,7 +49,7 @@ const getDisplayStatus = (
 };
 
 const MultiplayerConnectionButton: React.FC<MultiplayerConnectionButtonProps> = ({
-  role, status, connectionCount = 0, boardSyncStatus, onClick, onMouseDown, idleLabel, previewPlayerNumber,
+  role, status, routes, connectionCount = 0, boardSyncStatus, onClick, onMouseDown, idleLabel, previewPlayerNumber,
 }) => {
   const { t } = useSessionTranslation();
   const displayStatus = getDisplayStatus(role, status, connectionCount, boardSyncStatus);
@@ -54,7 +57,10 @@ const MultiplayerConnectionButton: React.FC<MultiplayerConnectionButtonProps> = 
   const busy = displayStatus === 'connecting' || displayStatus === 'reconnecting' || displayStatus === 'syncing';
   const warning = displayStatus === 'reconnecting' || displayStatus === 'syncing';
   const hasError = displayStatus === 'disconnected' || displayStatus === 'error';
-  const StatusIcon = busy ? RefreshCw : hasError ? CircleAlert : displayStatus === 'connected' ? Check : Circle;
+  const routeLabel = displayStatus === 'connected' ? describeRoutes(t, routes, role === 'host') : '';
+  const StatusIcon = busy ? RefreshCw : hasError ? CircleAlert : displayStatus === 'connected'
+    ? routes?.relay ? Cloud : Check
+    : Circle;
   const buttonClass = hasError
     ? 'border-status-danger/60 bg-status-danger/10 text-status-danger hover:bg-status-danger/20'
     : warning
@@ -64,9 +70,10 @@ const MultiplayerConnectionButton: React.FC<MultiplayerConnectionButtonProps> = 
         : displayStatus
           ? 'border-status-info/60 bg-status-info/10 text-status-info hover:bg-status-info/20'
           : 'border-surface-border text-txt-muted hover:text-brand-primary hover:bg-surface-hover';
-  const description = role && label
+  const statusLabel = role && label
     ? `${t(role === 'host' ? 'multiplayer_role_host' : 'multiplayer_role_player')} · ${label}${role === 'host' ? ` · ${t('multiplayer_connected_count', { count: connectionCount })}` : ''}`
     : idleLabel;
+  const description = routeLabel ? [statusLabel, routeLabel].join(' · ') : statusLabel;
 
   return (
     <button

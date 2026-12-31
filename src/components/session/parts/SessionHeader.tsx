@@ -38,6 +38,7 @@ interface SessionHeaderProps {
   multiplayerPreviewPlayerNumber?: number | null;
   onOpenMultiplayerRoom?: () => void;
   multiplayerConnectionCount?: number;
+  multiplayerRoutes?: import('../../../features/multiplayer/relay/roomAccess').RoomRoutes;
   multiplayerBoardSyncStatus?: BoardSyncStatus;
   onOpenMultiplayerParticipantRoom?: () => void;
   multiplayerConnectionStatus?: MultiplayerConnectionStatus;
@@ -73,6 +74,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
   multiplayerPreviewPlayerNumber,
   onOpenMultiplayerRoom,
   multiplayerConnectionCount,
+  multiplayerRoutes,
   multiplayerBoardSyncStatus,
   onOpenMultiplayerParticipantRoom,
   multiplayerConnectionStatus,
@@ -171,6 +173,7 @@ const SessionHeader: React.FC<SessionHeaderProps> = ({
             role={onOpenMultiplayerRoom && multiplayerConnectionCount !== undefined ? 'host' : onOpenMultiplayerParticipantRoom ? 'player' : undefined}
             status={multiplayerConnectionStatus}
             connectionCount={multiplayerConnectionCount}
+            routes={multiplayerRoutes}
             boardSyncStatus={multiplayerBoardSyncStatus}
             idleLabel={onOpenMultiplayerRoom ? t('multiplayer_open_room') : multiplayerPreviewLabel}
             previewPlayerNumber={multiplayerPreviewPlayerNumber}

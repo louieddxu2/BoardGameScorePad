@@ -257,6 +257,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
           joinUrl={multiplayerJoinUrl}
           isReconnecting={activeMultiplayerRoom?.role === 'host' && !multiplayerJoinUrl}
           connectionCount={multiplayerRoomState?.connectionCount ?? 0}
+          routes={multiplayerRoomState?.routes}
           boardSyncStatus={multiplayerRoomState?.boardSyncStatus ?? 'synced'}
           isOpeningRoom={isOpeningMultiplayerRoom}
           hasOpenError={hasMultiplayerRoomOpenError}
@@ -271,6 +272,7 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
         <MultiplayerParticipantRoomModal
           isOpen
           connectionStatus={multiplayerRoomState?.status}
+          routes={multiplayerRoomState?.routes}
           onLeave={actions.handleLeaveMultiplayerRoom}
           onClose={() => setIsMultiplayerParticipantRoomModalOpen(false)}
         />

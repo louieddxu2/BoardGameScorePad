@@ -211,6 +211,18 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     return result;
   };
 
+  it('passes only the scanned relay invitation to the join and removes it from the address bar', async () => {
+    const channel = 'a'.repeat(64);
+    const key = 'b'.repeat(64);
+    window.history.replaceState({}, '', `/?room=room-1&resumeRoom=room-1&keep=1#relay=${channel}.${key}`);
+    const { unmount } = renderLifecycle();
+    await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
+    expect(vi.mocked(createMultiplayerP2PRuntimeTransport).mock.calls[0][0].relay).toEqual({ channel, key });
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('?keep=1');
+    unmount();
+  });
+
   describe('host room confirmation', () => {
     beforeEach(() => {
       appData.currentSession = { id: 'session-1', status: 'active', templateId: 'template-1', players: [] };

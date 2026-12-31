@@ -285,6 +285,8 @@ export interface GameSession extends GameIdentity {
 
 export interface MultiplayerRoomRecord {
   roomId: string;
+  /** Device-only. Never part of GameSession, an export, or a bootstrap message. */
+  localRelay?: { channel: string; key: string; owner?: string };
   /** Local page ownership only; never sent in the multiplayer protocol. */
   localOwnerId?: string;
   sessionId: string;

@@ -7,12 +7,15 @@ import { BoardSyncStatus, MultiplayerRoomTransport, ParticipantClaimCounts, crea
 import { createMultiplayerHostSession, createMultiplayerPlayerSessionFromBootstrap } from './multiplayerSession';
 import { BootstrapPackageMessage, MULTIPLAYER_PROTOCOL_VERSION } from './protocol';
 import { resolveBootstrapImport } from './sessionBootstrap';
+import { relayFragment, type RelayAccess, type RoomRoutes } from './relay/roomAccess';
 
 /**
  * Runtime composition for a multiplayer room. It deliberately has no PeerJS,
  * QR, or UI dependency: callers provide the established handshake transport.
  */
 export interface MultiplayerRoomRuntimeTransport extends MultiplayerRoomTransport {
+  localRelay?: RelayAccess;
+  getRoutes?(): RoomRoutes;
   startHost?(roomId: string): unknown;
   joinRoom?(roomId: string): unknown;
   stop?(): void;
@@ -48,7 +51,19 @@ const loadRoomSession = async (
   return { session, template };
 };
 
+// Keep access material on the local room row through board replacements. Never
+// put it in the controller's room, session, templates or the exchange protocol.
+const bootstrapStore = (store: MultiplayerBootstrapStore, access?: RelayAccess): MultiplayerBootstrapStore =>
+  access ? {
+    ...store,
+    persistBootstrap: records => store.persistBootstrap({
+      ...records, room: { ...records.room, localRelay: access },
+    }),
+  } : store;
+
 export interface MultiplayerHostRoomRuntime {
+  getRoutes?(): RoomRoutes;
+  inviteFragment?: string;
   role: 'host';
   session: ReturnType<typeof createMultiplayerHostSession>;
   controller: ReturnType<typeof createMultiplayerRoomController>;
@@ -61,6 +76,7 @@ export interface MultiplayerHostRoomRuntime {
 }
 
 export interface MultiplayerPlayerRoomRuntime {
+  getRoutes?(): RoomRoutes;
   role: 'player';
   session: ReturnType<typeof createMultiplayerPlayerSessionFromBootstrap>;
   controller: ReturnType<typeof createMultiplayerPlayerRoomController>;
@@ -95,7 +111,7 @@ export const createMultiplayerHostRoomRuntime = async (options: {
   const hostSession = createMultiplayerHostSession(options);
   const hasStoredOfficialBoard = isOfficialTemplateId(hostSession.template.id)
     && (options.requireExistingSession || options.session.officialVersion !== undefined);
-  const persisted = await persistMultiplayerBootstrapRecords(options.store, {
+  const persisted = await persistMultiplayerBootstrapRecords(bootstrapStore(options.store, options.transport.localRelay), {
     template: hasStoredOfficialBoard ? undefined : hostSession.template,
     session: hostSession.session,
     room: createMultiplayerRoomRecord({
@@ -119,6 +135,8 @@ export const createMultiplayerHostRoomRuntime = async (options: {
   options.transport.setConnectionCloseHandler?.(async (connection) => { await controller.releaseConnection(connection); });
   return {
     role: 'host', session: hostSession, controller,
+    getRoutes: options.transport.getRoutes,
+    inviteFragment: relayFragment(options.transport.localRelay),
     start: () => { options.transport.startHost?.(hostSession.room.roomId); },
     stop: () => { controller.stop(); options.transport.stop?.(); },
     receive: (message, connection) => controller.receive(message, connection),
@@ -180,7 +198,8 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
   now?: () => number;
 }): Promise<MultiplayerPlayerRoomRuntime> => {
   const now = options.now ?? Date.now;
-  const resolvedBootstrap = await persistMultiplayerBootstrap(options.bootstrapMessage, options.store, 'player',
+  const localStore = bootstrapStore(options.store, options.transport.localRelay);
+  const resolvedBootstrap = await persistMultiplayerBootstrap(options.bootstrapMessage, localStore, 'player',
     options.shouldPersist, options.requireExistingSession, options.resolvedLocalTemplate);
   if (!resolvedBootstrap) throw new Error('room_stopped');
   const playerSession = createMultiplayerPlayerSessionFromBootstrap({
@@ -207,7 +226,7 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
     deviceId: options.deviceId,
     deliveryStore: options.deliveryStore,
     snapshotStore: options.store,
-    bootstrapStore: options.store,
+    bootstrapStore: localStore,
     transport: options.transport,
     now,
     onClaimAccepted: async (playerId) => {
@@ -329,6 +348,7 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
 
   return {
     role: 'player', session: playerSession, controller,
+    getRoutes: options.transport.getRoutes,
     start: () => { if (!stopped) options.transport.joinRoom?.(playerSession.room.roomId); },
     stop: () => { abandoned = true; stopRuntime(); },
     leaveRoom: () => {

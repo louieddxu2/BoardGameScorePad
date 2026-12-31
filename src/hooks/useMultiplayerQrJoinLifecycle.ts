@@ -12,7 +12,8 @@ import { isInAppBrowser } from '../components/modals/InAppBrowserGuide';
 import { multiplayerSessionManager } from '../features/multiplayer/multiplayerSessionManager';
 import { startMultiplayerQrJoin } from '../features/multiplayer/multiplayerQrJoin';
 import { MULTIPLAYER_JOIN_DEADLINE_MS } from '../features/multiplayer/multiplayerConnectionLifecycle';
-import { MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM, consumeMultiplayerJoinAfterUpdate } from '../features/multiplayer/multiplayerJoinResume';
+import { MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM, consumeMultiplayerJoinAfterUpdate, getPendingMultiplayerRoomJoin } from '../features/multiplayer/multiplayerJoinResume';
+import { parseRelayFragment } from '../features/multiplayer/relay/roomAccess';
 
 type JoinTransport = ReturnType<typeof createMultiplayerP2PRuntimeTransport>;
 
@@ -38,7 +39,7 @@ interface MultiplayerQrJoinLifecycleOptions {
   clearMultiplayerJoinTimeout: () => void;
   clearPendingRoomJoin: () => void;
   clearRoomUrlQuery: () => void;
-  rememberPendingRoomJoin: (roomId: string) => void;
+  rememberPendingRoomJoin: (roomId: string, hash?: string) => void;
   claimParticipantTab: (roomId: string) => MultiplayerTabClaim;
   releaseParticipantTabClaim: (roomId?: string) => void;
   resetMultiplayerJoinState: (roomId: string, options?: { clearActiveRoom?: boolean }) => void;
@@ -82,6 +83,7 @@ export const useMultiplayerQrJoinLifecycle = ({
     const searchParams = new URLSearchParams(window.location.search);
     const roomIdFromUrl = searchParams.get('room');
     let roomIdFromUpdate: string | null = null;
+    let fragment = window.location.hash;
     if (!roomIdFromUrl) {
       try {
         const navigation = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
@@ -90,6 +92,8 @@ export const useMultiplayerQrJoinLifecycle = ({
           legacyRoomId: searchParams.get(MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM),
           isReloadNavigation: navigation?.type === 'reload',
         });
+        const pending = getPendingMultiplayerRoomJoin(sessionStorage);
+        if (pending && pending.roomId === roomIdFromUpdate) fragment = pending.fragment ?? '';
       } catch {
         roomIdFromUpdate = null;
       }
@@ -131,7 +135,7 @@ export const useMultiplayerQrJoinLifecycle = ({
     // A QR URL is a one-time join intent, not a persistent reconnect route.
     // Consume it before any async handshake so a reload cannot replay the same
     // join after the user has already left the session.
-    rememberPendingRoomJoin(roomId);
+    rememberPendingRoomJoin(roomId, fragment);
     clearRoomUrlQuery();
     let cancelled = false;
     let activeTransport: ReturnType<typeof createMultiplayerP2PRuntimeTransport> | null = null;
@@ -151,6 +155,7 @@ export const useMultiplayerQrJoinLifecycle = ({
       if (!isCurrentJoin()) return;
       await startMultiplayerQrJoin({
         roomId,
+        relay: parseRelayFragment(fragment),
         isCurrent: isCurrentJoin,
         isJoining: () => isJoiningMultiplayerRef.current,
         onRoomClosed: () => {

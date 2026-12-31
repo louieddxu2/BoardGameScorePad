@@ -61,7 +61,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
     }
 
     if (room.role === 'host') {
-      const transport = createMultiplayerHostTransport(room.roomId);
+      const transport = createMultiplayerHostTransport(room.roomId, room.localRelay);
       const callbacks = multiplayerSessionManager.createRuntimeCallbacks(room.roomId);
       const runtime = await restoreMultiplayerHostRoomRuntime({
         roomId: room.roomId,
@@ -94,7 +94,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
         if (managedRoom?.runtime?.role === 'player') await managedRoom.runtime.receive(message);
       },
     });
-    const transport = createMultiplayerP2PRuntimeTransport({ Peer, adapter, logger: (message) => console.info('[multiplayer]', message) });
+    const transport = createMultiplayerP2PRuntimeTransport({ Peer, adapter, relay: room.localRelay, logger: (message) => console.info('[multiplayer]', message) });
     const callbacks = multiplayerSessionManager.createRuntimeCallbacks(room.roomId);
     const runtime = await restoreMultiplayerPlayerRoomRuntime({
       roomId: room.roomId,

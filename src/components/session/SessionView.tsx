@@ -401,6 +401,7 @@ const SessionView: React.FC<SessionViewProps> = (props) => {
         onOpenMultiplayerRoom={capabilities.role === 'host' ? props.onOpenMultiplayerRoom : undefined}
         onOpenMultiplayerParticipantRoom={capabilities.role === 'player' ? props.onOpenMultiplayerParticipantRoom : undefined}
         multiplayerConnectionStatus={managedRoomState?.status}
+        multiplayerRoutes={managedRoomState?.routes}
         multiplayerConnectionCount={managedRoomState?.role === 'host' ? managedRoomState.connectionCount : undefined}
         multiplayerBoardSyncStatus={managedRoomState?.role === 'host' ? managedRoomState.boardSyncStatus : undefined}
         hasVisuals={!!template.globalVisuals}

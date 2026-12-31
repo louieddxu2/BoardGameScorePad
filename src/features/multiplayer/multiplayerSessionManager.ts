@@ -14,6 +14,7 @@ export type MultiplayerConnectionStatus =
 export type ManagedMultiplayerRuntime = MultiplayerHostRoomRuntime | MultiplayerPlayerRoomRuntime;
 
 export interface MultiplayerRoomState {
+  routes?: import('./relay/roomAccess').RoomRoutes;
   roomId: string;
   role: 'host' | 'player';
   status: MultiplayerConnectionStatus;
@@ -60,6 +61,7 @@ export const isMultiplayerRoomReusableForQrScan = (room: MultiplayerRoomState | 
 
 const snapshot = (state: MultiplayerRoomState): MultiplayerRoomState => ({
   ...state,
+  routes: state.runtime?.getRoutes?.(),
   returnedSession: state.returnedSession ? JSON.parse(JSON.stringify(state.returnedSession)) as GameSession : undefined,
   session: state.session ? JSON.parse(JSON.stringify(state.session)) as GameSession : undefined,
 });
@@ -131,7 +133,7 @@ export const createMultiplayerSessionManager = (
       const state = rooms.get(roomId);
       if (!state || !state.runtime) return;
       state.connectionCount = Math.max(0, connectionCount);
-      // For hosts, only the signaling server can confirm the room is reachable.
+      // Host readiness comes from registration with either transport.
       if (state.role === 'player') state.status = state.connectionCount > 0 ? 'connected' : 'reconnecting';
       notify();
     },
