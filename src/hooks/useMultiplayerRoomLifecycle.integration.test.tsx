@@ -303,13 +303,25 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
       expect(mocks.hostRuntime.stop).not.toHaveBeenCalled();
     });
 
+    // Web Crypto can finish after React flushes its updates. Wait for the
+    // actual host start, keeping confirmation and the timeout under test control.
+    const startUnconfirmedHost = async (createRoom: () => Promise<void>) => {
+      const started = new Promise<void>(resolve => {
+        mocks.hostRuntime.start.mockImplementationOnce(() => resolve());
+      });
+      let opening!: Promise<void>;
+      await act(async () => {
+        opening = createRoom();
+        await started;
+      });
+      expect(mocks.hostRuntime.start).toHaveBeenCalledOnce();
+      return { opening };
+    };
+
     it('waits for the host confirmation and hides the same QR during a reconnect', async () => {
-      mocks.hostRuntime.start.mockImplementationOnce(() => undefined);
       const { result, rerender } = renderLifecycle();
       act(() => result.current.handleOpenMultiplayerRoom());
-      let opening!: Promise<void>;
-      await act(async () => { opening = result.current.handleCreateMultiplayerRoom(); });
-      expect(mocks.hostRuntime.start).toHaveBeenCalledOnce();
+      const { opening } = await startUnconfirmedHost(result.current.handleCreateMultiplayerRoom);
       expect(result.current.isOpeningMultiplayerRoom).toBe(true);
       expect(result.current.multiplayerJoinUrl).toBe('');
       await act(async () => { mocks.hostReady(true); await opening; });
@@ -325,12 +337,9 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
     it.each(['close', 'timeout'] as const)('stops an unconfirmed host on %s and lets the user retry', async reason => {
       vi.useFakeTimers();
-      mocks.hostRuntime.start.mockImplementationOnce(() => undefined);
       const { result } = renderLifecycle();
       act(() => result.current.handleOpenMultiplayerRoom());
-      let opening!: Promise<void>;
-      await act(async () => { opening = result.current.handleCreateMultiplayerRoom(); });
-      expect(mocks.hostRuntime.start).toHaveBeenCalledOnce();
+      const { opening } = await startUnconfirmedHost(result.current.handleCreateMultiplayerRoom);
       await act(async () => {
         if (reason === 'close') result.current.handleCloseMultiplayerRoomModal();
         else await vi.advanceTimersByTimeAsync(15_000);
