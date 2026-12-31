@@ -1,14 +1,13 @@
 import React from 'react';
 import type { BoardPhotoMessage } from '../../../i18n/boardPhoto';
 import { withNow, type Option, type Question, type Translate } from '../photoGame';
-import type { Spot } from '../pictureParts';
+import { WHITE, type Spot } from '../pictureParts';
+import { TOKENS } from './kinds';
 import type { PhotographedBoard } from './readBoard';
 import { COLOURS, HIGHEST, SPIRITS, type Card, type Cell, type Colour } from './rules';
 
 type BoardOption = Option<PhotographedBoard>;
 const EMPTY = '.';
-/** The tokens themselves; the marks on the picture have the colours of the scores. */
-const FILL: Record<Colour, string> = { B: '#2f8fd0', Y: '#e9bd2c', S: '#8f969e', N: '#7a4a2b', G: '#5f9e3a', R: '#c8373f' };
 const STACKS = COLOURS.flatMap(colour => Array.from({ length: HIGHEST[colour] }, (_, n) => `${colour}${n + 1}`));
 /** Every number on the cards of this game. */
 const NUMBERS = Array.from({ length: 19 }, (_, n) => n);
@@ -17,14 +16,14 @@ const NUMBERS = Array.from({ length: 19 }, (_, n) => n);
 const isPossible = (key: string) => key === EMPTY || STACKS.includes(key);
 
 function StackIcon({ colour, height }: { colour: Colour; height: number }) {
-    const under = colour === 'G' || colour === 'R' ? FILL.N : FILL[colour];
+    const under = colour === 'G' || colour === 'R' ? TOKENS.N : TOKENS[colour];
     return (
         <svg viewBox="0 0 40 40" className="w-10 h-10" aria-hidden="true">
             {Array.from({ length: height }, (_, n) => {
                 const y = 26 - n * 8;
-                const fill = n === height - 1 ? FILL[colour] : under;
+                const fill = n === height - 1 ? TOKENS[colour] : under;
                 return (
-                    <g key={n} stroke="#fff" strokeWidth="1">
+                    <g key={n} stroke={WHITE} strokeWidth="1">
                         <path d={`M5 ${y}v7a15 5.5 0 0 0 30 0v-7z`} fill={fill} />
                         <ellipse cx="20" cy={y} rx="15" ry="5.5" fill={fill} />
                     </g>

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { BoardPhotoMessage } from '../../../i18n/boardPhoto';
 import { withNow, type Option, type Question, type Translate } from '../photoGame';
-import type { Point, Spot } from '../pictureParts';
+import { WHITE, type Point, type Spot } from '../pictureParts';
 import { KINDS } from './kinds';
 import { ANIMALS, freePlaces, LANDS, mean, type Animal, type Tile } from './tiles';
 
@@ -19,7 +19,7 @@ function TileIcon({ hex, sides }: { hex: Point[]; sides: string }) {
     return (
         <svg viewBox="0 0 40 40" className="w-10 h-10" aria-hidden="true">
             <polygon points={hex.map(at).join(' ')} fill={KINDS[first === undefined ? sides[0] : sides[(first + 3) % 6]].fill} />
-            {!!half.length && <polygon points={half.map(at).join(' ')} fill={KINDS[sides[first!]].fill} stroke="#fff" strokeWidth="1.5" />}
+            {!!half.length && <polygon points={half.map(at).join(' ')} fill={KINDS[sides[first!]].fill} stroke={WHITE} strokeWidth="1.5" />}
         </svg>
     );
 }

@@ -6,7 +6,7 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { useModalBackHandler } from '../../hooks/useModalBackHandler';
 import { useBoardPhotoTranslation } from '../../i18n/boardPhoto';
 import type { Option, PhotoGame, Question, Scoreboard } from './photoGame';
-import { WARN, WHITE, WIDTH, type Spot } from './pictureParts';
+import { DARK, WARN, WHITE, WIDTH, type Spot } from './pictureParts';
 
 interface Props {
     game: PhotoGame;
@@ -136,7 +136,7 @@ export default function PhotoCorrector({ game, board, reading: start, photo, vie
                                 strokeDasharray={empty && !doubt ? '18 14' : undefined} />
                         ))}
                         {chosen && <g fill="none" pointerEvents="none" strokeLinejoin="round">
-                            <polygon points={listOf(chosen.outline)} stroke="#000" strokeOpacity="0.6" strokeWidth="20" />
+                            <polygon points={listOf(chosen.outline)} stroke={DARK} strokeOpacity="0.6" strokeWidth="20" />
                             <polygon points={listOf(chosen.outline)} stroke={WHITE} strokeWidth="10" />
                         </g>}
                     </svg>

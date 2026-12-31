@@ -23,6 +23,8 @@ export interface Drawing {
 }
 
 export const WHITE = '#fff';
+/** Behind a white outline, so that it shows on light photos too. */
+export const DARK = '#000';
 export const WARN = '#ff8a00';
 /** Width of every result picture. */
 export const WIDTH = 1600;
