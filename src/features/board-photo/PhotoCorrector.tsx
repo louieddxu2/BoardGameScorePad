@@ -32,10 +32,10 @@ function nearest(spots: Spot[], x: number, y: number) {
     return near.sort((a, b) => a.away - b.away)[0]?.key;
 }
 
-function Choice({ option, isNow, onPick }: { option: Option<unknown>; isNow: boolean; onPick: () => void }) {
+function Choice({ option, isNow, startsRow, onPick }: { option: Option<unknown>; isNow: boolean; startsRow?: boolean; onPick: () => void }) {
     return (
         <button type="button" onClick={onPick} aria-pressed={isNow}
-            className={`min-w-0 min-h-14 flex flex-col items-center justify-center gap-0.5 rounded-lg border-2 px-1 py-1 text-xs text-txt-primary ${isNow ? 'border-brand-primary bg-brand-primary/10 font-bold' : 'border-surface-border bg-surface-alt'}`}>
+            className={`min-w-0 min-h-14 flex flex-col items-center justify-center gap-0.5 rounded-lg border-2 px-1 py-1 text-xs text-txt-primary ${startsRow ? 'col-start-1' : ''} ${isNow ? 'border-brand-primary bg-brand-primary/10 font-bold' : 'border-surface-border bg-surface-alt'}`}>
             {option.icon}
             <span className={option.icon ? '' : 'text-sm'}>{option.label}</span>
         </button>
@@ -81,8 +81,8 @@ export default function PhotoCorrector({ game, board, reading: start, photo, vie
             setListed(undefined);
         }
     };
-    const choices = (question: Question<unknown>, options: Option<unknown>[]) => options.map(option => (
-        <Choice key={option.key} option={option} isNow={[option, ...option.then ?? []].some(({ key }) => key === question.now)} onPick={() => pick(question, option)} />
+    const choices = (question: Question<unknown>, options: Option<unknown>[], inRows = false) => options.map(option => (
+        <Choice key={option.key} option={option} startsRow={inRows && option.row} isNow={[option, ...option.then ?? []].some(({ key }) => key === question.now)} onPick={() => pick(question, option)} />
     ));
     const gridOf = (options: Option<unknown>[]) =>
         `grid gap-2 ${options.some(({ icon, label }) => !icon && label.length > 8) ? 'grid-cols-2' : 'grid-cols-4'}`;
@@ -156,7 +156,7 @@ export default function PhotoCorrector({ game, board, reading: start, photo, vie
                         </button>}
                         <h3 className="text-sm font-semibold text-txt-secondary">{inside ? `${open.title}${t('colon')}${inside.label}` : open.title}</h3>
                     </div>
-                    <div className={gridOf(inside?.then ?? open.all)}>{choices(open, inside?.then ?? open.all)}</div>
+                    <div className={gridOf(inside?.then ?? open.all)}>{choices(open, inside?.then ?? open.all, true)}</div>
                 </>}
                 {!open && questions.map(question => (
                     <section key={question.key} className="pb-2">

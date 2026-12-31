@@ -1,19 +1,18 @@
 import React from 'react';
 import type { BoardPhotoMessage } from '../../../i18n/boardPhoto';
-import { withNow, type Option, type Question, type Translate } from '../photoGame';
+import { likeliest, type Option, type Question, type Translate } from '../photoGame';
 import { WHITE, type Spot } from '../pictureParts';
 import { TOKENS } from './kinds';
 import type { PhotographedBoard } from './readBoard';
-import { COLOURS, HIGHEST, SPIRITS, type Card, type Cell, type Colour } from './rules';
+import { EMPTY, HIGHEST, SPIRITS, type Card, type Cell, type Colour } from './rules';
 
 type BoardOption = Option<PhotographedBoard>;
-const EMPTY = '.';
-const STACKS = COLOURS.flatMap(colour => Array.from({ length: HIGHEST[colour] }, (_, n) => `${colour}${n + 1}`));
+/** Every stack there can be, lowest first; a row for each colour that grows high. */
+const ROWS = ['BY', 'S', 'G', 'NR'].map(row =>
+    [...row].flatMap(colour => Array.from({ length: HIGHEST[colour as Colour] }, (_, n) => `${colour}${n + 1}`)));
+ROWS[0].unshift(EMPTY);
 /** Every number on the cards of this game. */
 const NUMBERS = Array.from({ length: 19 }, (_, n) => n);
-
-/** What a stack can be; the reader also ranks heights the rules do not allow. */
-const isPossible = (key: string) => key === EMPTY || STACKS.includes(key);
 
 function StackIcon({ colour, height }: { colour: Colour; height: number }) {
     const under = colour === 'G' || colour === 'R' ? TOKENS.N : TOKENS[colour];
@@ -50,7 +49,8 @@ function askCell({ f, h, more = [] }: Cell, i: number, t: Translate): Question<P
         };
     };
     const now = f === EMPTY ? EMPTY : `${f}${h}`;
-    return { key: 'cell', title: t('ask_cell'), now, likely: withNow(now, more.filter(isPossible)).map(option), all: [...STACKS, EMPTY].map(option) };
+    const all = ROWS.flatMap(row => row.map((key, n) => ({ ...option(key), row: !n })));
+    return { key: 'cell', title: t('ask_cell'), now, likely: likeliest(all, now, more), all };
 }
 
 function askCard(card: Card, i: number, t: Translate): Question<PhotographedBoard> {
@@ -70,11 +70,8 @@ function askCard(card: Card, i: number, t: Translate): Question<PhotographedBoar
         };
     }
     const now = card.score == null ? '' : String(card.score);
-    const ranked = [...new Set((card.more ?? []).map(String))].filter(value => value !== now);
-    return {
-        key: 'card', title: t('ask_card'), now,
-        likely: (now ? [now, ...ranked] : ranked).slice(0, 3).map(Number).map(number), all: [...NUMBERS.map(number), spirits],
-    };
+    const numbers = NUMBERS.map(number);
+    return { key: 'card', title: t('ask_card'), now, likely: likeliest(numbers, now, (card.more ?? []).map(String)), all: [...numbers, spirits] };
 }
 
 /** What stands on a cell, or what a card earns. */

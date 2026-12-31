@@ -39,6 +39,8 @@ export interface Option<Reading> {
     /** The reading with this answer. */
     change?: (reading: Reading) => Reading;
     then?: Option<Reading>[];
+    /** Begins a new row where all answers are listed. */
+    row?: boolean;
 }
 
 /** What a place shows. */
@@ -47,7 +49,7 @@ export interface Question<Reading> {
     title: string;
     /** The key of the answer that counts now. */
     now: string;
-    /** What the reader thinks it might be. */
+    /** What the reader thinks it might be, in the order of `all`: the same answer is always found on the same side of another. */
     likely: Option<Reading>[];
     all: Option<Reading>[];
 }
@@ -73,11 +75,12 @@ export interface PhotoGame<Reading = any> {
     ask: (reading: Reading, spot: Pick<Spot, 'key' | 'outline'>, t: Translate) => Question<Reading>[];
 }
 
-/** The first few answers to offer, always with the one that counts now. */
-export const withNow = (now: string, ranked: string[], most = 3) => {
-    const first = ranked.slice(0, most);
-    return first.includes(now) ? first : [now, ...first.slice(0, most - 1)];
-};
+/** The few likeliest of all answers, always with the one that counts now, in the order in which all of them are listed. */
+export function likeliest<Reading>(all: Option<Reading>[], now: string, ranked: string[], most = 3) {
+    const known = all.flatMap(option => option.then ?? [option]);
+    const offered = [...new Set([now, ...ranked])].filter(key => known.some(option => option.key === key)).slice(0, most);
+    return known.filter(({ key }) => offered.includes(key));
+}
 
 /** `board`: nothing found to score; `sides`: two photos of different boards. */
 export class PhotoProblem extends Error {

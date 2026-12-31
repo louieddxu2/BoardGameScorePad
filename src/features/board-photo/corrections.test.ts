@@ -36,10 +36,10 @@ describe('correcting a Cascadia tile', () => {
     const tiles = [tile(0, 0, { sides: 'fffmmm', token: 'e', lands: ['fffmmm', 'fffrrr', 'mmmmmm', 'ffffff'], kinds: 'exbsh', doubt: true }), tile(1, 0)];
     const ask = (reading: Tile[], key: string) => cascadia.ask(reading, { key, outline: hexAt(0, 0) }, t) as Question<Tile[]>[];
 
-    it('offers the likeliest answers, the one that counts first, and all of them besides', () => {
+    it('offers the likeliest answers in the order all of them are listed', () => {
         const [land, animal] = ask(tiles, '0,0');
-        expect([land.now, keys(land.likely)]).toEqual(['fffmmm', ['fffmmm', 'fffrrr', 'mmmmmm']]);
-        expect([animal.now, keys(animal.likely)]).toEqual(['e', ['e', 'x', 'b']]);
+        expect([land.now, keys(land.likely)]).toEqual(['fffmmm', ['mmmmmm', 'fffmmm', 'fffrrr']]);
+        expect([animal.now, keys(animal.likely)]).toEqual(['e', ['b', 'e', 'x']]);
         expect(land.all).toHaveLength(16);
         expect(new Set(keys(land.all.find(({ key }) => key === 'fr')!.then!)).size).toBe(6);
         expect(keys(animal.all)).toEqual(['b', 'e', 's', 'h', 'x', 'none']);
@@ -80,8 +80,8 @@ describe('correcting Harmonies', () => {
     };
     const ask = (key: string, from = reading) => harmonies.ask(from, { key, outline: [] }, t)[0] as Question<PhotographedBoard>;
 
-    it('offers only stacks the rules allow', () => {
-        expect(keys(ask('cell0').likely)).toEqual(['S1', '.', 'S2']);
+    it('puts lower stacks before higher ones, however likely they are', () => {
+        expect(keys(ask('cell0').likely)).toEqual(['.', 'S1', 'S2']);
         expect(keys(ask('cell1').likely)).toEqual(['.']);
         expect(ask('cell0').all).toHaveLength(13);
         expect(change(reading, ask('cell1'), 'S3').board.cells[1]).toMatchObject({ f: 'S', h: 3, doubt: false });
@@ -89,7 +89,7 @@ describe('correcting Harmonies', () => {
     });
 
     it('corrects the points of a card and what kind of card it is', () => {
-        expect(keys(ask('card0').likely)).toEqual(['14', '15', '9']);
+        expect(keys(ask('card0').likely)).toEqual(['9', '14', '15']);
         expect(change(reading, ask('card0'), '15').board.cards[0]).toMatchObject({ score: 15, sure: true });
         const spirit = change(reading, ask('card0'), 'spirit', 'blue1true');
         expect(ask('card0', spirit).now).toBe('blue1true');

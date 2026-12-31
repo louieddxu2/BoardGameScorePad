@@ -1,6 +1,6 @@
 import React from 'react';
 import type { BoardPhotoMessage } from '../../../i18n/boardPhoto';
-import { withNow, type Option, type Question, type Translate } from '../photoGame';
+import { likeliest, type Option, type Question, type Translate } from '../photoGame';
 import { WHITE, type Point, type Spot } from '../pictureParts';
 import { KINDS } from './kinds';
 import { ANIMALS, freePlaces, LANDS, mean, type Animal, type Tile } from './tiles';
@@ -42,26 +42,27 @@ export function askTile(tiles: Tile[], { key: spot, outline }: Pick<Spot, 'key' 
     const name = (kind: string) => t(`label_${kind}` as BoardPhotoMessage);
     const land = (sides: string): TileOption => ({
         key: sides,
-        label: [...new Set(sides)].map(name).join(t('or')),
+        label: LANDS.filter(kind => sides.includes(kind)).map(name).join(t('or')),
         icon: <TileIcon hex={outline} sides={sides} />,
         change: put({ sides, doubt: false, gone: false }),
     });
     const noTile: TileOption = { key: NONE, label: t('noTile'), change: put({ gone: true }) };
+    const allLands = [
+        ...LANDS.map(a => land(a.repeat(6))),
+        ...PAIRS.map(([a, b]): TileOption => ({
+            ...land(a.repeat(3) + b.repeat(3)),
+            key: a + b,
+            change: undefined,
+            then: [0, 1, 2, 3, 4, 5].map(turn => land(Array.from({ length: 6 }, (_, side) => (side + turn) % 6 < 3 ? a : b).join(''))),
+        })),
+    ];
+    const landNow = tile.gone ? NONE : tile.sides;
     const lands: Question<Tile[]> = {
         key: 'land',
         title: t('ask_land'),
-        now: tile.gone ? NONE : tile.sides,
-        likely: known ? withNow(tile.gone ? NONE : tile.sides, tile.lands ?? []).map(sides => sides === NONE ? noTile : land(sides)) : [],
-        all: [
-            ...LANDS.map(a => land(a.repeat(6))),
-            ...PAIRS.map(([a, b]): TileOption => ({
-                ...land(a.repeat(3) + b.repeat(3)),
-                key: a + b,
-                change: undefined,
-                then: [0, 1, 2, 3, 4, 5].map(turn => land(Array.from({ length: 6 }, (_, side) => (side + turn) % 6 < 3 ? a : b).join(''))),
-            })),
-            ...(tile.gone ? [] : [noTile]),
-        ],
+        now: landNow,
+        likely: known ? likeliest([...allLands, noTile], landNow, tile.lands ?? []) : [],
+        all: [...allLands, ...(tile.gone ? [] : [noTile])],
     };
     if (tile.gone) return [lands];
 
@@ -70,12 +71,13 @@ export function askTile(tiles: Tile[], { key: spot, outline }: Pick<Spot, 'key' 
         return { key: kind, label: token ? name(token) : t('noAnimal'), icon: <AnimalIcon animal={token} />, change: put({ token, unsure: false }) };
     };
     const now = tile.token || NONE;
+    const allAnimals = [...ANIMALS, NONE].map(animal);
     const animals: Question<Tile[]> = {
         key: 'animal',
         title: t('ask_animal'),
         now,
-        likely: withNow(now, [...tile.kinds ?? ANIMALS]).map(animal),
-        all: [...ANIMALS, NONE].map(animal),
+        likely: likeliest(allAnimals, now, [...tile.kinds ?? ANIMALS]),
+        all: allAnimals,
     };
     return tile.unsure && !tile.doubt ? [animals, lands] : [lands, animals];
 }

@@ -3,7 +3,7 @@ import { PhotoProblem } from '../photoGame';
 import type { GridReading, PhotoReader, ReaderWorker } from '../photoReader';
 import type { Point } from '../pictureParts';
 import type { Shot } from '../shots';
-import type { BoardReading } from './rules';
+import { allowedCell, type BoardReading } from './rules';
 
 interface CellReading {
     faces: string[];
@@ -124,7 +124,7 @@ async function finish(main: ReaderWorker, cells: CellReading, parts: Part[]): Pr
         tables: parts.map(part => part.cards),
         poses: parts.map(({ grid }) => [grid.side, grid.pose, grid.size]),
     })).data as BoardReading;
-    board.cells = board.cells.map((cell, i) => ({ ...cell, more: more[i] }));
+    board.cells = board.cells.map((cell, i) => allowedCell({ ...cell, more: more[i] }));
     const shown = parts.slice(0, board.cards.some(card => card.out) ? 2 : 1);
     return {
         reading: { board, views: shown.map(({ grid }, n) => ({ hexes: grid.hexes, tops: n ? null : cells.top })) },

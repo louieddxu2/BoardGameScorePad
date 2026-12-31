@@ -7,6 +7,9 @@ export const COLOURS = ['B', 'Y', 'S', 'N', 'G', 'R'] as const;
 export type Colour = typeof COLOURS[number];
 /** How high each colour can end up on top. */
 export const HIGHEST: Record<Colour, number> = { B: 1, Y: 1, S: 3, N: 2, G: 3, R: 2 };
+export const EMPTY = '.';
+/** `.`, or colour and height such as `G3`. */
+export const isAllowed = (stack: string) => stack === EMPTY || Number(stack[1]) <= HIGHEST[stack[0] as Colour];
 
 export interface Cell {
     /** The colour on top; `.`: an empty cell. */
@@ -15,6 +18,13 @@ export interface Cell {
     doubt: boolean;
     /** What it might be, the likeliest first: `.`, or colour and height such as `G3`. */
     more?: string[];
+}
+
+/** The reader knows no rules. A stack it sees that cannot be, such as one of four, gives way to the likeliest that can, and stays uncertain. */
+export function allowedCell(cell: Cell): Cell {
+    if (isAllowed(`${cell.f}${cell.h || ''}`)) return cell;
+    const other = cell.more?.find(isAllowed);
+    return other ? { ...cell, f: other[0], h: Number(other[1] ?? 0), doubt: true } : { ...cell, doubt: true };
 }
 
 export interface Card {

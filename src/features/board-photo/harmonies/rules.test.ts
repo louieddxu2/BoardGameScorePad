@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoreBoard, type BoardReading, type Card } from './rules';
+import { allowedCell, scoreBoard, type BoardReading, type Card } from './rules';
 
 /** Cells in a row, each beside the one before. `.`: empty; `G3`: green on top, three high. */
 const row = (cells: string, side = 'A', cards: Partial<Card>[] = []): BoardReading => {
@@ -28,6 +28,14 @@ describe('the rules of Harmonies', () => {
         const cells = ['R2', 'B1', 'Y1', 'G1'].map(cell => ({ f: cell[0], h: Number(cell[1]), doubt: false }));
         expect(earned({ side: 'A', near, cells, cards: [] }, 'building')).toEqual([5]);
         expect(earned({ side: 'A', near, cells: [cells[0], cells[1], cells[1], cells[3]], cards: [] }, 'building')).toEqual([0]);
+    });
+
+    it('takes the likeliest stack there can be for one that cannot, and keeps it uncertain', () => {
+        const cell = (f: string, h: number, more: string[]) => allowedCell({ f, h, doubt: false, more });
+        expect(cell('S', 4, ['S4', 'B3', 'S3', 'S2'])).toMatchObject({ f: 'S', h: 3, doubt: true });
+        expect(cell('Y', 2, ['Y2', '.', 'Y1'])).toMatchObject({ f: '.', h: 0, doubt: true });
+        expect(cell('G', 3, ['G3', 'G2'])).toMatchObject({ f: 'G', h: 3, doubt: false });
+        expect(cell('.', 0, ['.', 'S1'])).toMatchObject({ f: '.', h: 0, doubt: false });
     });
 
     it('counts islands instead of a river on the other side', () => {
