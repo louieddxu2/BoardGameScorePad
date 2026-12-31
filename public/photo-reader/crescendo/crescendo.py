@@ -289,7 +289,7 @@ def points(read, tables, poses):
                 ask = False
             out['cells'][i].update(f=stack[0], h=len(stack), stack=stack, doubt=ask)
         _, H, wh = json.loads(poses)[0]
-        out['tiles'] = [(card_live.units(np.array(H), t['quad']) / wh).round(5).tolist() for t in used if not t['on']]
+        out['tiles'] = [dict(stack=STACKS[t['name']], quad=(card_live.units(np.array(H), t['quad']) / wh).round(5).tolist()) for t in used if not t['on']]
     for c in answer.get('whispers') or []:
         cell = out['cells'][c['cell']]
         cell.update(whisper=2 if c['two'] else 1, whisperDoubt=c['ask'] or 'stack' in cell)       # none may lie on a sanctuary

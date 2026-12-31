@@ -55,8 +55,8 @@ export interface BoardReading {
     near: number[][];
     cells: Cell[];
     cards: Card[];
-    /** Sanctuary tiles beside the board, on the photo that is shown. */
-    tiles?: Point[][];
+    /** Sanctuary tiles beside the board, on the photo that is shown, with the stack each asks for. Corners from the top left on. */
+    tiles?: { stack: string; quad: Point[] }[];
     /** With the expansion: what of it is in play. */
     modules?: Modules;
 }

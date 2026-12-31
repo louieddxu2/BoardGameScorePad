@@ -132,13 +132,26 @@ describe('the expansion on the scoreboard', () => {
 describe('the result picture', () => {
     const hexes = [0.2, 0.26, 0.32].map(x => [[0, -0.03], [0.03, -0.015], [0.03, 0.015], [0, 0.03], [-0.03, 0.015], [-0.03, -0.015]].map(([dx, dy]) => [x + dx, 0.5 + dy] as [number, number]));
     const draw = (more: Partial<BoardReading>) => harmonies.draw({ board: { ...row('G1 S1 B1'), ...more }, views: [{ hexes, tops: null }] }, 0, { width: 1000, height: 1000 }, { session: play(A), template }, true);
+    const tile = { stack: 'BBSS', quad: [[0.7, 0.1], [0.9, 0.1], [0.9, 0.3], [0.7, 0.3]] as [number, number][] };
     const cell = (drawing: ReturnType<typeof draw>) => drawing.spots.find(({ key }) => key === 'cell0')!.outline.map(([, y]) => y);
 
     it('shows a board that lies small among its cards once more, large, with the scores there', () => {
-        const [table, board] = draw({ tiles: [[[0.7, 0.1], [0.9, 0.1], [0.9, 0.3], [0.7, 0.3]]] }).panels;
+        const [table, board] = draw({ tiles: [tile] }).panels;
         expect(board.y).toBeGreaterThan(table.height);
         expect(board.place[2]).toBeGreaterThan(table.place[2] * 1.2);
-        expect(Math.min(...cell(draw({ tiles: [[[0.7, 0.1], [0.9, 0.1], [0.9, 0.3], [0.7, 0.3]]] })))).toBeGreaterThan(board.y);
+        expect(Math.min(...cell(draw({ tiles: [tile] })))).toBeGreaterThan(board.y);
+    });
+
+    it('writes the points of a sanctuary on its tile, or on the board where the tile is not seen', () => {
+        const heightOf = (tiles: BoardReading['tiles']) => {
+            const drawing = draw({ ...row('B1 BBSS G1'), tiles });
+            const [, y] = /<text x="[^"]+" y="([^"]+)"[^>]*>3</.exec(drawing.svg)!;
+            return [Number(y), drawing.panels[0].height];
+        };
+        const [onTile, table] = heightOf([tile]);
+        expect(onTile).toBeLessThan(table);
+        const [onBoard, foot] = heightOf([{ ...tile, stack: 'SSYY' }]);
+        expect(onBoard).toBeGreaterThan(foot);
     });
 
     it('is one photo where the board fills it', () => {
