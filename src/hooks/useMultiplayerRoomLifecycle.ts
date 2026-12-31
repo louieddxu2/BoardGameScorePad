@@ -301,8 +301,8 @@ export const useMultiplayerRoomLifecycle = ({
 
   const tryRestoreMultiplayerRoom = useCallback(async (sessionId: string, resumedOfficialTemplate?: GameTemplate): Promise<boolean> => {
     return restoreMultiplayerRoomForSession({
-      sessionId,
-      resumedOfficialTemplate,
+      sessionId, resumedOfficialTemplate,
+      onInvitationRequired: () => showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_rescan'), type: 'warning' }),
       claimParticipantTab,
       ownsParticipantClaim: (claim) => activeTabClaimRef.current?.generation === claim.generation,
       isCurrentParticipantClaim: (claim) => activeTabClaimRef.current?.generation === claim.generation

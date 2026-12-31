@@ -1,4 +1,5 @@
 import Peer from 'peerjs';
+import { createRelayAccess, hasInvitation } from './relay/roomAccess';
 import type { GameTemplate } from '../../types';
 import { getOrCreateMultiplayerDeviceId, multiplayerDeliveryStore } from './multiplayerDeliveryStore';
 import { createLocalScoreStateSyncAdapter, multiplayerLocalStore } from './multiplayerLocalStore';
@@ -24,6 +25,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
   onRoomRestored: (room: RestoredRoom) => void;
   applyRemoteBootstrap: (roomId: string, message: BootstrapPackageMessage) => Promise<boolean>;
   onParticipantCompletion: (roomId: string) => void;
+  onInvitationRequired: () => void;
 }): Promise<boolean> => {
   let participantClaim: MultiplayerTabClaim | null = null;
   const isCurrentParticipantRestore = () => !participantClaim || options.isCurrentParticipantClaim(participantClaim);
@@ -61,7 +63,10 @@ export const restoreMultiplayerRoomForSession = async (options: {
     }
 
     if (room.role === 'host') {
-      const transport = createMultiplayerHostTransport(room.roomId, room.localRelay);
+      // Upgrade a room saved by a version which only knew the public Peer ID.
+      // Restoring the host persists this invitation with the same session.
+      const access = hasInvitation(room.localRelay) && room.localRelay.owner ? room.localRelay : await createRelayAccess();
+      const transport = createMultiplayerHostTransport(room.roomId, access);
       const callbacks = multiplayerSessionManager.createRuntimeCallbacks(room.roomId);
       const runtime = await restoreMultiplayerHostRoomRuntime({
         roomId: room.roomId,
@@ -82,6 +87,11 @@ export const restoreMultiplayerRoomForSession = async (options: {
       return true;
     }
 
+    if (!hasInvitation(room.localRelay)) {
+      options.releaseParticipantTabClaim(room.roomId);
+      options.onInvitationRequired();
+      return false;
+    }
     const deviceId = await getOrCreateMultiplayerDeviceId(multiplayerDeliveryStore);
     if (!isCurrentParticipantRestore()) return false;
     const binding = await multiplayerParticipantBindingStore.get(participantBindingKey(room.roomId, deviceId));

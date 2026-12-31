@@ -1,4 +1,5 @@
 import { ScoreStateSyncAdapter, SyncItem } from './scoreStateSyncAdapter';
+import { createInvitationCheck, type Invitation } from './invitationCheck';
 
 export interface P2PDataConnection {
   peer?: string;
@@ -64,6 +65,7 @@ const asBinaryChunk = (value: unknown): BlobPart | null => {
 export const createP2PHandshakeSync = (options: {
   Peer: P2PPeerConstructor;
   adapter: ScoreStateSyncAdapter;
+  invitation?: Invitation;
   peerOptions?: unknown;
   chunkSize?: number;
   incomingTtlMs?: number;
@@ -213,7 +215,8 @@ export const createP2PHandshakeSync = (options: {
     const oldPeer = peer;
     peer = null;
     hostConnection = null;
-    const oldConnections = Array.from(connections);
+    // Include connections which are still proving their invitation.
+    const oldConnections = Array.from(connectionCleanups.keys());
     connections.clear();
     clearAllIncoming();
     itemSendQueues.clear();
@@ -298,24 +301,46 @@ export const createP2PHandshakeSync = (options: {
 
   const setupConnection = (connection: P2PDataConnection) => {
     if (stopping) { connection.close(); return; }
-    connections.add(connection);
     let closed = false;
+    let accepted = false;
+    if (!options.invitation) connections.add(connection);
     let openTimeoutId: number | null = null;
     const clearOpenTimeout = () => {
       if (openTimeoutId === null) return;
       window.clearTimeout(openTimeoutId);
       openTimeoutId = null;
     };
-    connection.on('open', () => {
-      if (closed || stopping || !connections.has(connection)) return;
+    const accept = () => {
+      if (closed || stopping || !connection.open || accepted) return;
+      accepted = true;
+      connections.add(connection);
       clearOpenTimeout();
       reconnectAttempt = 0;
       clearReconnectTimer();
       void sendHello(connection);
       void options.onConnectionOpen?.(connection);
       void options.onConnectionChange?.(getOpenConnectionCount());
+    };
+    // Only verified connections enter the collection used by broadcasts,
+    // metadata exchange, message routing, connection counts and fallback.
+    const check = options.invitation ? createInvitationCheck(options.invitation, desiredRoomId!, desiredMode === 'host', {
+      send: message => connection.send(message),
+      accept,
+      reject: () => {
+        try { connection.close(); } finally { cleanup(); }
+      },
+    }) : undefined;
+    connection.on('open', () => {
+      if (closed || stopping) return;
+      if (check) check.start();
+      else accept();
     });
     connection.on('data', (message: unknown) => {
+      if (closed || stopping) return;
+      if (!connections.has(connection)) {
+        check?.receive(message);
+        return;
+      }
       void (async () => {
         if (closed || stopping || !connections.has(connection)) return;
         if (!isRecord(message) || typeof message.type !== 'string') {
@@ -380,6 +405,7 @@ export const createP2PHandshakeSync = (options: {
     const cleanup = () => {
       if (closed) return;
       closed = true;
+      check?.cancel();
       connectionCleanups.delete(connection);
       clearOpenTimeout();
       for (const key of Array.from(incoming.keys())) {
@@ -387,17 +413,20 @@ export const createP2PHandshakeSync = (options: {
       }
       connections.delete(connection);
       if (hostConnection === connection) hostConnection = null;
-      if (!stopping) {
+      if (!stopping && (accepted || !check)) {
         void options.onConnectionClose?.(connection);
         void options.onConnectionChange?.(getOpenConnectionCount());
       }
-      if (!disposing && desiredMode === 'client' && getOpenConnectionCount() === 0) scheduleReconnect('connection-closed');
+      if (!disposing && !stopping && desiredMode === 'client' && getOpenConnectionCount() === 0) {
+        scheduleReconnect('connection-closed');
+        if (check && !accepted) options.onClientFailure?.();
+      }
     };
     connectionCleanups.set(connection, cleanup);
     connection.on('close', cleanup);
     connection.on('error', cleanup);
     openTimeoutId = window.setTimeout(() => {
-      if (closed || connection.open) return;
+      if (closed || (options.invitation ? accepted : connection.open)) return;
       log(`Connection to ${connection.peer ?? 'unknown'} did not open in time`, 'error');
       try {
         connection.close();

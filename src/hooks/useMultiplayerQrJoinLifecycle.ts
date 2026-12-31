@@ -104,6 +104,14 @@ export const useMultiplayerQrJoinLifecycle = ({
       clearRoomUrlQuery();
       return;
     }
+    const invitation = parseRelayFragment(fragment);
+    if (!invitation) {
+      // Reject an incomplete scan before it can displace a working room.
+      clearPendingRoomJoin();
+      clearRoomUrlQuery();
+      showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_rescan'), type: 'warning' });
+      return;
+    }
     const tabClaim = claimParticipantTab(roomId);
     multiplayerSessionManager.supersedeRoomCleanup(roomId);
     playerRuntimeCreationsRef.current.delete(roomId);
@@ -138,6 +146,7 @@ export const useMultiplayerQrJoinLifecycle = ({
     rememberPendingRoomJoin(roomId, fragment);
     clearRoomUrlQuery();
     let cancelled = false;
+    let importedRoom = false;
     let activeTransport: ReturnType<typeof createMultiplayerP2PRuntimeTransport> | null = null;
 
     const isCurrentJoin = () => !cancelled && multiplayerJoinStartedRef.current === roomId && tabCoordinatorRef.current?.isCurrent(tabClaim) === true;
@@ -147,15 +156,15 @@ export const useMultiplayerQrJoinLifecycle = ({
       releaseParticipantTabClaim(roomId);
       resetMultiplayerJoinState(roomId);
       showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_join_timeout'), type: 'warning' });
-      // Room cleanup can be serialized behind an earlier purge. It must not
-      // delay the user-visible join timeout.
-      void multiplayerSessionManager.closeRoom(roomId, { deleteLocalRoom: true });
+      // A failed invitation must not purge a previously saved room or outbox
+      // just because the public room ID matches.
+      void multiplayerSessionManager.closeRoom(roomId, { deleteLocalRoom: importedRoom });
     };
     const startJoin = async () => {
       if (!isCurrentJoin()) return;
       await startMultiplayerQrJoin({
         roomId,
-        relay: parseRelayFragment(fragment),
+        relay: invitation,
         isCurrent: isCurrentJoin,
         isJoining: () => isJoiningMultiplayerRef.current,
         onRoomClosed: () => {
@@ -171,6 +180,7 @@ export const useMultiplayerQrJoinLifecycle = ({
         },
         applyExistingBootstrap: (message) => applyRemoteBootstrapToPlayerRuntime(roomId, message),
         onInitialBootstrap: async (bootstrapMessage, transport) => {
+          importedRoom = true;
           // The runtime takes ownership of the QR transport before player selection.
           const runtime = await ensurePlayerRuntime(roomId, bootstrapMessage, transport, isCurrentJoin);
           if (!runtime || !isCurrentJoin()) return;

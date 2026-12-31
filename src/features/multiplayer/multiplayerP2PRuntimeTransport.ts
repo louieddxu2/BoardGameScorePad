@@ -3,7 +3,7 @@ import { MultiplayerRoomRuntimeTransport } from './multiplayerRoomRuntime';
 import { ScoreStateSyncAdapter } from './scoreStateSyncAdapter';
 import { createRelayPeer } from './relay/relayPeer';
 import { trackWebRtcRoutes } from './webRtcRoute';
-import { getRelayEndpoint, type RelayAccess } from './relay/roomAccess';
+import { getRelayEndpoint, hasInvitation, type RelayAccess } from './relay/roomAccess';
 
 const FALLBACK_DELAY_MS = 5_000;
 
@@ -14,7 +14,7 @@ const FALLBACK_DELAY_MS = 5_000;
  */
 export const createMultiplayerP2PRuntimeTransport = (options: {
   Peer: P2PPeerConstructor;
-  relay?: RelayAccess;
+  relay: RelayAccess;
   adapter: ScoreStateSyncAdapter;
   peerOptions?: unknown;
   chunkSize?: number;
@@ -22,6 +22,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
   onHostReadyChange?: (ready: boolean) => void;
   logger?: (message: string, level?: 'info' | 'error') => void;
 }): MultiplayerRoomRuntimeTransport => {
+  if (!hasInvitation(options.relay)) throw new Error('multiplayer_invitation_required');
   let stopped = false;
   let receiver: ((message: unknown, connection?: unknown) => void | Promise<void>) | undefined;
   let connectionOpenHandler: (() => void | Promise<void>) | undefined;
@@ -51,6 +52,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
   // winner: stop the other handshake (including its retries), not the adapter.
   const handshake = (route: 'direct' | 'relay', Peer: P2PPeerConstructor): ReturnType<typeof createP2PHandshakeSync> => createP2PHandshakeSync({
     ...options, Peer,
+    invitation: { access: options.relay, route },
     reconnectMaxDelayMs: route === 'relay' ? 60_000 : undefined,
     onHostReadyChange: value => {
       ready[route] = value;
@@ -82,7 +84,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
     },
   });
   const direct = handshake('direct', options.Peer);
-  const relay = endpoint && options.relay ? handshake('relay', createRelayPeer(endpoint, options.relay)) : undefined;
+  const relay = endpoint ? handshake('relay', createRelayPeer(endpoint, options.relay)) : undefined;
   const startDirect = (roomId: string) => {
     try { return direct.joinRoom(roomId); }
     catch (error) {

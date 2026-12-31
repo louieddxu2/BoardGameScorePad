@@ -1,4 +1,5 @@
 import type { P2PPeerConstructor } from '../features/multiplayer/p2pHandshakeSync';
+import { testInvitation } from './roomInvitationFixture';
 import { createMultiplayerP2PRuntimeTransport } from '../features/multiplayer/multiplayerP2PRuntimeTransport';
 import { createScoreStateSyncAdapter } from '../features/multiplayer/scoreStateSyncAdapter';
 import { createMultiplayerPlayerRoomRuntime } from '../features/multiplayer/multiplayerRoomRuntime';
@@ -27,7 +28,7 @@ export const createHeadlessParticipant = (Peer: P2PPeerConstructor, roomId: stri
       runtime.controller.claimPlayer(playerId);
     },
   } });
-  const transport = createMultiplayerP2PRuntimeTransport({ Peer, adapter });
+  const transport = createMultiplayerP2PRuntimeTransport({ Peer, adapter, relay: testInvitation });
   transport.joinRoom?.(roomId);
   return { transport, get runtime() { return runtime; } };
 };

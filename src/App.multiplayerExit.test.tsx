@@ -18,6 +18,7 @@ import { multiplayerSessionManager, type ManagedMultiplayerRuntime } from './fea
 import { routeMultiplayerSessionUpdate } from './features/multiplayer/multiplayerSessionUpdateRouter';
 import { createRuntimeStore, createDeliveryStore } from './test/multiplayerRuntimeFixture';
 import { createHeadlessParticipant } from './test/multiplayerPeerFixture';
+import { installRoomCrypto, testFragment, testInvitation } from './test/roomInvitationFixture';
 import type { createPeerNetwork } from './test/peerNetworkFixture';
 import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
 import type { GameSession } from './types';
@@ -53,6 +54,7 @@ let persistenceRelease: (() => void) | undefined;
 let persistenceSpy: ReturnType<typeof vi.spyOn> | undefined;
 
 beforeEach(async () => {
+  await installRoomCrypto();
   renderedRuntime = undefined;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-18T02:00:00Z'));
@@ -85,7 +87,7 @@ beforeEach(async () => {
   fixtures.network!.errors.length = 0;
   fixtures.network!.packets.length = 0;
   await db.open();
-  window.history.replaceState({}, '', '/?room=exit-test-room');
+  window.history.replaceState({}, '', '/?room=exit-test-room' + testFragment);
 });
 
 afterEach(async () => {
@@ -117,6 +119,7 @@ afterEach(async () => {
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   }
 });
@@ -149,7 +152,7 @@ async function openFourDeviceRoom(tap: (element: Element) => void, extraFormula?
   const adapter = createScoreStateSyncAdapter({ roomId: 'exit-test-room', role: 'host', store: {
     ...store, applyRemoteBootstrap: async () => { throw new Error('host_must_not_import'); },
   } });
-  const transport = createMultiplayerP2PRuntimeTransport({ Peer: fixtures.network!.Peer, adapter,
+  const transport = createMultiplayerP2PRuntimeTransport({ Peer: fixtures.network!.Peer, adapter, relay: testInvitation,
     logger: (message, level) => { if (level === 'error') fixtures.network!.errors.push(message); } });
   host = await createMultiplayerHostRoomRuntime({ roomId: 'exit-test-room', hostDeviceId: 'host', template: board,
     session: { id: 'shared-session', templateId: board.id, name: board.name, startTime: 1, status: 'active',

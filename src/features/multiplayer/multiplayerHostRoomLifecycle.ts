@@ -11,7 +11,7 @@ import { createRelayAccess, type RelayAccess } from './relay/roomAccess';
 import { releaseMultiplayerRoomOwnership, retainMultiplayerCompletionRelay } from './multiplayerPersistence';
 
 /** Show the invitation only when at least one route has registered. */
-export const createMultiplayerHostTransport = (roomId: string, relay?: RelayAccess, onReady?: () => void) =>
+export const createMultiplayerHostTransport = (roomId: string, relay: RelayAccess, onReady?: () => void) =>
   createMultiplayerP2PRuntimeTransport({
     Peer, relay,
     adapter: createLocalScoreStateSyncAdapter(roomId, 'host'),

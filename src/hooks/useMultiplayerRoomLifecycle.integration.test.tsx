@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installRoomCrypto, testFragment, testInvitation } from '../test/roomInvitationFixture';
 import { useMultiplayerRoomLifecycle } from './useMultiplayerRoomLifecycle';
 import { createMultiplayerHostRoomRuntime, createMultiplayerPlayerRoomRuntime, restoreMultiplayerHostRoomRuntime, restoreMultiplayerPlayerRoomRuntime } from '../features/multiplayer/multiplayerRoomRuntime';
 import { getOrCreateMultiplayerDeviceId } from '../features/multiplayer/multiplayerDeliveryStore';
@@ -148,6 +149,11 @@ const renderLifecycle = () => renderHook(() => useMultiplayerRoomLifecycle({
 }));
 
 describe('useMultiplayerRoomLifecycle QR integration', () => {
+  beforeEach(installRoomCrypto);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
   beforeEach(() => {
     vi.useRealTimers();
     mocks.adapterOptions = null;
@@ -198,7 +204,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
   const startPendingJoin = async () => {
     appData.activeSessions = [{ id: 'session-1', status: 'active' }] as any;
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
     await act(async () => {
@@ -210,6 +216,17 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     await waitFor(() => expect(result.current.pendingMultiplayerJoin?.roomId).toBe('room-1'));
     return result;
   };
+
+  it.each(['', '#relay=broken'])('rejects a scan without a valid invitation before changing room ownership (%s)', async hash => {
+    window.history.replaceState({}, '', '/?room=room-1&keep=1' + hash);
+    renderLifecycle();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_rescan', type: 'warning' }));
+    expect(mocks.claim).not.toHaveBeenCalled();
+    expect(mocks.closeRoom).not.toHaveBeenCalled();
+    expect(createMultiplayerP2PRuntimeTransport).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('?keep=1');
+  });
 
   it('passes only the scanned relay invitation to the join and removes it from the address bar', async () => {
     const channel = 'a'.repeat(64);
@@ -570,7 +587,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('does not replay a stored join intent after a page reload without a QR URL', async () => {
-    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now() }));
+    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now(), fragment: testFragment }));
 
     renderLifecycle();
 
@@ -579,7 +596,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('replays a stored join intent exactly once after a service-worker update reload', async () => {
-    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now() }));
+    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now(), fragment: testFragment }));
     sessionStorage.setItem('boardgame-scorepad-update-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now() }));
 
     renderLifecycle();
@@ -589,7 +606,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('uses the cross-version QR fallback during a reload', async () => {
-    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now() }));
+    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now(), fragment: testFragment }));
     window.history.replaceState({}, '', '/?resumeRoom=room-1');
     const navigationSpy = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'reload' } as PerformanceNavigationTiming]);
     try {
@@ -602,7 +619,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('does not use the cross-version QR fallback during a normal reopen', async () => {
-    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now() }));
+    sessionStorage.setItem('boardgame-scorepad-pending-room-join', JSON.stringify({ roomId: 'room-1', createdAt: Date.now(), fragment: testFragment }));
     window.history.replaceState({}, '', '/?resumeRoom=room-1');
     const navigationSpy = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type: 'navigate' } as PerformanceNavigationTiming]);
     try {
@@ -616,7 +633,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('shows the player picker before the deadline and continues accepting automatic templates after the QR join ends', async () => {
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
 
@@ -648,7 +665,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('creates and registers only one player runtime when bootstrap delivery overlaps', async () => {
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
 
@@ -669,7 +686,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   it('clears a rejected player runtime creation and accepts another bootstrap without an unhandled rejection', async () => {
     const error = new Error('player runtime creation failed');
     vi.mocked(createMultiplayerPlayerRoomRuntime).mockRejectedValueOnce(error);
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
 
@@ -687,7 +704,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('marks an active participant disconnected and reports room completion immediately', async () => {
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
     await act(async () => {
@@ -706,7 +723,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
   it('replaces an existing room runtime when the same QR code is scanned again', async () => {
     mocks.managedRoom = { role: 'player', runtime: mocks.runtime, session: mocks.runtime.session.session };
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
 
     renderLifecycle();
 
@@ -716,7 +733,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('stops an in-flight join and returns the superseded page to the dashboard', async () => {
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
 
@@ -734,7 +751,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
     const manager = await import('../features/multiplayer/multiplayerSessionManager');
     vi.mocked(manager.multiplayerSessionManager.waitForRoomCleanup).mockReturnValueOnce(cleanup);
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     renderHook(() => useMultiplayerRoomLifecycle({
       appData,
       enterActiveSession,
@@ -754,7 +771,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     appData.isDbReady = false;
     mocks.roomRecord = {
       roomId: 'room-old', sessionId: 'session-1', templateId: 'template-1', hostDeviceId: 'host-1',
-      role: 'player', status: 'active', revision: 2, createdAt: 1, updatedAt: 2,
+      role: 'player', status: 'active', localRelay: testInvitation, revision: 2, createdAt: 1, updatedAt: 2,
     };
     mocks.managedRoom = { role: 'player', runtime: mocks.runtime, session: mocks.runtime.session.session };
     const { result, rerender } = renderLifecycle();
@@ -762,7 +779,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     expect(result.current.activeMultiplayerRoom?.roomId).toBe('room-old');
 
     mocks.transport.joinRoom.mockClear();
-    window.history.replaceState({}, '', '/?room=room-new');
+    window.history.replaceState({}, '', '/?room=room-new' + testFragment);
     appData.isDbReady = true;
     rerender();
 
@@ -774,7 +791,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
   it('returns to a usable state when transport startup throws', async () => {
     mocks.transport.joinRoom.mockImplementationOnce(() => { throw new Error('peer_start_failed'); });
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
 
     await waitFor(() => expect(showToast).toHaveBeenCalledWith({
@@ -787,7 +804,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   });
 
   it('treats room completion before bootstrap as a final result instead of hanging', async () => {
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
 
@@ -803,7 +820,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
   it('still lets the guest choose a player when the board arrives after the old three-second cutoff', async () => {
     vi.useFakeTimers();
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
     await act(async () => { await vi.advanceTimersByTimeAsync(3_200); });
     expect(result.current.isJoiningMultiplayer).toBe(true);
@@ -819,7 +836,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
   it('ignores a bootstrap that arrives after the QR deadline has already recovered the UI', async () => {
     vi.useFakeTimers();
-    window.history.replaceState({}, '', '/?room=room-1');
+    window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     const { result } = renderLifecycle();
     await act(async () => { await Promise.resolve(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(14_999); });
@@ -835,6 +852,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
 
     expect(result.current.pendingMultiplayerJoin).toBeNull();
     expect(mocks.register).not.toHaveBeenCalled();
+    expect(mocks.closeRoom).toHaveBeenCalledWith('room-1', { deleteLocalRoom: false });
     expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_join_timeout', type: 'warning' });
   });
 
@@ -878,6 +896,9 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     await act(async () => { expect(await result.current.tryRestoreMultiplayerRoom('session-1')).toBe(true); });
 
     expect(mocks.register).toHaveBeenCalledWith('room-1', runtime, 'connecting');
+    const access = vi.mocked(createMultiplayerP2PRuntimeTransport).mock.calls[0][0].relay;
+    expect(access.key).toHaveLength(64);
+    expect(access.owner).toHaveLength(64);
     expect(runtime.start).toHaveBeenCalledTimes(1);
     expect(result.current.activeMultiplayerRoom).toEqual({ roomId: 'room-1', role: 'host' });
     expect(result.current.multiplayerJoinUrl).toBe('');
@@ -886,10 +907,21 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     expect(result.current.multiplayerJoinUrl).toContain('?room=room-1');
   });
 
+  it('asks a legacy participant to rescan without connecting by public room ID or deleting their data', async () => {
+    mocks.roomRecord = {
+      roomId: 'room-1', sessionId: 'session-1', role: 'player', status: 'active',
+    };
+    const { result } = renderLifecycle();
+    await act(async () => { expect(await result.current.tryRestoreMultiplayerRoom('session-1')).toBe(false); });
+    expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_rescan', type: 'warning' });
+    expect(createMultiplayerP2PRuntimeTransport).not.toHaveBeenCalled();
+    expect(mocks.closeRoom).not.toHaveBeenCalled();
+  });
+
   it('reclaims a persisted participant room before displaying it', async () => {
     mocks.roomRecord = {
       roomId: 'room-1', sessionId: 'session-1', templateId: 'template-1', hostDeviceId: 'host-1',
-      role: 'player', status: 'active', revision: 2, createdAt: 1, updatedAt: 2,
+      role: 'player', status: 'active', localRelay: testInvitation, revision: 2, createdAt: 1, updatedAt: 2,
     };
     vi.mocked(restoreMultiplayerPlayerRoomRuntime).mockResolvedValueOnce(mocks.runtime as any);
     const { result } = renderLifecycle();
@@ -906,7 +938,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
   it('does not resurrect a participant room when another tab supersedes an in-flight restore', async () => {
     mocks.roomRecord = {
       roomId: 'room-1', sessionId: 'session-1', templateId: 'template-1', hostDeviceId: 'host-1',
-      role: 'player', status: 'active', revision: 2, createdAt: 1, updatedAt: 2,
+      role: 'player', status: 'active', localRelay: testInvitation, revision: 2, createdAt: 1, updatedAt: 2,
     };
     let finishRestore!: (runtime: any) => void;
     vi.mocked(restoreMultiplayerPlayerRoomRuntime).mockImplementationOnce(() => new Promise((resolve) => {

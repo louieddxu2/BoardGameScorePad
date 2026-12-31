@@ -37,6 +37,7 @@ beforeEach(async () => {
     getRandomValues: bytes => webcrypto.getRandomValues(bytes),
     subtle: {
       importKey: subtle.importKey.bind(subtle), digest: subtle.digest.bind(subtle), encrypt: subtle.encrypt.bind(subtle),
+      deriveKey: subtle.deriveKey.bind(subtle), sign: subtle.sign.bind(subtle), verify: subtle.verify.bind(subtle),
       decrypt: async (...args) => Uint8Array.from(new Uint8Array(await subtle.decrypt(...args))).buffer,
     },
   });
@@ -90,13 +91,46 @@ it('keeps the owner proof private and only connects to a trusted, configured end
     expect(getRelayEndpoint(invalid)).toBeUndefined();
   }
   vi.stubEnv('VITE_MULTIPLAYER_RELAY_URL', '');
-  expect(await createRelayAccess()).toBeUndefined();
+  expect((await createRelayAccess()).key).toHaveLength(64);
+  expect(() => makeTransport({ Peer: network.Peer, adapter: adapter() })).toThrow('multiplayer_invitation_required');
   const host = makeTransport({ Peer: network.Peer, adapter: adapter(), relay: access });
   host.startHost(roomId);
   await wait(() => expect(host.getRoutes()).toMatchObject({ directReady: true, relayEnabled: false }));
 });
 
-it('supports a direct guest alongside an encrypted guest, including board transfer, ACK, broadcast and completion', async () => {
+it('requires the QR secret over WebRTC even if the relay is disabled, on every connection', async () => {
+  vi.stubEnv('VITE_MULTIPLAYER_RELAY_URL', '');
+  access = await createRelayAccess();
+  const sheet = { ...adapter(), listMetas: vi.fn(async () => []) };
+  const host = makeTransport({ Peer: network.Peer, relay: access, adapter: sheet });
+  host.startHost(roomId);
+  const join = relay => {
+    const player = makeTransport({ Peer: network.Peer, adapter: adapter(), relay });
+    player.joinRoom(roomId);
+    return player;
+  };
+  const bad = join({ ...guestAccess(), key: '0'.repeat(64) });
+  await wait(() => expect(network.packets).toContain('invite:guest'));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  expect(host.getConnectionCount()).toBe(0);
+  expect(bad.getConnectionCount()).toBe(0);
+  expect(sheet.listMetas).not.toHaveBeenCalled();
+  expect(network.packets).not.toContain('HELLO');
+  bad.stop();
+  const pending = network.holdPackets(({ message }) => message.type === 'invite:host');
+  const valid = join(guestAccess());
+  await wait(() => expect(pending.heldCount).toBe(1));
+  expect(host.getConnectionCount()).toBe(0);
+  expect(valid.getConnectionCount()).toBe(0);
+  expect(sheet.listMetas).not.toHaveBeenCalled();
+  pending.release();
+  await wait(() => expect(host.getConnectionCount()).toBe(1));
+  expect(valid.getConnectionCount()).toBe(1);
+  expect(network.packets).toContain('HELLO');
+  expect(sockets).toHaveLength(0);
+});
+
+async function openSheet() {
   const column = { id: 'points', name: 'Points', formula: 'a1', inputType: 'keypad', isScoring: true, rounding: 'none' };
   const template = { id: 't1', name: 'Scorepad secret name', columns: [column], createdAt: 1, updatedAt: 1,
     description: 'z'.repeat(40_000) };
@@ -134,6 +168,11 @@ it('supports a direct guest alongside an encrypted guest, including board transf
     return { runtime, transport, closed, deliveryStore, bindingStore };
   }
 
+  return { host, template, session, join };
+}
+
+it('supports a direct guest alongside an encrypted guest, including board transfer, ACK, broadcast and completion', async () => {
+  const { host, template, session, join } = await openSheet();
   const direct = await join(network.Peer, 'phone1');
   expect(direct.runtime.getRoutes()).toMatchObject({ webRtc: 1, relay: 0 });
   if (fixture) expect(fixture.clients).toHaveLength(1);
@@ -177,6 +216,43 @@ it('supports a direct guest alongside an encrypted guest, including board transf
     expect(host.getConnectionCount()).toBe(0);
   });
 }, 15_000);
+
+it.each([1, 3, 5])('relays one score change to %i guests without rebroadcasting to the sender', async count => {
+  // Count only client-to-Worker frames, including encrypted handshake messages.
+  const send = vi.spyOn(WebSocket.prototype, 'send');
+  const inbound = () => send.mock.contexts.filter(socket => sockets.includes(socket)).length;
+  try {
+    const { host, join, session } = await openSheet();
+    const guests = [];
+    for (let i = 0; i < count; i++) {
+      const guest = await join(noRoute, 'phone-' + i);
+      guests.push(guest);
+      guest.runtime.controller.claimPlayer('p1');
+      await wait(async () => expect(await guest.bindingStore.get(roomId + ':phone-' + i)).toBeDefined());
+    }
+    await wait(() => expect(host.getParticipantClaims()).toEqual({ p1: count }));
+    const setup = inbound();
+    const source = guests[0];
+    for (const score of [17, 24]) {
+      await source.runtime.controller.queueScoreValuePatch({
+        actor: { role: 'player', playerId: 'p1' }, targetPlayerId: 'p1', colId: 'points', scoreValue: { parts: [score] },
+      });
+      await wait(async () => {
+        expect(await source.deliveryStore.listOutbox(roomId, session.id)).toEqual([]);
+        for (const guest of guests) expect(guest.runtime.session.session.players[0].totalScore).toBe(score);
+      });
+    }
+    const updates = inbound() - setup;
+    expect(updates).toBe(2 * (count + 1));
+    await host.controller.complete();
+    await wait(() => expect(host.getConnectionCount()).toBe(0));
+    // Changes to the join or completion budget should update the capacity estimate.
+    expect(setup).toBeLessThanOrEqual(22 * count);
+    expect(inbound() - setup - updates).toBeLessThanOrEqual(3 * count);
+  } finally {
+    send.mockRestore();
+  }
+}, 12_000);
 
 it('can open the room without PeerJS, does not count standby and reconnects after the host returns', async () => {
   const ready = vi.fn();

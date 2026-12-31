@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { util } from 'peerjs';
+import { createInvitationCheck } from './invitationCheck';
+import { installRoomCrypto, testInvitation } from '../../test/roomInvitationFixture';
 import { P2PDataConnection, P2PPeer, createP2PHandshakeSync } from './p2pHandshakeSync';
 import { createMultiplayerP2PRuntimeTransport } from './multiplayerP2PRuntimeTransport';
 import { readSyncItemPayload, SyncItem } from './scoreStateSyncAdapter';
@@ -78,13 +80,15 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     FakePeer.instances = [];
   });
 
   it('advertises only the confirmed room ID and invalidates it during host reconnects', async () => {
     vi.useFakeTimers();
     const onHostReadyChange = vi.fn();
-    const transport = createMultiplayerP2PRuntimeTransport({ Peer: FakePeer, adapter: createAdapter(), onHostReadyChange });
+    const transport = createMultiplayerP2PRuntimeTransport({ Peer: FakePeer, adapter: createAdapter(), relay: testInvitation, onHostReadyChange });
     transport.startHost?.('room-1');
     const original = FakePeer.instances[0];
     expect(onHostReadyChange).not.toHaveBeenCalled();
@@ -205,18 +209,60 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     sync.stop();
   });
 
+  it('withholds the room, broadcasts and claims until the invitation has been verified', async () => {
+    await installRoomCrypto();
+    vi.useFakeTimers();
+    const adapter = { ...createAdapter(), listMetas: vi.fn(async () => []), getItem: vi.fn(async () => null) };
+    const transport = createMultiplayerP2PRuntimeTransport({ Peer: FakePeer, relay: testInvitation, adapter });
+    const receive = vi.fn();
+    transport.setMessageReceiver?.(receive);
+    transport.startHost?.('room-1');
+    for (const packet of [
+      { type: 'HELLO', metas: [] },
+      { type: 'REQUEST_ITEMS', ids: ['session'] },
+      { type: 'room:claim', playerId: 'p1' },
+      { type: 'invite:ready' },
+      undefined,
+    ]) {
+      const pending = new FakeConnection('unverified');
+      FakePeer.instances[0].emit('connection', pending);
+      pending.open = true;
+      pending.emit('open');
+      expect(transport.getConnectionCount?.()).toBe(0);
+      expect(transport.broadcastMessage?.({ type: 'session:snapshot' })).toBe(false);
+      expect(transport.sendToConnection(pending, { type: 'session:snapshot' })).toBe(false);
+      if (packet) pending.emit('data', packet);
+      else await vi.advanceTimersByTimeAsync(10_000);
+      expect(pending.open).toBe(false);
+      expect(pending.sent).toEqual([{ type: 'invite:challenge', nonce: expect.any(String) }]);
+      expect(JSON.stringify(pending.sent)).not.toContain(testInvitation.key);
+    }
+    expect(adapter.listMetas).not.toHaveBeenCalled();
+    expect(adapter.getItem).not.toHaveBeenCalled();
+    expect(receive).not.toHaveBeenCalled();
+    transport.stop?.();
+  });
+
   it('forwards source exclusion through the runtime transport without changing ordinary broadcasts', async () => {
     const adapter = { ...createAdapter(), stop: vi.fn() };
-    const transport = createMultiplayerP2PRuntimeTransport({ Peer: FakePeer, adapter });
+    await installRoomCrypto();
+    const transport = createMultiplayerP2PRuntimeTransport({ Peer: FakePeer, adapter, relay: testInvitation });
     transport.startHost?.('room-1');
     const source = new FakeConnection('source');
     const other = new FakeConnection('other');
     for (const connection of [source, other]) {
+      const guest = createInvitationCheck({ access: testInvitation, route: 'direct' }, 'room-1', false, {
+        send: data => connection.emit('data', data), accept: vi.fn(), reject: vi.fn(),
+      });
+      guest.start();
       FakePeer.instances[0].emit('connection', connection);
       connection.open = true;
       connection.emit('open');
+      guest.receive(connection.sent.shift());
+      await vi.waitFor(() => expect(connection.sent[0]).toMatchObject({ type: 'invite:host' }));
+      guest.receive(connection.sent.shift());
+      await vi.waitFor(() => expect(connection.sent[0]).toMatchObject({ type: 'HELLO' }));
     }
-    await Promise.resolve();
     source.sent.length = 0;
     other.sent.length = 0;
     const snapshot = { type: 'session:snapshot', revision: 2 };

@@ -28,12 +28,15 @@ const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 export const digestSecret = async (value: string) =>
   hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
 
-export async function createRelayAccess(): Promise<RelayAccess | undefined> {
-  if (!getRelayEndpoint() || !globalThis.crypto?.subtle || !globalThis.WebSocket) return;
-  try {
-    const owner = random();
-    return { channel: await digestSecret(owner), key: random(), owner };
-  } catch { return; }
+export function hasInvitation(access?: RelayAccess): access is RelayAccess {
+  return !!access && [access.channel, access.key].every(value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value));
+}
+
+// Every room needs an invitation, even when the optional relay is disabled.
+// Failure to create one must abort opening the room.
+export async function createRelayAccess(): Promise<RelayAccess> {
+  const owner = random();
+  return { channel: await digestSecret(owner), key: random(), owner };
 }
 
 // Fragments do not go to the web server. The owner's proof never goes into an invite.
