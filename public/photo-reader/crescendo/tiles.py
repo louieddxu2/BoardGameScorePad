@@ -11,6 +11,8 @@ PRINT = np.array([[INK[c] for c in stack] for stack in STACKS.values()], float)
 FINE, COARSE, BINS = 48, 20, 12     # pixels per cell for the exact and the first search; directions of edges
 LOW, HIGH = np.array([-11, -10]), np.array([14, 6])     # the part of the table that is searched
 LIKE, OFF = .6, .55      # ordinary cards look like a tile up to .58, tiles from .71 on; how far the colours may be off
+FAINT = .47      # blurred or far away: only believed when that very sanctuary stands on the board
+EDGES = np.array([[-1.62, -4.1], [1.68, -4.1], [1.68, .55], [-1.62, .55]])     # the tile around the foot of its stack
 FEW = 10     # places looked at closely
 SHIFT = 12
 
@@ -126,15 +128,16 @@ def _name(im, x, y):
 
 
 def find(photo, H):
-    """photo: BGR; H: cells -> pixels of it. -> tiles as dict(name, done, like, at)"""
+    """photo: BGR; H: cells -> pixels of it. -> tiles as dict(name, done, like, at, quad), faint ones too"""
     view = np.asarray(H, float) @ np.array([[1 / FINE, 0, LOW[0]], [0, 1 / FINE, LOW[1]], [0, 0, 1.]])
     w, h = (HIGH - LOW) * FINE
     im = cv2.warpPerspective(photo, view, (int(w), int(h)), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
     out = []
     for like, state, x, y in _places(im):
-        if like < LIKE:
+        if like < FAINT:
             continue
         off, name = _name(im, x, y)
         if off < OFF:
-            out.append(dict(name=name, done=state == 'done', like=round(like, 3), at=(np.array([x, y]) / FINE + LOW).round(3).tolist()))
+            at = np.array([x, y]) / FINE + LOW
+            out.append(dict(name=name, done=state == 'done', like=round(like, 3), at=at.round(3).tolist(), quad=(at + EDGES).round(3).tolist()))
     return out

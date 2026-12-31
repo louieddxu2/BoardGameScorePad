@@ -1,5 +1,5 @@
 import { KINDS } from './kinds';
-import { hull, svgOf, text, WARN, WHITE, WIDTH, type Drawing, type Point, type Size } from '../pictureParts';
+import { hull, svgOf, text, WARN, WHITE, WIDTH, type Drawing, type Panel, type Point, type Size } from '../pictureParts';
 import type { BoardReading, Card, Item } from './rules';
 
 /** A card with its points; those of a spirit card come from the board. */
@@ -41,28 +41,54 @@ interface Placed {
     unit: number;
     cells: { f: string; doubt: boolean; hex: Point[]; base: Point; top: Point }[];
     cards: (CardReading & { size: number })[];
+    /** Sanctuary tiles. */
+    tiles: Point[][];
 }
 
-/** Every score written where it was earned. */
-function render(reading: ScoreReading, placed: Placed): Drawing {
-    const { unit, cells, cards, w, h } = placed;
-    const seen = cards.filter(card => !card.out);
-    const corners = cells.flatMap(cell => cell.hex);
-    const middle = [0, 1].map(n => corners.reduce((a, p) => a + p[n], 0) / corners.length);
-    const board = corners.map(p => [middle[0] + (p[0] - middle[0]) * 1.42, middle[1] + (p[1] - middle[1]) * 1.3] as Point);
-    const all = [...board, ...seen.flatMap(card => [...card.quad, card.mid])];
-    const xs = all.map(p => p[0]);
-    const ys = all.map(p => p[1]);
-    const margin = unit * 0.5;
+/** A part of the photo as wide as the picture. */
+interface Frame extends Panel {
+    /** From the photo to the picture. */
+    at: (p: Point) => Point;
+    list: (points: Point[]) => string;
+    /** Pixels of the picture for one of the photo. */
+    k: number;
+}
+
+function frameOf(points: Point[], { w, h }: Placed, margin: number, y = 0): Frame {
+    const xs = points.map(p => p[0]);
+    const ys = points.map(p => p[1]);
     const x0 = Math.max(0, Math.min(...xs) - margin);
     const y0 = Math.max(0, Math.min(...ys) - margin);
     const x1 = Math.min(w, Math.max(...xs) + margin);
     const y1 = Math.min(h, Math.max(...ys) + margin);
     const k = WIDTH / (x1 - x0);
-    const H = Math.round((y1 - y0) * k);
-    const U = unit * k;
-    const at = (p: Point): Point => [(p[0] - x0) * k, (p[1] - y0) * k];
-    const list = (points: Point[]) => points.map(p => at(p).map(v => v.toFixed(1)).join()).join(' ');
+    const at = (p: Point): Point => [(p[0] - x0) * k, (p[1] - y0) * k + y];
+    return {
+        y, k, at, height: Math.round((y1 - y0) * k), place: [-x0 * k, y - y0 * k, w * k, h * k],
+        list: points => points.map(p => at(p).map(v => v.toFixed(1)).join()).join(' '),
+    };
+}
+
+/** With cells smaller than this the scores would cover each other: then the board is shown a second time, large, if it gains this much. */
+const CROWDED = WIDTH * 0.075;
+const WORTH = 1.2;
+const GAP = 14;
+
+/** Every score written where it was earned. */
+function render(reading: ScoreReading, placed: Placed): Drawing {
+    const { unit, cells, cards, tiles } = placed;
+    const seen = cards.filter(card => !card.out);
+    const corners = cells.flatMap(cell => cell.hex);
+    const middle = [0, 1].map(n => corners.reduce((a, p) => a + p[n], 0) / corners.length);
+    const board = corners.map(p => [middle[0] + (p[0] - middle[0]) * 1.42, middle[1] + (p[1] - middle[1]) * 1.3] as Point);
+    const margin = unit * 0.5;
+    const table = frameOf([...board, ...seen.flatMap(card => [...card.quad, card.mid]), ...tiles.flat()], placed, margin);
+    const large = frameOf(board, placed, margin, table.height + GAP);
+    const near = unit * table.k < CROWDED && large.k / table.k > WORTH ? large : table;
+    const frames = near === table ? [table] : [table, near];
+    const H = near.y + near.height;
+    const { at } = near;
+    const U = unit * near.k;
     const top = (cell: number) => at(cells[cell].top);
 
     let doubts = 0; // one question for one doubt
@@ -71,11 +97,12 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
         return `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${WARN}" stroke="${WHITE}" stroke-width="${r * 0.18}"/>${text(x, y + r * 0.04, '?', r * 1.5, WHITE)}</g>`;
     };
     const taken: Point[] = []; // where a badge already is
+    let edge = near.y;
     const badge = (x: number, y: number, value: number | string, kind: string | null, r: number, sure = true) => {
         taken.push([x, y]);
         // Never cut off by the edge of the picture.
         x = Math.min(Math.max(x, r * 1.2), WIDTH - r * 1.4);
-        y = Math.max(y, r * 1.4);
+        y = Math.max(y, edge + r * 1.4);
         const written = String(value);
         const size = written.startsWith('+') ? 1.02 : written.length > 1 ? 1.15 : 1.4;
         const fill = kind ? KINDS[kind].fill : '#7d8492';
@@ -92,7 +119,7 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
     const low: string[] = [];
     const high: string[] = [];
     const marked = new Set<number>(); // cells with a score of their own
-    const R = Math.max(U * 0.27, WIDTH * 0.021);
+    const R = Math.max(Math.min(U * 0.27, WIDTH * 0.031), WIDTH * 0.021);
     const islands = reading.items.filter(item => item.kind === 'island').length;
 
     /** The outer edge of an island. */
@@ -153,33 +180,38 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
     });
 
     // The score right beside the number it was read from.
+    edge = 0;
     for (const card of cards) {
         if (card.out) {
             if (card.score == null || !card.sure) doubts++;
             continue;
         }
-        const size = card.size * k;
-        const [x, y] = at(card.mid);
+        const size = card.size * table.k;
+        const [x, y] = table.at(card.mid);
         if (card.score == null) high.push(question(x - size * 0.62, y, Math.max(size * 0.25, WIDTH * 0.018)));
         else high.push(badge(x - size * 0.7, y, card.score, card.score ? (card.spirit ? 'spirit' : 'card') : null,
             Math.max(size * 0.4, WIDTH * 0.025), card.sure));
     }
 
-    const clear = `<g stroke-width="${U * 0.2}"><polygon points="${list(hull(board))}"/></g>${seen.map(card => `<polygon points="${list(card.quad)}" stroke-width="${U * 0.1}"/>`).join('')}`;
+    // What was not read lies in the dark.
+    const shades = frames.map(({ y, height, k, list }, n) => {
+        const cell = unit * k;
+        const lit = frames.length > 1 && n ? [] : [...seen.map(card => card.quad), ...tiles];
+        return `<filter id="soft${n}"><feGaussianBlur stdDeviation="${cell * 0.16}"/></filter><mask id="out${n}"><rect y="${y}" width="${WIDTH}" height="${height}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft${n})"><polygon points="${list(hull(board))}" stroke-width="${cell * 0.2}"/>${lit.map(quad => `<polygon points="${list(quad)}" stroke-width="${cell * 0.1}"/>`).join('')}</g></mask>`;
+    });
     const svg = svgOf(H, `
-<defs><filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="${U * 0.025}" stdDeviation="${U * 0.03}" flood-opacity=".55"/></filter><filter id="soft"><feGaussianBlur stdDeviation="${U * 0.16}"/></filter>
-<mask id="out"><rect width="${WIDTH}" height="${H}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft)">${clear}</g></mask></defs>
-<rect width="${WIDTH}" height="${H}" fill="#0b1020" fill-opacity=".62" mask="url(#out)"/>${low.join('')}${high.join('')}`);
+<defs><filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="${R * 0.09}" stdDeviation="${R * 0.11}" flood-opacity=".55"/></filter>${shades.join('')}</defs>
+${frames.map(({ y, height }, n) => `<rect y="${y}" width="${WIDTH}" height="${height}" fill="#0b1020" fill-opacity=".62" mask="url(#out${n})"/>`).join('')}${low.join('')}${high.join('')}`);
     // A stack can be tapped from its foot to its top; the front ones last, as they cover those behind.
     const stacks = cells.map((cell, i) => {
         const up = cell.top.map((v, n) => v - cell.base[n]);
         return { key: `cell${i}`, y: cell.base[1], doubt: cell.doubt, empty: cell.f === '.', outline: hull([...cell.hex, ...cell.hex.map(([x, y]) => [x + up[0], y + up[1]] as Point)]).map(at) };
     }).sort((a, b) => a.y - b.y);
     const spots = [
-        ...cards.flatMap((card, n) => card.out ? [] : [{ key: `card${n}`, doubt: card.score == null || !card.sure, outline: hull([...card.quad, card.mid]).map(at) }]),
+        ...cards.flatMap((card, n) => card.out ? [] : [{ key: `card${n}`, doubt: card.score == null || !card.sure, outline: hull([...card.quad, card.mid]).map(table.at) }]),
         ...stacks.map(({ y: _, ...spot }) => spot),
     ];
-    return { svg, height: H, doubts, spots, place: [-x0 * k, -y0 * k, w * k, h * k] };
+    return { svg, height: H, doubts, spots, panels: frames.map(({ y, height, place }) => ({ y, height, place })) };
 }
 
 /** Draws the scores on the photo. `tops`: where the top face of every cell was seen, if known. */
@@ -194,6 +226,7 @@ export function drawScores({ width: w, height: h }: Size, hexes: Point[][], tops
         cells: reading.cells.map(({ f, doubt, whisperDoubt }, i) => ({
             f, doubt: doubt || !!whisperDoubt, hex: hexes[i].map(px), base: bases[i], top: f === '.' || !tops ? bases[i] : px(tops[i]),
         })),
+        tiles: (reading.tiles ?? []).map(quad => quad.map(px)),
         cards: reading.cards.map(card => ({
             ...card, quad: card.quad.map(px), mid: px(card.mid), size: far(px(card.mid), px(card.down)),
         })),

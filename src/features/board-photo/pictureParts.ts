@@ -10,12 +10,20 @@ export interface Spot {
     empty?: boolean;
 }
 
+/** A part of the picture that shows a part of the photo. */
+export interface Panel {
+    y: number;
+    height: number;
+    /** Where the whole photo would go in the picture, so that the shown part fills the panel. */
+    place: readonly [number, number, number, number];
+}
+
 /** The marks for one photo. */
 export interface Drawing {
     svg: string;
     height: number;
-    /** Where the photo goes, so that the part with the board fills the width. */
-    place: readonly [number, number, number, number];
+    /** The photo, once or in several parts below each other. */
+    panels: Panel[];
     /** Places marked with a question. */
     doubts: number;
     /** Those behind come first. */
@@ -37,13 +45,20 @@ export const svgOf = (height: number, content: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="${FONT}">${content}</svg>`;
 
 /** The photo with the marks on it. */
-export async function layOver(photo: CanvasImageSource, { svg, height, place }: Drawing) {
+export async function layOver(photo: CanvasImageSource, { svg, height, panels }: Drawing) {
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH;
     canvas.height = height;
     const context = canvas.getContext('2d')!;
     context.imageSmoothingQuality = 'high';
-    context.drawImage(photo, ...place);
+    for (const { y, height, place } of panels) {
+        context.save();
+        context.beginPath();
+        context.rect(0, y, WIDTH, height);
+        context.clip();
+        context.drawImage(photo, ...place);
+        context.restore();
+    }
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
         const marks = new Image();

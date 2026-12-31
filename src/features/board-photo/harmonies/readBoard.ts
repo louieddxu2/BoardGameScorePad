@@ -46,6 +46,9 @@ interface Part {
     cards?: unknown;
 }
 
+/** Share of the photo along its edge. */
+const EDGE = 0.02;
+
 const gridOf = async (reader: ReaderWorker, shot: Shot, side?: string) =>
     (await reader.ask('final', { side, keep: !!shot.pose, pose: shot.pose, way: 'second' }, shot.board)).data as GridReading;
 
@@ -135,6 +138,8 @@ async function finish(main: ReaderWorker, modules: Modules | undefined, cells: C
     })).data as BoardReading;
     board.cells = board.cells.map((cell, i) => allowedCell({ ...cell, more: more[i] }));
     if (modules) board.modules = modules;
+    // A card cut off before its number tells nothing; at the edge other things are taken for one as well.
+    board.cards = board.cards.filter(({ score, name, mid }) => score != null || name || mid.every(v => v > EDGE && v < 1 - EDGE));
     const shown = parts.slice(0, board.cards.some(card => card.out) ? 2 : 1);
     return {
         reading: { board, views: shown.map(({ grid }, n) => ({ hexes: grid.hexes, tops: n ? null : cells.top })) },

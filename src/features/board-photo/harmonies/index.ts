@@ -24,7 +24,7 @@ export const harmonies: PhotoGame<PhotographedBoard> = {
         if (!view) return drawScores(photo, hexes, tops, scored);
         // The other photo, for the cards that are only there.
         const drawing = drawScores(photo, hexes, tops, {
-            ...scored, items: [], cells: scored.cells.map(cell => ({ ...cell, doubt: false, whisperDoubt: false })), cards: scored.cards.map(card => ({ ...card, out: !card.out })),
+            ...scored, items: [], tiles: [], cells: scored.cells.map(cell => ({ ...cell, doubt: false, whisperDoubt: false })), cards: scored.cards.map(card => ({ ...card, out: !card.out })),
         });
         return { ...drawing, spots: drawing.spots.filter(({ key }) => key.startsWith('card')) };
     },

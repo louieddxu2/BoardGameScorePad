@@ -94,7 +94,7 @@ export function drawTiles({ width: w, height: h }: Size, known: Tile[], scores: 
         ...freePlaces(known).map(({ at: place, hex }) => ({ key: place.join(), outline: hex.map(at), empty: true })),
         ...known.map(({ at: place, hex, doubt, unsure, gone }) => ({ key: place.join(), outline: hex.map(at), empty: gone, doubt: !gone && (doubt || unsure) })),
     ];
-    return { svg, height: H, place: [-x0 * k, -y0 * k, w * k, h * k], doubts: uncertain.length, spots };
+    return { svg, height: H, panels: [{ y: 0, height: H, place: [-x0 * k, -y0 * k, w * k, h * k] }], doubts: uncertain.length, spots };
 }
 
 function area(points: Point[]) {

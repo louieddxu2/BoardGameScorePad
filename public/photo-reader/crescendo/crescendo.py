@@ -21,6 +21,7 @@ SET = dict(bare=3.,             # lead at which a special stack is believed with
            near=4., deep=2.,    # most that the second and the lower layers may count against a stack: they lie in shadow
            other=3.,            # against a stack that ends above a bright side of another colour
            begun=1., done=-3.5, # lead over the ordinary answer from which an unfinished or a finished one is believed with its tile
+           under=.1,            # share of a card's frame on the board from which it is no real card
            wide=20)             # artwork matches at which the slow search has found the board
 PARTS = dict(tiles=True, whispers=True)
 live = capture.live
@@ -237,26 +238,58 @@ def special(proof, own, done, begun):
 
 def cards(rgba, w, h, pose):
     out = json.loads(card_live.cards(rgba, w, h, pose))
+    a = np.asarray(rgba.to_py() if hasattr(rgba, 'to_py') else rgba, 'u1').reshape(h, w, 4)
+    side, H, (pw, ph) = json.loads(pose)
+    image, H = cv2.cvtColor(a, cv2.COLOR_RGBA2BGR), np.diag([w / pw, h / ph, 1.]) @ np.array(H)
+    if PARTS['whispers']:
+        out['cards'] = [c for c in out['cards'] if c['sure'] or not _hands_out_whispers(image, H, side, c['quad'])]
     if not PARTS['tiles']:
         return json.dumps(out)
-    a = np.asarray(rgba.to_py() if hasattr(rgba, 'to_py') else rgba, 'u1').reshape(h, w, 4)
-    _, H, (pw, ph) = json.loads(pose)
-    out['tiles'] = tiles.find(cv2.cvtColor(a, cv2.COLOR_RGBA2BGR), np.diag([w / pw, h / ph, 1.]) @ np.array(H))
-    away = lambda c: all(cv2.pointPolygonTest(np.array(c['quad'], 'f4'), tuple(map(float, t['at'])), True) < -.3 for t in out['tiles'])
+    found = tiles.find(image, H)
+    sure = [t for t in found if t['like'] >= tiles.LIKE]
+    away = lambda c, t: cv2.pointPolygonTest(np.array(c['quad'], 'f4'), tuple(map(float, t['at'])), True) < -.3
     for kind in ('cards', 'spirits'):       # what was taken for a card on a tile is none
-        out[kind] = [c for c in out[kind] if away(c)]
+        out[kind] = [c for c in out[kind] if all(away(c, t) for t in sure)]
+    out['tiles'] = sure + [t for t in found if t not in sure and all(away(c, t) for kind in ('cards', 'spirits') for c in out[kind])]
     return json.dumps(out)
+
+
+def _hands_out_whispers(image, H, side, quad):
+    """Whether this is the card that hands out whispers. It has no points, so its frame was made up: it reaches under the board, and purple cubes lie there.
+    Purple alone would not do, as some animal cards are printed with it."""
+    G, quad = np.asarray(core.GRID[side], float), np.array(quad, 'f4')
+    low, high = G.min(0) - .5, G.max(0) + .5
+    middle, half = (low + high) / 2, (high - low) / 2 * [1.42, 1.3]
+    board = np.array([middle + half * v for v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 'f4')
+    if cv2.intersectConvexConvex(board, cv2.convexHull(quad))[0] < SET['under'] * cv2.contourArea(quad):
+        return False
+    z, pad = 30, 20         # pixels per cell; the frame may lie a little off
+    size = np.array([75, 115])
+    P = cv2.getPerspectiveTransform(np.array([[size[0], 0], [0, 0], [0, size[1]], list(size)], 'f4') + pad, quad)
+    seen = whispers.purple(cv2.warpPerspective(image, H @ P, tuple(map(int, size + 2 * pad)), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)).astype('u1')
+    areas = cv2.connectedComponentsWithStats(cv2.morphologyEx(seen, cv2.MORPH_OPEN, np.ones((3, 3), 'u1')))[2][1:, 4]
+    return bool((areas > .1 * z * z).any())
 
 
 def points(read, tables, poses):
     out, answer = json.loads(card_live.points(read, tables, poses)), json.loads(read)
     if PARTS['tiles']:
-        best = {}
-        for t in sorted((t for table in json.loads(tables) for t in table.get('tiles', [])), key=lambda t: t['like']):
-            best[t['name']] = t['done']
+        best, faint = {}, {}
+        for n, table in enumerate(json.loads(tables)):
+            for t in table.get('tiles', []):
+                kind = best if t['like'] >= tiles.LIKE else faint
+                if t['name'] not in kind or t['like'] > kind[t['name']]['like']:
+                    kind[t['name']] = dict(t, on=n)
+        used = list(best.values())
         own = ['.' if f == '.' else f + str(h) for f, h in zip(answer['faces'], answer['heights'])]
-        for i, (stack, ask) in special(answer['proof'], own, [t for t in best if best[t]], [t for t in best if not best[t]]).items():
+        for i, (stack, ask) in special(answer['proof'], own, [t for t in best if best[t]['done']], [t for t in best if not best[t]['done']]).items():
+            tile = ask and faint.get(next((t for t in STACKS if STACKS[t] == stack), None))
+            if tile and tile['done']:       # seen on the board and faintly beside it
+                used.append(tile)
+                ask = False
             out['cells'][i].update(f=stack[0], h=len(stack), stack=stack, doubt=ask)
+        _, H, wh = json.loads(poses)[0]
+        out['tiles'] = [(card_live.units(np.array(H), t['quad']) / wh).round(5).tolist() for t in used if not t['on']]
     for c in answer.get('whispers') or []:
         cell = out['cells'][c['cell']]
         cell.update(whisper=2 if c['two'] else 1, whisperDoubt=c['ask'] or 'stack' in cell)       # none may lie on a sanctuary
