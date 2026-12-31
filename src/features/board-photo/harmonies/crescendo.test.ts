@@ -106,7 +106,7 @@ describe('the expansion on the scoreboard', () => {
     });
 
     it.each(['A', 'B', 'C', 'D'])('fills every row of side %s, whichever side was chosen before', side => {
-        const reading = photographed(around('R2 B1 Y1* G3 S1 BBSS B1 Y1**', side));
+        const reading = photographed({ ...around('R2 B1 Y1* G3 S1 BBSS B1 Y1** B1'), side, near: around('R2 B1 Y1* G3 S1 BBSS B1 Y1** B1').near.map((near, i) => i === 6 ? [...near, 8] : i === 8 ? [...near, 6] : near) });
         const chosen = [side === 'C' ? D : C, WHISPERS, SANCTUARY];
         const next = harmonies.fill(reading, { session: play(...chosen), template }, 'a');
         expect([...next.enabledModeIds!].sort()).toEqual([BOARD_MODES[side], WHISPERS, SANCTUARY].sort());

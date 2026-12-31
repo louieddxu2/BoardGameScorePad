@@ -66,6 +66,45 @@ export const CRESCENDO_BOARD = {
    "color": "#3b82f6",
    "isScoring": true,
    "formula": "f1(a1)",
+   "f1": [
+    {
+     "min": 0,
+     "max": "next",
+     "score": 0,
+     "isLinear": false
+    },
+    {
+     "min": 2,
+     "max": "next",
+     "score": 2,
+     "isLinear": false
+    },
+    {
+     "min": 3,
+     "max": "next",
+     "score": 5,
+     "isLinear": false
+    },
+    {
+     "min": 4,
+     "max": "next",
+     "score": 8,
+     "isLinear": false
+    },
+    {
+     "min": 5,
+     "max": "next",
+     "score": 11,
+     "isLinear": false
+    },
+    {
+     "min": 6,
+     "score": 4,
+     "isLinear": true,
+     "unit": 1,
+     "unitScore": 4
+    }
+   ],
    "functions": {
     "f1": [
      {
