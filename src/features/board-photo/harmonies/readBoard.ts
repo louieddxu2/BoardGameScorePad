@@ -1,14 +1,17 @@
 import { ABOVE } from '../angles';
 import { PhotoProblem } from '../photoGame';
 import type { GridReading, PhotoReader, ReaderWorker } from '../photoReader';
+import type { Point } from '../pictureParts';
 import type { Shot } from '../shots';
-import { drawScores, pointRows, type ScoreReading } from './scorePicture';
+import type { BoardReading } from './rules';
 
 interface CellReading {
     faces: string[];
     heights: number[];
     doubt: boolean[];
-    top: [number, number][];
+    top: Point[];
+    /** What every cell might be, the likeliest first. */
+    more: string[][];
 }
 
 interface PairReading extends CellReading {
@@ -17,13 +20,17 @@ interface PairReading extends CellReading {
     on: number;
 }
 
+/** A board with where it lies in the photo that is shown, and in the other one when some cards are only there. */
+export interface PhotographedBoard {
+    board: BoardReading;
+    /** `tops`: where the top face of every cell was seen. Shares of the photo. */
+    views: { hexes: Point[][]; tops: Point[] | null }[];
+}
+
 export interface BoardResult {
-    reading: ScoreReading;
-    points: [string, number][];
-    /** The photo with every score on it, and the other photo when some cards are only there. */
-    pictures: HTMLCanvasElement[];
-    /** Places marked with a question. */
-    doubts: number;
+    reading: PhotographedBoard;
+    /** The photo of every view. */
+    shots: Shot[];
 }
 
 interface Part {
@@ -109,21 +116,18 @@ export async function readBoard(
     });
 }
 
-/** Points of everything, written on the first of the photos. */
+/** The board with the cards of both photos, as it lies on the first of them. */
 async function finish(main: ReaderWorker, cells: CellReading, parts: Part[]): Promise<BoardResult> {
-    const { faces, heights, doubt } = cells;
-    const reading = (await main.ask('score', {
+    const { faces, heights, doubt, more } = cells;
+    const board = (await main.ask('score', {
         read: { faces, heights, doubt },
         tables: parts.map(part => part.cards),
         poses: parts.map(({ grid }) => [grid.side, grid.pose, grid.size]),
-    })).data as ScoreReading;
-    const [shown, other] = parts;
-    const picture = await drawScores(shown.shot.full, shown.grid.hexes, cells.top, reading);
-    const pictures = [picture.canvas];
-    const elsewhere = reading.cards.filter(card => card.out);
-    if (elsewhere.length && other) {
-        const rest = { ...reading, items: [], cards: elsewhere.map(card => ({ ...card, out: false })) };
-        pictures.push((await drawScores(other.shot.full, other.grid.hexes, null, rest)).canvas);
-    }
-    return { reading, points: pointRows(reading), pictures, doubts: picture.doubts };
+    })).data as BoardReading;
+    board.cells = board.cells.map((cell, i) => ({ ...cell, more: more[i] }));
+    const shown = parts.slice(0, board.cards.some(card => card.out) ? 2 : 1);
+    return {
+        reading: { board, views: shown.map(({ grid }, n) => ({ hexes: grid.hexes, tops: n ? null : cells.top })) },
+        shots: shown.map(part => part.shot),
+    };
 }

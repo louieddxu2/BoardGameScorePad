@@ -42,6 +42,7 @@ const PORTALS = [
   'components/tools/player-selector/PlayerSelectorModal.tsx',
   'components/ui/BottomPanel.tsx',
   'features/board-photo/BoardCamera.tsx',
+  'features/board-photo/PhotoCorrector.tsx',
 ];
 
 const HIGHEST_SCREEN_LAYER = 50;

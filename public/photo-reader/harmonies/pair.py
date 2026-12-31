@@ -10,7 +10,7 @@ def evidence(f, w):
     v, out = w.v, []
     back = [np.linalg.inv(v.T0[h]) for h in range(5)]
     for i in range(f.n):
-        found = []
+        found, guess = [], None
         own = w.show.get(i)
         for h, fit, at, rad, seen, on in ([(own[0], w.own[i][0], own[1], own[2], w.own[i][1], None)] if own else []) + w.traced.get(i, []):
             spot = W.proj(v.T0[h], (v.G[i] + at)[None])
@@ -25,11 +25,16 @@ def evidence(f, w):
             tint[:, 5] += getattr(w, 'printed', {}).get(i, 0.)      # grey or brown by the print, as for this photo alone
             if i in getattr(w, 'veiled', {}):        # and under window light
                 tint[:, w.veiled[i][0]] += w.veiled[i][1]
+        else:       # nothing found there: the colours a stack in the middle would have, for `ranked` alone
+            keep = f.cand[i]
+            f.cand[i] = f.pack(i, [f.row(i, l, np.zeros(2)) for l in (1, 2, 3, 4)])
+            f.table(i)
+            f.cand[i], guess = keep, f.parts['tint'].T.copy()
         score = np.array(w.score[i], float)
         if own and i in w.under:        # what lies under the rim counts for the heights the marks leave open, as it did for this photo alone
             e, near = w.under[i]
             score[1:][near] += (e - e[own[0] - 1])[near]
-        out.append(dict(score=score, read=own[0] if own else 0, tops=found, tint=tint))
+        out.append(dict(score=score, read=own[0] if own else 0, tops=found, tint=tint, guess=guess))
     return out
 
 
@@ -67,6 +72,18 @@ def agree(E, F, near=.08):
     d = [np.linalg.norm(p['tops'][0]['at'] - q['tops'][0]['at'], axis=1).min() for p, q in zip(E, F)
          if p['read'] and q['read'] and p['tops'][0]['fit'] >= 6 and q['tops'][0]['fit'] >= 6]
     return (float(np.mean(np.array(d) < near)) if d else 0.), len(d)
+
+
+def ranked(faces, heights, *photos, names=W.COL, most=8):
+    """For every cell the stacks it might be, the likeliest first ('.' = empty, 'G3' = green on top, three high), by the evidence of one or two photos. The answer given leads."""
+    out = []
+    for i, cells in enumerate(zip(*photos)):
+        s = cell(*cells)[0] if len(cells) > 1 else _spread(cells[0], SET)
+        t = sum(np.asarray(q['tint'] if q['tint'] is not None else q['guess'], float)[:, :6] for q in cells)
+        v = {'.': s[0], **{names[c] + str(h): s[h] + t[h - 1][c] - t[h - 1].max() for h in (1, 2, 3, 4) for c in range(6)}}
+        own = '.' if heights[i] == '.' else faces[i] + str(heights[i])
+        out.append([own] + [k for k in sorted(v, key=v.get, reverse=True) if k != own][:most - 1])
+    return out
 
 
 def merge(x, y, k=SET, names=W.COL):

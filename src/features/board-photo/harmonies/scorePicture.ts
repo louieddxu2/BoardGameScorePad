@@ -1,25 +1,14 @@
 import { KINDS } from './kinds';
-import { layOver, svgOf, text, WARN, WHITE, WIDTH, type Point } from '../pictureParts';
+import { hull, svgOf, text, WARN, WHITE, WIDTH, type Drawing, type Point, type Size } from '../pictureParts';
+import type { BoardReading, Card, Item } from './rules';
 
-export interface CardReading {
-    score: number | null;
-    sure: boolean;
-    spirit?: boolean;
-    /** Only in the other photo. */
-    out?: boolean;
-    quad: Point[];
-    mid: Point;
-    down: Point;
-}
+/** A card with its points; those of a spirit card come from the board. */
+export interface CardReading extends Card { spirit?: boolean }
 
 /** Every score of one player, with the cells it was earned on. Places are shares of the photo. */
-export interface ScoreReading {
-    side: string;
-    /** Neighbours of every cell. */
-    near: number[][];
-    items: { kind: string; cells: number[]; points: number }[];
+export interface ScoreReading extends BoardReading {
+    items: Item[];
     cards: CardReading[];
-    cells: { f: string; h: number; doubt: boolean }[];
 }
 
 const sum = (values: number[] = []) => values.reduce((a, b) => a + b, 0);
@@ -44,23 +33,6 @@ export function pointRows(reading: ScoreReading): [string, number][] {
         .map(kind => [kind, sum(points[kind])]);
 }
 
-function hull(points: Point[]): Point[] {
-    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const half = (list: Point[]) => {
-        const out: Point[] = [];
-        for (const c of list) {
-            while (out.length > 1) {
-                const [a, b] = out.slice(-2);
-                if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break;
-                out.pop();
-            }
-            out.push(c);
-        }
-        return out.slice(0, -1);
-    };
-    return [...half(sorted), ...half(sorted.reverse())];
-}
-
 interface Placed {
     w: number;
     h: number;
@@ -70,8 +42,8 @@ interface Placed {
     cards: (CardReading & { size: number })[];
 }
 
-/** Every score written where it was earned, as an SVG to lay over the photo. */
-function render(reading: ScoreReading, placed: Placed) {
+/** Every score written where it was earned. */
+function render(reading: ScoreReading, placed: Placed): Drawing {
     const { unit, cells, cards, w, h } = placed;
     const seen = cards.filter(card => !card.out);
     const corners = cells.flatMap(cell => cell.hex);
@@ -118,6 +90,7 @@ function render(reading: ScoreReading, placed: Placed) {
 
     const low: string[] = [];
     const high: string[] = [];
+    const marked = new Set<number>(); // cells with a score of their own
     const R = Math.max(U * 0.27, WIDTH * 0.021);
     const islands = reading.items.filter(item => item.kind === 'island').length;
 
@@ -149,12 +122,9 @@ function render(reading: ScoreReading, placed: Placed) {
 
     // One mark for one score; what was counted together is joined by a thin line. Islands last: they can stand anywhere on their ground.
     for (const { kind, cells: group, points } of [...reading.items].sort((a, b) => Number(a.kind === 'island') - Number(b.kind === 'island'))) {
-        const sure = !group.some(i => cells[i].doubt);
+        if (!points) continue;
         const [x, y] = top(group[0]);
-        if (!points) {
-            // Earned nothing, but not certain: only the question.
-            if (!sure) high.push(question(x + U * 0.22, y + U * 0.2, R * 0.62));
-        } else if (kind === 'island') {
+        if (kind === 'island') {
             if (islands > 1) low.push(lines(shore(group), KINDS.island.fill, 0.045));
             high.push(badge(...roomIn(group), points, kind, R));
         } else if (kind === 'spirit') {
@@ -166,9 +136,18 @@ function render(reading: ScoreReading, placed: Placed) {
                 ? group.slice(1).map((cell, n) => [top(group[n]), top(cell)] as [Point, Point]) : joined(group);
             low.push(lines(pairs, KINDS[kind].fill));
             const [a, b] = pairs[pairs.length >> 1];
-            high.push(badge((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, points, kind, R, sure));
-        } else high.push(badge(x + U * 0.22, y + U * 0.2, points, kind, R, sure));
+            high.push(badge((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, points, kind, R));
+        } else {
+            high.push(badge(x + U * 0.22, y + U * 0.2, points, kind, R));
+            if (kind !== 'field') marked.add(group[0]);
+        }
     }
+    // Every uncertain cell has its own question, whether it earned anything or not.
+    cells.forEach(({ doubt }, i) => {
+        if (!doubt) return;
+        const [x, y] = [top(i)[0] + U * 0.22, top(i)[1] + U * 0.2];
+        high.push(marked.has(i) ? question(x + R * 0.85, y - R * 0.85, R * 0.5) : question(x, y, R * 0.62));
+    });
 
     // The score right beside the number it was read from.
     for (const card of cards) {
@@ -188,17 +167,25 @@ function render(reading: ScoreReading, placed: Placed) {
 <defs><filter id="drop" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="${U * 0.025}" stdDeviation="${U * 0.03}" flood-opacity=".55"/></filter><filter id="soft"><feGaussianBlur stdDeviation="${U * 0.16}"/></filter>
 <mask id="out"><rect width="${WIDTH}" height="${H}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft)">${clear}</g></mask></defs>
 <rect width="${WIDTH}" height="${H}" fill="#0b1020" fill-opacity=".62" mask="url(#out)"/>${low.join('')}${high.join('')}`);
-    return { svg, height: H, doubts, photo: [-x0 * k, -y0 * k, w * k, h * k] as const };
+    // A stack can be tapped from its foot to its top; the front ones last, as they cover those behind.
+    const stacks = cells.map((cell, i) => {
+        const up = cell.top.map((v, n) => v - cell.base[n]);
+        return { key: `cell${i}`, y: cell.base[1], doubt: cell.doubt, empty: cell.f === '.', outline: hull([...cell.hex, ...cell.hex.map(([x, y]) => [x + up[0], y + up[1]] as Point)]).map(at) };
+    }).sort((a, b) => a.y - b.y);
+    const spots = [
+        ...cards.flatMap((card, n) => card.out ? [] : [{ key: `card${n}`, doubt: card.score == null || !card.sure, outline: hull([...card.quad, card.mid]).map(at) }]),
+        ...stacks.map(({ y: _, ...spot }) => spot),
+    ];
+    return { svg, height: H, doubts, spots, place: [-x0 * k, -y0 * k, w * k, h * k] };
 }
 
 /** Draws the scores on the photo. `tops`: where the top face of every cell was seen, if known. */
-export async function drawScores(photo: HTMLCanvasElement, hexes: Point[][], tops: Point[] | null, reading: ScoreReading) {
-    const { width: w, height: h } = photo;
+export function drawScores({ width: w, height: h }: Size, hexes: Point[][], tops: Point[] | null, reading: ScoreReading) {
     const px = (p: Point): Point => [p[0] * w, p[1] * h];
     const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const bases = hexes.map(hex => px([0, 1].map(n => hex.reduce((a, p) => a + p[n], 0) / hex.length) as Point));
     const steps = reading.near.flatMap((cells, i) => cells.map(j => far(bases[i], bases[j]))).sort((a, b) => a - b);
-    const { svg, height, doubts, photo: place } = render(reading, {
+    return render(reading, {
         w, h,
         unit: steps[steps.length >> 1],
         cells: reading.cells.map(({ f, doubt }, i) => ({
@@ -208,6 +195,4 @@ export async function drawScores(photo: HTMLCanvasElement, hexes: Point[][], top
             ...card, quad: card.quad.map(px), mid: px(card.mid), size: far(px(card.mid), px(card.down)),
         })),
     });
-
-    return { canvas: await layOver(photo, svg, height, place), doubts };
 }

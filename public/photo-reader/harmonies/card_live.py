@@ -1,7 +1,7 @@
 """Cards and spirit cards around the board that was just found: what the phone page asks for."""
 import json
 import cv2,numpy as np
-import core,card_score
+import core
 from card_table import Table,run,S
 from card_pose import KIND,PITCH,spot
 from card_whole import whole
@@ -39,7 +39,7 @@ def places(k):
     def quad(p,t,kind):
         t=np.deg2rad(t); r=np.array([np.cos(t),np.sin(t)]); dn=np.array([-r[1],r[0]]); w,h=KIND[kind][2:]; return (np.array([p,p-w*r,p-w*r+h*dn,p+h*dn])+lo).round(4).tolist()
     keep=lambda i,c:c['score'] is None or edge.get(i,9)>(2.1 if c['score'] else 3)     # cubes alone prove no card: all four edges have to be there
-    out=[put(s/S,t,c['kind'],score=c['score'],sure=bool(c['sure']),px=size(s/S),quad=quad(np.array(c['at'])/u,c['turn'],c['kind'])) for i,(c,(s,n,t)) in enumerate(zip(cards,L)) if keep(i,c)]
+    out=[put(s/S,t,c['kind'],score=c['score'],more=c['more'],sure=bool(c['sure']),px=size(s/S),quad=quad(np.array(c['at'])/u,c['turn'],c['kind'])) for i,(c,(s,n,t)) in enumerate(zip(cards,L)) if keep(i,c)]
     corner=lambda g:np.array(g['at'])+(lambda t:np.array([.33*np.cos(t)+.35*np.sin(t),.33*np.sin(t)-.35*np.cos(t)]))(np.deg2rad(g['turn']))
     return dict(cards=out,spirits=[put(np.array(g['at']),g['turn'],0,name=g['name'],placed=g['placed'],sure=g['sure'],px=size(np.array(g['at'])),quad=quad(corner(g),g['turn'],0)) for g in spirits])
 def cards(rgba,w,h,pose):
@@ -63,13 +63,16 @@ def join(tables):
         O=O+[c for j,c in enumerate(K) if j not in used[1]]
     return O
 NEAR=1.2
+def near(G):
+    """the neighbours of every cell"""
+    G=np.asarray(G,float); D=np.linalg.norm(G[:,None]-G[None],axis=2); u=D[D>0].min(); return [[int(j) for j in np.nonzero((d>0)&(d<1.2*u))[0]] for d in D]
 def onto(c,n,pose):
     """the card's places as shares of photo n; None if it is not in that photo"""
     _,H,wh=pose; H=np.array(H); q=c['on'].get(n,c)
     if (np.c_[q['quad']+[q['mid']],np.ones(5)]@H[2]*(H[2]@[*q['mid'],1])<=0).any(): return None     # partly behind the camera
     o={x:(units(H,q[x])/wh).round(5).tolist() for x in('mid','down','quad')}; o.update(mid=o['mid'][0],down=o['down'][0]); return o if n in c['on'] or all(.01<v<.99 for v in o['mid']) else None
 def points(read,tables,poses):
-    """board and cards together: every score with the cells it was earned on. poses = the photo that is shown, then the other one, tables in the same order; a card outside the shown photo has out=True, and its places are those in the other"""
+    """board and cards together, for the app to count. poses = the photo that is shown, then the other one, tables in the same order; a card outside the shown photo has out=True, and its places are those in the other"""
     read,tables,poses=json.loads(read),json.loads(tables),json.loads(poses); side=poses[0][0]; core.prepare(side); L=[]
-    for c in join(tables): o=onto(c,0,poses[0]); L.append(dict({x:c[x] for x in('score','name','placed','sure') if x in c},**(o or dict(onto(c,1,poses[1]),out=True))))
-    return card_score.score(read,core.GRID[side],side,dict(cards=[c for c in L if 'name' not in c],spirits=[c for c in L if 'name' in c]))
+    for c in join(tables): o=onto(c,0,poses[0]); L.append(dict({x:c[x] for x in('score','more','name','placed','sure') if x in c},**(o or dict(onto(c,1,poses[1]),out=True))))
+    return json.dumps(dict(side=side,near=near(core.GRID[side]),cards=[c for c in L if 'name' in c]+[c for c in L if 'name' not in c],cells=[dict(f=f if str(h).isdigit() and h!='0' and f else '.',h=int(h) if f not in('','.') and str(h).isdigit() else 0,doubt=bool(d)) for f,h,d in zip(read['faces'],read['heights'],read['doubt'])]))

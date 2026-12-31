@@ -180,6 +180,10 @@ export interface PhotoScores {
   points: [string, number | null][];
   /** Places marked with a question. */
   doubts: number;
+  /** What lies on the table, in the form of the game's photo scoring; with the photos it was read from, one for every picture, and the modes the points were filled in for. */
+  reading?: unknown;
+  originals?: string[];
+  modes?: string[];
 }
 
 export interface OfflineBackupIssue {

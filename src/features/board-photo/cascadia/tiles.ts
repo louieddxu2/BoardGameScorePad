@@ -1,4 +1,4 @@
-type Point = [number, number];
+import type { Point } from '../pictureParts';
 
 /** Mountains, forests, prairies, wetlands and rivers. */
 export const LANDS = ['m', 'f', 'p', 'w', 'r'] as const;
@@ -18,7 +18,16 @@ export interface Tile {
     unsure: boolean;
     hex: Point[];
     mid: Point;
+    /** What it might be, the likeliest first: sides, and animals as one text. */
+    lands?: string[];
+    kinds?: string;
+    /** Taken away by the player: no tile lies here. */
+    gone?: boolean;
 }
+
+export const mean = (points: Point[]): Point => [0, 1].map(n => points.reduce((a, p) => a + p[n], 0) / points.length) as Point;
+/** Middle of a side: side n lies between corner n - 1 and corner n. */
+export const edgeOf = (hex: Point[], side: number) => mean([hex[(side + 5) % 6], hex[side]]);
 
 /** What earned points together. */
 export interface Group {
@@ -82,4 +91,23 @@ export function largestLand(board: Board, land: Land): number[] {
         return j >= 0 && tiles[i].sides[side] === land && tiles[j].sides[(side + 3) % 6] === land ? j : -1;
     });
     return groups.reduce((a, b) => b.length > a.length ? b : a, []);
+}
+
+/** Places beside the tiles where nothing was read, about where a tile would lie. */
+export function freePlaces(tiles: Tile[]): { at: Point; hex: Point[] }[] {
+    const taken = new Set(tiles.map(({ at }) => at.join()));
+    const found = new Map<string, { at: Point; hexes: Point[][] }>();
+    for (const { at, hex, gone } of tiles) {
+        if (gone) continue;
+        const middle = mean(hex);
+        STEPS.forEach((_, side) => {
+            const place = Board.step(at, side);
+            const key = place.join();
+            if (taken.has(key)) return;
+            const [x, y] = edgeOf(hex, side);
+            if (!found.has(key)) found.set(key, { at: place, hexes: [] });
+            found.get(key)!.hexes.push(hex.map(([a, b]) => [a + 2 * (x - middle[0]), b + 2 * (y - middle[1])]));
+        });
+    }
+    return [...found.values()].map(({ at, hexes }) => ({ at, hex: hexes[0].map((_, n) => mean(hexes.map(hex => hex[n]))) }));
 }

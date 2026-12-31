@@ -2,7 +2,7 @@
 self.game = {
   common: ['follow.py'],
   scripts: ['kernels.js'],
-  code: ['geometry', 'height', 'occlusion_probe', 'point_light', 'shadow_probe', 'two_stage', 'wall_probe', 'forward_probe', 'grid_probe', 'detector'].map(n => `harmonies_${n}.py`).concat('core.py', 'batch.py', 'stand.py', 'lit.py', 'shadowlen.py', 'near.py', 'ownshade.py', 'sideway.py', 'shadowend.py', 'frontwalk.py', 'pair.py', 'wholeboard.py', 'capture.py', 'under.py', 'harmonies_pair_features.py', 'harmonies_pair_score.py', 'alike.py', 'sidenames.py', 'prints.py', 'veil.py', 'suspect.py', 'quick.py', 'card_table.py', 'card_pose.py', 'card_digit.py', 'card_whole.py', 'card_spirit.py', 'card_score.py', 'card_live.py'),
+  code: ['geometry', 'height', 'occlusion_probe', 'point_light', 'shadow_probe', 'two_stage', 'wall_probe', 'forward_probe', 'grid_probe', 'detector'].map(n => `harmonies_${n}.py`).concat('core.py', 'batch.py', 'stand.py', 'lit.py', 'shadowlen.py', 'near.py', 'ownshade.py', 'sideway.py', 'shadowend.py', 'frontwalk.py', 'pair.py', 'wholeboard.py', 'capture.py', 'under.py', 'harmonies_pair_features.py', 'harmonies_pair_score.py', 'alike.py', 'sidenames.py', 'prints.py', 'veil.py', 'suspect.py', 'quick.py', 'card_table.py', 'card_pose.py', 'card_digit.py', 'card_whole.py', 'card_spirit.py', 'card_live.py'),
   data: ['numbers.bin', 'colours.bin', 'layers.bin', 'alike.bin', 'sides.bin'],
   start(py, data) {
     py.registerJsModule('kernels', readerKernels(() => py._module));
@@ -26,7 +26,7 @@ self.game = {
         pair: ({ on }) => ({ text: live.pair(on) }),
         // the cards beside the board of this photo; pose: [side, H, [w, h]]
         cards: ({ w, h, pose }, px) => ({ text: cards.cards(px, w, h, JSON.stringify(pose)) }),
-        // all points, cards of one or two photos
+        // the board with the cards of one or two photos, for the app to count
         score: ({ read, tables, poses }) => ({ text: cards.points(JSON.stringify(read), JSON.stringify(tables), JSON.stringify(poses)) }),
       },
       take: read => live.take(read), // what the other reader has read

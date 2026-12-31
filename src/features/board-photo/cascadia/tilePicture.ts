@@ -1,9 +1,8 @@
 import { KINDS } from './kinds';
-import { layOver, svgOf, text, WARN, WHITE, WIDTH, type Point } from '../pictureParts';
+import { svgOf, text, WARN, WHITE, WIDTH, type Drawing, type Point, type Size } from '../pictureParts';
 import type { TileScores } from './fillTiles';
-import { ANIMALS, Board, LANDS, type Land, type Tile } from './tiles';
+import { ANIMALS, Board, edgeOf, freePlaces, LANDS, mean, type Land, type Tile } from './tiles';
 
-const mean = (points: Point[]): Point => [0, 1].map(n => points.reduce((a, p) => a + p[n], 0) / points.length) as Point;
 const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -13,16 +12,17 @@ export const tilePoints = ({ lands, animals }: TileScores): [string, number | nu
     ...LANDS.map(land => [land, lands[land].length] as [string, number]),
 ];
 
-/** Animals as round marks, the largest area of each land as a line through it with its size in a square. */
-export async function drawTiles(photo: HTMLCanvasElement, tiles: Tile[], scores: TileScores) {
-    const { width: w, height: h } = photo;
+/** Animals as round marks, the largest area of each land as a line through it with its size in a square. `scores`: of the tiles that lie there. */
+export function drawTiles({ width: w, height: h }: Size, known: Tile[], scores: TileScores, wide = false): Drawing {
+    const tiles = known.filter(tile => !tile.gone);
     const board = new Board(tiles);
-    const corners = tiles.flatMap(({ hex }) => hex.map(([x, y]) => [x * w, y * h] as Point));
+    const room = wide ? 1 : 0.4;
+    const corners = (tiles.length ? tiles : known).flatMap(({ hex }) => hex.map(([x, y]) => [x * w, y * h] as Point));
     const xs = corners.map(p => p[0]);
     const ys = corners.map(p => p[1]);
-    const size = Math.sqrt(sum(tiles.map((_, i) => area(corners.slice(i * 6, i * 6 + 6)))) / tiles.length / 0.866);
-    const [x0, y0] = [Math.max(0, Math.min(...xs) - size * 0.4), Math.max(0, Math.min(...ys) - size * 0.4)];
-    const [x1, y1] = [Math.min(w, Math.max(...xs) + size * 0.4), Math.min(h, Math.max(...ys) + size * 0.4)];
+    const size = Math.sqrt(sum(tiles.map((_, i) => area(corners.slice(i * 6, i * 6 + 6)))) / Math.max(1, tiles.length) / 0.866);
+    const [x0, y0] = [Math.max(0, Math.min(...xs) - size * room), Math.max(0, Math.min(...ys) - size * room)];
+    const [x1, y1] = [Math.min(w, Math.max(...xs) + size * room), Math.min(h, Math.max(...ys) + size * room)];
     const k = WIDTH / (x1 - x0);
     const H = Math.round((y1 - y0) * k);
     const U = size * k;
@@ -30,8 +30,7 @@ export async function drawTiles(photo: HTMLCanvasElement, tiles: Tile[], scores:
     const hexes = tiles.map(({ hex }) => hex.map(at));
     const middle = hexes.map(mean);
     const token = tiles.map(({ mid }) => at(mid));
-    /** Middle of a side: side n lies between corner n - 1 and corner n. */
-    const edge = (i: number, side: number) => mean([hexes[i][(side + 5) % 6], hexes[i][side]]);
+    const edge = (i: number, side: number) => edgeOf(hexes[i], side);
     /** Middle of the part of a tile that shows this land. */
     const spot = (i: number, land: Land) => {
         const own = [0, 1, 2, 3, 4, 5].filter(side => tiles[i].sides[side] === land);
@@ -91,7 +90,11 @@ export async function drawTiles(photo: HTMLCanvasElement, tiles: Tile[], scores:
     }
 
     const svg = svgOf(H, low.concat(high).join(''));
-    return { canvas: await layOver(photo, svg, H, [-x0 * k, -y0 * k, w * k, h * k]), doubts: uncertain.length };
+    const spots = [
+        ...freePlaces(known).map(({ at: place, hex }) => ({ key: place.join(), outline: hex.map(at), empty: true })),
+        ...known.map(({ at: place, hex, doubt, unsure, gone }) => ({ key: place.join(), outline: hex.map(at), empty: gone, doubt: !gone && (doubt || unsure) })),
+    ];
+    return { svg, height: H, place: [-x0 * k, -y0 * k, w * k, h * k], doubts: uncertain.length, spots };
 }
 
 function area(points: Point[]) {

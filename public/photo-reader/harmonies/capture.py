@@ -479,6 +479,7 @@ class Live:
         if sidenames.MODEL and getattr(f, 'walked', None) is not None:
             read['sides'] = sidenames.read(f.walked, out['faces'], out['sure'])
             out['layers'] = sidenames.names(out['faces'], out['heights'], read['sides'])
+        out['more'] = pair.ranked(out['faces'], out['heights'], read['z'][3])
         self.reads = [read] if fresh else self.reads[-1:] + [read]
         out['ms'] = (time.perf_counter() - t) * 1000
         return json.dumps(out)
@@ -502,6 +503,7 @@ class Live:
         z = answer(np.empty(self.reads[on]['shape'], 'u1'), self.reads[on]['T'], a['G'], faces, heights, sure, ('', ''))
         if 'sides' in a and 'sides' in b:       # only a photo that shows the stack as high as decided can name its layers
             z['layers'] = sidenames.names(faces, heights, sidenames.joined(*[[q if r['z'][1][i] == heights[i] else {} for i, q in enumerate(r['sides'])] for r in (a, b)]))
+        z['more'] = pair.ranked(faces, heights, *([r['z'][3] for r in (a, b)] if one is None else [self.reads[one]['z'][3]]))
         return json.dumps(dict(z, doubt=doubt, same=True, one=one, on=on, own=own, turn=turned(a['bearing'], b['bearing']), agree=pair.agree(a['z'][3], b['z'][3])[0],
                                apart=[None if d is None else round(d * 100, 1) for d in apart]))
 

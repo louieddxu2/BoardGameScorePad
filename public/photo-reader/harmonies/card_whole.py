@@ -37,16 +37,16 @@ def look(c,t,kd,b,am,ph,M,ins,lab):
     return R
 SERIES=[(9,4),(11,5),(12,5),(12,6),(18,8),(13,8,4),(14,9,4),(15,9,4),(16,9,4),(16,10,4),(17,10,5),(18,11,5),(13,8,4,2),(14,9,5,2),(15,10,6,3),(17,12,8,5)]     # this game's number columns: figures, no pictures
 def series(R,i0):
-    """the known column that agrees best with all bare places from place i0 down -> (agreement, first number, lead over a column with another first number)"""
+    """the known column that agrees best with all bare places from place i0 down -> (agreement, first number, lead over a column with another first number, what else it might be: other columns, then the places above and below in this one)"""
     if not all(q[4] for q in R): return None
-    o={}
+    o={}; by={}
     for s in SERIES:
         if len(s)<i0+len(R): continue
         v=0
         for q,n in zip(R,s[i0:]): d={b:a for a,b in q[4]}; v+=d.get(n,min(d.values())-.05)
-        o[s[i0]]=max(o.get(s[i0],-9),v/len(R))
+        if v/len(R)>o.get(s[i0],-9): o[s[i0]]=v/len(R); by[s[i0]]=s[max(i0-1,0):i0+2]
     if not o: return None
-    z=sorted(((v,n) for n,v in o.items()),reverse=True); return z[0][0],z[0][1],(z[0][0]-z[1][0])*len(R) if len(z)>1 else 1.
+    z=sorted(((v,n) for n,v in o.items()),reverse=True); return z[0][0],z[0][1],(z[0][0]-z[1][0])*len(R) if len(z)>1 else 1.,[n for _,n in z[1:3]]+[n for n in by[z[0][1]] if n!=z[0][1]]
 OTHER=25     # number plates of one card share a colour; this far apart in tint they belong to two cards
 def paper(p):
     """tint of the number plate"""
@@ -86,7 +86,7 @@ def whole(k):
             s,sure,why=None,False,'place not clear'
         if sure and any(q[5] for q in R[:n]): sure,why=False,'cube or bare?'      # looks like a cube, but in the card's own tint
         if sure and px<(SMALL if s else 48): sure,why=False,'too small'
-        return dict(score=s,sure=sure,cubes=n,bare=len(N),why='' if sure else why,read=[(*q[:4],q[4][:4]) for q in R],pose=round(z[0],2),kind=kd,turn=t,at=(c/S*u).tolist(),spot=(mid[0]/S*u).tolist(),px=round(px)),mid,(c,r,dn,w,h),z[0]+(1 if N else 0)+.25*len(N)+.05*n
+        return dict(more=list(row[3]) if row else [n for _,n in R[rest[0]][4][:3]] if rest and R[rest[0]][4] else [],score=s,sure=sure,cubes=n,bare=len(N),why='' if sure else why,read=[(*q[:4],q[4][:4]) for q in R],pose=round(z[0],2),kind=kd,turn=t,at=(c/S*u).tolist(),spot=(mid[0]/S*u).tolist(),px=round(px)),mid,(c,r,dn,w,h),z[0]+(1 if N else 0)+.25*len(N)+.05*n
     late=[]
     def take(L):
         for o,mid,box,v in sorted(L,key=lambda q:-q[3]):

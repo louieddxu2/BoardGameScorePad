@@ -379,12 +379,12 @@ def fits(x,m,V,light):
     Z=V+np.einsum('hsi,ij->hsij',g*g,np.eye(3))[:,:,None]; d=.5*(np.einsum('hsti,hstij,hstj->hst',e,np.linalg.inv(Z),e)+np.linalg.slogdet(Z)[1])+DEAR*h+np.where(ok,0,99)[...,None]; return -np.minimum(d.min(0),WORST)
 
 def kin(P,U,S,M,O,c=(),kind=()):
-    """Compares the things of the photo with each other. S: sides, M: how far ahead, O: scores of the arrangements, c and kind: colours of the tokens and what they are -> sides, how far ahead, and the tiles whose colours fit another arrangement nearly as well."""
-    X=[]; S=list(S); M=list(M); O=np.array(O); coins=[(5+k,tone(cv.cvtColor(np.float32([[x]]),cv.COLOR_LAB2BGR)[0,0]*255),0,0) for x,k in zip(c,kind)]
+    """Compares the things of the photo with each other. S: sides, M: how far ahead, O: scores of the arrangements, c and kind: colours of the tokens and what they are -> sides, how far ahead; tiles whose colours fit another arrangement nearly as well."""
+    X=[]; last=[]; S=list(S); M=list(M); O=np.array(O); coins=[(5+k,tone(cv.cvtColor(np.float32([[x]]),cv.COLOR_LAB2BGR)[0,0]*255),0,0) for x,k in zip(c,kind)]
     for p,u in zip(P,U): w=OUTER*~u[RING]; X.append((w@cv.GaussianBlur(p,(0,0),.8)[RING].astype(np.float32),w.sum(1)))
     full=OUTER[0].sum()
     for r in range(ROUNDS):
-        clear=[]; new=[]; ahead=[]; odd=set()
+        clear=[]; new=[]; ahead=[]; last=[]; odd=set()
         for i,(q,n) in enumerate(X):
             z=[]
             for t in (set(S[i]) if M[i]>LEAST else ()):
@@ -393,10 +393,10 @@ def kin(P,U,S,M,O,c=(),kind=()):
             clear.append(z)
         for i,(q,n) in enumerate(X):
             m,V,light=adapted([t for j,z in enumerate(clear) if j!=i for t in z]+coins); f=fits(tone(q/np.maximum(n,1e-6)[:,None]),m[:5],V[:5],light)*np.minimum(1,n/(.4*full))[:,None]
-            f=sum(BOTH[t]@f[:,t] for t in range(5)); s=O[i]+TRUST*f; o=np.sort(s)[::-1]; new.append(HYP[s.argmax()]); y=np.where(O[i]>-99,f,-99)-f[s.argmax()]; y[s.argmax()]=-99; odd=(odd|{i}) if y.max()>-RIVAL else odd; ahead.append(float(min(9,o[0]-o[1])))
+            f=sum(BOTH[t]@f[:,t] for t in range(5)); s=O[i]+TRUST*f; last.append([''.join('mfpwr'[x] for x in HYP[k]) for k in s.argsort()[::-1][:5]]); o=np.sort(s)[::-1]; new.append(HYP[s.argmax()]); y=np.where(O[i]>-99,f,-99)-f[s.argmax()]; y[s.argmax()]=-99; odd=(odd|{i}) if y.max()>-RIVAL else odd; ahead.append(float(min(9,o[0]-o[1])))
         same=all((a==b).all() for a,b in zip(S,new)); S,M=new,ahead
         if same: break
-    return S,M,odd,adapted([z for q in clear for z in q]+coins)
+    return S,M,odd,last,adapted([z for q in clear for z in q]+coins)
 
 def key(l): k=((l+[0,75,75])/[4.6,5,5]).astype(int).clip(0,[21,29,29]); return (k[...,0]*30+k[...,1])*30+k[...,2]
 def common(k,least):
@@ -476,20 +476,23 @@ def drawn(U):
 def glared(c):
     """These colours with more and more white glare on them."""
     r=cv.cvtColor(c[None].clip([0,-100,-100],[100,100,100]).astype(np.float32),cv.COLOR_LAB2LRGB)[0]; return cv.cvtColor((r[:,None]*(1-GLARE[:,None])+GLARE[:,None]).astype(np.float32),cv.COLOR_LRGB2LAB).astype(float)
-def animals(c,V):
-    """c: colours of the tokens of one photo, V: votes of their drawings -> kinds, and how far each is ahead of the next."""
+def animals(c,V,more=(),MV=()):
+    """c: colours of the tokens of one photo, V: votes of their drawings -> kinds, how far each is ahead of the next, and all kinds from the likeliest on;
+    also for the places `more` with the votes MV, which are not sure to be tokens and say nothing about the others."""
+    def order(d): return [''.join('bexsh'[k] for k in q) for q in d.argsort(1)]
+    def cost(c,V,v,N): d=((c[:,None,None]-v)**2/N).sum(-1)+COST; j=d.argmin(2); d=np.minimum(d.min(2),40); return d-4*np.maximum(V,-CAP-MORE*np.clip(d.min(1,keepdims=True)/15,0,1)),j
     mu,SHIFT,OWN,N=KINDS; Ui=np.linalg.inv(SHIFT); sh=np.linalg.cholesky(SHIFT); V=V-V.max(1,keepdims=True); n5=np.arange(5); one=np.arange(len(c)); B=[]
     for q in np.stack(np.meshgrid(*[(-1.5,0,1.5)]*3,indexing='ij'),-1).reshape(-1,3):
         u=sh@q; cen=mu+u; last=None
         for it in range(7):
-            v=glared(cen-u)+u; d=((c[:,None,None]-v)**2/(N if it else N+OWN[:,None])).sum(-1)+COST; j=d.argmin(2); d=np.minimum(d.min(2),40); d-=4*np.maximum(V,-CAP-MORE*np.clip(d.min(1,keepdims=True)/15,0,1)); t=d.argmin(1)
+            v=glared(cen-u)+u; d,j=cost(c,V,v,N if it else N+OWN[:,None]); t=d.argmin(1)
             if it==6 or last is not None and (t==last).all() and it>2: break
             last=t; cc=c-(v[n5[None],j]-cen)[one,t]; n=np.bincount(t,minlength=5); has=(n>0)[:,None]; m=np.array([cc[t==a].mean(0) if n[a] else mu[a] for a in range(5)]); W=OWN+N/np.maximum(n,1)[:,None]
             u=np.linalg.solve(Ui+np.diag((has/W).sum(0)),(has*(m-mu)/W).sum(0)); own=mu+u; cen=np.where(has,(own/OWN+n[:,None]*m/N)/(1/OWN+n[:,None]/N),own)
-        B.append((np.minimum(d.min(1),25).sum()+u@Ui@u+(((cen-mu-u)**2/OWN)*has).sum()+2*has.sum(),t,d))
+        B.append((np.minimum(d.min(1),25).sum()+u@Ui@u+(((cen-mu-u)**2/OWN)*has).sum()+2*has.sum(),t,d,v))
     b=min(B,key=lambda x:x[0]); o=np.sort(b[2],1); far=o[:,1]-o[:,0]
     for x in B: far=np.where(x[1]!=b[1],np.minimum(far,x[0]-b[0]),far)      # another reading of the whole photo may be nearly as good
-    return b[1],far
+    return b[1],far,order(b[2]),order(cost(np.asarray(more),MV-MV.max(1,keepdims=True),b[3],N)[0]) if len(more) else []
 
 EMPTY=.45; STEPS=8.; PART=.15; CARD=.19; TOKEN=6.3; FAR=7.; SHARE=.72
 def near(n): return [(n[0]+d[0],n[1]+d[1]) for d in STEP]
@@ -593,13 +596,17 @@ def judged(im,b,A,w,h,found=()):
         same=lambda p,reach,taken:(lambda d:d if d and d[0]>SHARE else None)(alike(p,cols,reach,taken))
         missed(same,.3); missed(same,.56)
     missed(lambda p,reach,taken:(lambda d:d if d and d[0]>FAR and (((d[3]-PRO)*[.045,.075,.06])**2).sum(1).min()<1 else None)(disc(p,reach,taken)),.56)      # a token pushed far off the middle of its tile
-    on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); kind,sure=animals(*coins) if on else ([],[]); K=dict(zip(on,zip(kind,sure))); out=[]
+    on=sorted(put); coins=(np.array([D[i][3] for i in on]),votes(on)) if on else (); off=[i for i in range(len(A)) if i not in put]; kind,sure=[],[]; K={}; rank={}; out=[]
+    if on:
+        for i in off: put[i]=at[i]+axes[i]@D[i][1]      # where a token would lie, only to say which one it might be
+        kind,sure,*z=animals(*coins,[D[i][3] for i in off],votes(off) if off else ()); K=dict(zip(on,zip(kind,sure))); rank=dict(zip(on+off,z[0]+z[1]))
+        for i in off: del put[i]
     U=[under([(t-c)@o for t in put.values() if np.hypot(*(t-c))<1.1],[((t-c)@o,turn[j]-turn[i]) for j,t in enumerate(at) if j!=i and np.hypot(*(t-c))<1.2]) for i,(c,o) in enumerate(zip(at,axes))]; U=[u|beyond(im,Hi,c,t) for u,c,t in zip(U,at,turn)]; Z=np.stack([printed(a[5],u) for a,u in zip(A,U)]); J=np.stack([across(a[5],u) for a,u in zip(A,U)]); g,alt=lamp(np.stack([a[5][RING] for a in A]),Z,*(coins or ((),())),J)
-    S,M,O=map(list,zip(*(land(a[5],g,*q) for a,*q in zip(A,U,Z,J)))); S,M,odd,look=kin([a[5] for a in A],U,S,M,O,coins[0] if coins else (),kind)
+    S,M,O=map(list,zip(*(land(a[5],g,*q) for a,*q in zip(A,U,Z,J)))); S,M,odd,lands,look=kin([a[5] for a in A],U,S,M,O,coins[0] if coins else (),kind)
     for i,(n,c,s,v,m,p) in enumerate(A):
         s,m=S[i],M[i]
         q=proj(Hi,np.vstack([c+HEX@axes[i].T,c[None],(c+axes[i]@D[i][1])[None]]))/[w,h]; k=K.get(i)
-        out.append(dict(at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(n in found or m<.6 or i in odd or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
+        out.append(dict(lands=lands[i],kinds=rank.get(i,''),at=[int(n[0]),int(n[1])],sides=''.join('mfpwr'[x] for x in s),token='bexsh'[int(k[0])] if k else '',doubt=bool(n in found or m<.6 or i in odd or (alt[:,i]!=s).any(1).mean()>OTHER),unsure=bool((k and (not good[i] or k[1]<4)) or (not k and E[i]>WHOLE-1)),hex=q[:6].round(5).tolist(),mid=q[7 if k else 6].round(5).tolist()))
     return out,[] if found else [(q,proj(old,x[None])[0],None,0.,0.) for q,x in lost(im,b,A,at,look)]
 def ask(px,w,h,pose=''):
     """For the app: a picture as red, green, blue, alpha bytes."""

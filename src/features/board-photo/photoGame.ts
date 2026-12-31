@@ -1,7 +1,9 @@
 import type { BoardPhotoMessage } from '../../i18n/boardPhoto';
 import type { GameSession, GameTemplate } from '../../types';
+import type { ReactNode } from 'react';
 import type { CameraPlan } from './angles';
 import type { GridReading, PhotoReader } from './photoReader';
+import type { Drawing, Size, Spot } from './pictureParts';
 import type { Shot } from './shots';
 
 /** How a kind of score is marked, on the photo and beside it. */
@@ -19,30 +21,63 @@ export interface PhotoJob {
     second: Promise<Shot | null>;
     /** Tells the camera, which may still be open, how the first photo lies. */
     onGrid: (grid: GridReading) => void;
-    /** The scoreboard as it is at this moment. */
-    now: () => { session: GameSession; template: GameTemplate };
 }
 
-export interface PhotoResult {
-    /** The photos with every score marked. */
-    pictures: HTMLCanvasElement[];
-    /** Points of every kind; null: could not be counted, such as an animal without a chosen card. */
-    points: [string, number | null][];
-    /** Places marked with a question. */
-    doubts: number;
-    fill: (session: GameSession, template: GameTemplate, playerId: string) => GameSession;
+/** The scoreboard the points are for. */
+export interface Scoreboard {
+    session: GameSession;
+    template: GameTemplate;
 }
 
-/** Everything photo scoring needs to know about one game. Its reader is a folder of the same name in `public/photo-reader`. */
-export interface PhotoGame {
+export type Translate = (key: BoardPhotoMessage, params?: Record<string, string | number>) => string;
+
+/** One answer to a question about a place, or the way to more answers. */
+export interface Option<Reading> {
+    key: string;
+    label: string;
+    icon?: ReactNode;
+    /** The reading with this answer. */
+    change?: (reading: Reading) => Reading;
+    then?: Option<Reading>[];
+}
+
+/** What a place shows. */
+export interface Question<Reading> {
+    key: string;
+    title: string;
+    /** The key of the answer that counts now. */
+    now: string;
+    /** What the reader thinks it might be. */
+    likely: Option<Reading>[];
+    all: Option<Reading>[];
+}
+
+/**
+ * Everything photo scoring needs to know about one game. Its reader is a folder of the same name in `public/photo-reader`.
+ * `Reading`: what lies on the table, as plain data that is kept with the pictures; points always follow from it.
+ */
+export interface PhotoGame<Reading = any> {
     camera: CameraPlan;
     kinds: Record<string, Kind>;
     /** What to photograph and what comes of it. The kinds are named by `label_…` in the same texts. */
     intro: BoardPhotoMessage;
     /** Something has to be chosen on the scoreboard before all of it can be counted. */
     isIncomplete?: (session: GameSession, template: GameTemplate) => boolean;
-    read: (job: PhotoJob) => Promise<PhotoResult>;
+    /** `shots`: the photos the result is shown on. */
+    read: (job: PhotoJob) => Promise<{ reading: Reading; shots: Shot[] }>;
+    /** Points of every kind; null: could not be counted, such as an animal without a chosen card. */
+    points: (reading: Reading, board: Scoreboard) => [string, number | null][];
+    fill: (reading: Reading, board: Scoreboard, playerId: string) => GameSession;
+    /** The marks for one of the photos. `wide`: with room around, for places that may have been overlooked. */
+    draw: (reading: Reading, view: number, photo: Size, board: Scoreboard, wide?: boolean) => Drawing;
+    ask: (reading: Reading, spot: Pick<Spot, 'key' | 'outline'>, t: Translate) => Question<Reading>[];
 }
+
+/** The first few answers to offer, always with the one that counts now. */
+export const withNow = (now: string, ranked: string[], most = 3) => {
+    const first = ranked.slice(0, most);
+    return first.includes(now) ? first : [now, ...first.slice(0, most - 1)];
+};
 
 /** `board`: nothing found to score; `sides`: two photos of different boards. */
 export class PhotoProblem extends Error {

@@ -3,13 +3,15 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { useToast } from '../../hooks/useToast';
 import { useBoardPhotoTranslation, type BoardPhotoMessage } from '../../i18n/boardPhoto';
 import { imageService } from '../../services/imageService';
-import type { GameSession, GameTemplate } from '../../types';
+import type { GameSession, GameTemplate, PhotoScores } from '../../types';
 import { compressAndResizeImage } from '../../utils/imageProcessing';
 import { seatDisplayName } from '../../utils/playerSeats';
 import type { SessionCapabilities } from '../multiplayer/sessionCapabilities';
+import { correctScores } from './correctScores';
 import { hasScores, photoGameOf } from './games';
 import type { PhotoGame } from './photoGame';
 import type { GridReading, PhotoReader } from './photoReader';
+import { layOver } from './pictureParts';
 import type { Shot } from './shots';
 
 // Loaded with the first photo: nobody else downloads any of it.
@@ -55,6 +57,8 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
     useLayoutEffect(() => { latest.current = { session, template, onUpdate, onTaken, capabilities, t }; });
     useLayoutEffect(() => { isOpen.current = !!camera; }, [camera]);
     const live = useRef<string>();
+    /** Where the photo of a shot was stored. */
+    const kept = useRef(new WeakMap<Shot, Promise<string>>());
 
     const stop = useCallback(() => {
         clearTimeout(rest.current);
@@ -137,26 +141,35 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
             try {
                 await by.ready;
                 by.reading = true;
-                const result = await parts.read({ reader: by, first, second, onGrid, now: () => latest.current });
+                const { reading, shots } = await parts.read({ reader: by, first, second, onGrid });
                 if (!await decided || live.current !== sessionId) return;
-                const photos = await store(result.pictures, sessionId).catch(() => []);
+                const drawings = shots.map(({ full }, view) => parts.draw(reading, view, full, latest.current));
+                const points = parts.points(reading, latest.current);
+                const { doubts } = drawings[0];
+                const photos = await Promise.all(shots.map(({ full }, view) => layOver(full, drawings[view])))
+                    .then(pictures => store(pictures, sessionId))
+                    .catch((error): string[] => { console.error('Photo result not kept', error); return []; });
+                // The photos themselves are added to the game first: they may still be on their way when reading was quick.
+                const originals = await Promise.all(shots.map(shot => kept.current.get(shot))).catch(() => []);
                 if (photos.length) {
-                    await imageService.setPhotoScores({ playerId, pictures: photos, points: result.points, doubts: result.doubts })
-                        .catch(error => console.error('Photo scores not kept', error));
+                    await imageService.setPhotoScores({
+                        playerId, pictures: photos, points, doubts, modes: latest.current.session.enabledModeIds,
+                        ...(originals.length && originals.every(Boolean) ? { reading, originals: originals as string[] } : {}),
+                    }).catch(error => console.error('Photo scores not kept', error));
                 }
                 if (live.current !== sessionId) return;
                 const now = latest.current;
-                const filled = result.fill(now.session, now.template, playerId);
+                const filled = parts.fill(reading, now, playerId);
                 const next = { ...filled, photos: [...now.session.photos ?? [], ...photos] };
                 // A guest's scores and photos travel separately: the photos stay on this device.
                 if (now.capabilities.role === 'player') await now.onUpdate({ ...now.session, photos: next.photos }, true);
                 await now.onUpdate(next);
                 const total = filled.players.find(player => player.id === playerId)?.totalScore ?? 0;
-                const incomplete = result.points.some(([, value]) => value === null);
+                const incomplete = points.some(([, value]) => value === null);
                 showToast({
-                    type: result.doubts ? 'warning' : 'success',
-                    message: now.t(incomplete ? 'cardsMissing' : result.doubts ? 'filledCheck' : 'filled', { name: nameOf(playerId), total, n: result.doubts }),
-                    duration: result.doubts || incomplete ? 8000 : 4000,
+                    type: doubts ? 'warning' : 'success',
+                    message: now.t(incomplete ? 'cardsMissing' : doubts ? 'filledCheck' : 'filled', { name: nameOf(playerId), total, n: doubts }),
+                    duration: doubts || incomplete ? 8000 : 4000,
                 });
             } catch (error) {
                 if (await decided && live.current === sessionId) {
@@ -183,10 +196,44 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
         setCamera(undefined);
         setSheet(undefined);
         onTaken(playerId);
-        void store(shots.map(shot => shot.full), sessionId).then(async ids => {
+        const stored = store(shots.map(shot => shot.full), sessionId).then(async ids => {
             const now = latest.current;
             if (live.current === sessionId) await now.onUpdate({ ...now.session, photos: [...now.session.photos ?? [], ...ids] }, true);
-        }).catch(error => console.error('Photo save failed', error));
+            return ids;
+        });
+        stored.catch(error => console.error('Photo save failed', error));
+        shots.forEach((shot, n) => {
+            const id = stored.then(ids => ids[n]);
+            id.catch(() => undefined);
+            kept.current.set(shot, id);
+        });
+    };
+
+    /** Replaces the last result of a player's photo by a corrected one. `photos`: what the marks are drawn on. */
+    const correct = async (parts: PhotoGame, scores: PhotoScores, reading: unknown, photos: HTMLImageElement[]) => {
+        const { playerId } = scores;
+        const sessionId = session.id;
+        try {
+            const board = latest.current;
+            const drawings = photos.map(({ naturalWidth: width, naturalHeight: height }, view) => parts.draw(reading, view, { width, height }, board));
+            const pictures = await store(await Promise.all(photos.map((photo, view) => layOver(photo, drawings[view]))), sessionId);
+            await imageService.setPhotoScores({
+                ...scores, pictures, reading, points: parts.points(reading, board), doubts: drawings[0].doubts, modes: board.session.enabledModeIds,
+            });
+            if (live.current !== sessionId) return;
+            const now = latest.current;
+            const next = correctScores(parts, now, scores, reading);
+            const old = new Set(scores.pictures);
+            next.photos = [...(now.session.photos ?? []).filter(id => !old.has(id)), ...pictures];
+            if (now.capabilities.role === 'player') await now.onUpdate({ ...now.session, photos: next.photos }, true);
+            await now.onUpdate(next);
+            await Promise.all(scores.pictures.map(id => imageService.deleteImage(id)));
+            const total = next.players.find(player => player.id === playerId)?.totalScore ?? 0;
+            showToast({ type: 'success', message: now.t('filled', { name: nameOf(playerId), total }) });
+        } catch (error) {
+            console.error('Photo scores not corrected', error);
+            showToast({ type: 'error', message: latest.current.t('updateFailed') });
+        }
     };
 
     const close = useCallback(() => {
@@ -204,7 +251,7 @@ export function usePhotoScoring({ session, template, capabilities, onUpdate, onT
         open: game && capabilities.canUseMediaTools && session.status === 'active' && typeof Worker !== 'undefined' ? setSheet : undefined,
         view: player && <>
             {sheet && <Suspense fallback={null}>
-                <PhotoScoreSheet game={game!} session={session} template={template} player={player} onTake={() => void take(player.id)} onView={onView} onClose={() => setSheet(undefined)} />
+                <PhotoScoreSheet game={game!} session={session} template={template} player={player} onTake={() => void take(player.id)} onView={onView} onCorrect={correct} onClose={() => setSheet(undefined)} />
             </Suspense>}
             {camera && <Suspense fallback={null}>
                 <BoardCamera reader={camera.reader} plan={camera.parts.camera} playerName={seatDisplayName(player)} onFirst={read} onDone={done} onClose={close} />
