@@ -113,6 +113,119 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     return { sync, peer, onHostReadyChange, links, join, lifecycleTarget };
   };
 
+  it('requests ordered PeerJS delivery for invitations and scores', () => {
+    const connect = vi.spyOn(FakePeer.prototype, 'connect');
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter() });
+    try {
+      sync.joinRoom('room-1');
+      FakePeer.instances[0].emit('open');
+      expect(connect).toHaveBeenCalledWith('room-1', { reliable: true });
+    } finally { sync.stop(); }
+  });
+
+  it('recovers silent re-registration on timeout and wake without destroying live channels', async () => {
+    const { sync, peer, lifecycleTarget, onHostReadyChange } = openHost();
+    const disconnect = vi.fn(() => { peer.disconnected = true; peer.emit('disconnected'); });
+    Object.assign(peer, { disconnect });
+    try {
+      peer.loseSignaling();
+      await vi.advanceTimersByTimeAsync(1_000 + 10_000);
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(peer.reconnect).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(2_000);
+      lifecycleTarget.dispatchEvent(new Event('visibilitychange'));
+      expect(peer.reconnect).toHaveBeenCalledTimes(3);
+      peer.emit('open', 'room-1');
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(onHostReadyChange).toHaveBeenLastCalledWith(true);
+      expect(peer.reconnect).toHaveBeenCalledTimes(3);
+      expect(sync.getConnectionCount()).toBe(3);
+      expect(peer.destroyed).toBe(false);
+    } finally { sync.stop(); }
+  });
+
+  it('probes on wake, handles ICE failure immediately and removes only silent direct peers', async () => {
+    vi.useFakeTimers();
+    const lifecycleTarget = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), directHeartbeat: true, lifecycleTarget });
+    try {
+      sync.startHost('room-1');
+      const peer = FakePeer.instances[0];
+      peer.emit('open', 'room-1');
+      const [silent, healthy, failed] = ['silent', 'healthy', 'ice-failed'].map(id => {
+        const link = new FakeConnection(id);
+        peer.emit('connection', link);
+        link.open = true;
+        link.emit('open');
+        return link;
+      });
+      vi.spyOn(healthy, 'send').mockImplementation((m: any) => {
+        if (m.type === 'direct:ping') healthy.emit('data', { type: 'direct:pong', id: m.id });
+      });
+      lifecycleTarget.dispatchEvent(new Event('visibilitychange'));
+      expect(silent.sent).toContainEqual(expect.objectContaining({ type: 'direct:ping' }));
+      failed.emit('error', { type: 'negotiation-failed' });
+      expect(sync.getConnectionCount()).toBe(2);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(silent.open).toBe(false);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(healthy.open).toBe(true);
+      expect(sync.getConnectionCount()).toBe(1);
+    } finally { sync.stop(); }
+  });
+
+  it('rejoins a half-open direct channel on a bounded timer and tolerates delayed pong', async () => {
+    vi.useFakeTimers();
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), directHeartbeat: true });
+    try {
+      sync.joinRoom('room-1');
+      const link = await openClientConnection(FakePeer.instances[0]);
+      await vi.advanceTimersByTimeAsync(35_000);
+      expect(link.open).toBe(true);
+      const ping = link.sent.find((m: any) => m.type === 'direct:ping') as any;
+      expect(ping).toBeDefined();
+      link.emit('data', { type: 'direct:pong', id: ping.id });
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(link.open).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(FakePeer.instances).toHaveLength(2);
+    } finally { sync.stop(); }
+  });
+
+  it('allows a response when waking just before the original deadline', async () => {
+    vi.useFakeTimers();
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), directHeartbeat: true });
+    try {
+      sync.joinRoom('room-1');
+      const link = await openClientConnection(FakePeer.instances[0]);
+      await vi.advanceTimersByTimeAsync(44_999);
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(link.open).toBe(true);
+      const ping = link.sent[link.sent.length - 1] as { id: number };
+      link.emit('data', { type: 'direct:pong', id: ping.id });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(link.open).toBe(true);
+    } finally { sync.stop(); }
+  });
+
+  it('gives a suspended peer one fresh deadline, without extending it on repeated wake', async () => {
+    vi.useFakeTimers();
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), directHeartbeat: true });
+    try {
+      sync.joinRoom('room-1');
+      const link = await openClientConnection(FakePeer.instances[0]);
+      await vi.advanceTimersByTimeAsync(15_000);
+      vi.setSystemTime(Date.now() + 90_000);
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(link.open).toBe(true);
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(link.open).toBe(false);
+    } finally { sync.stop(); }
+  });
+
   it('recovers the original ID through the installed PeerJS socket lifecycle', async () => {
     vi.useFakeTimers();
     const sockets: SignalingSocket[] = [];
@@ -137,7 +250,10 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
       await vi.advanceTimersByTimeAsync(1_000);
       expect(sockets).toHaveLength(2);
       expect(sockets[1].url).toBe(sockets[0].url);
-      sockets[1].confirm();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(sockets).toHaveLength(3);
+      expect(sockets[2].url).toBe(sockets[0].url);
+      sockets[2].confirm();
       expect(host.disconnected).toBe(false);
       expect(onHostReadyChange.mock.calls).toEqual([[true], [false], [true]]);
     } finally {
@@ -249,7 +365,10 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
       const first = sync.startHost('room-1');
       window.dispatchEvent(new Event('online'));
       expect(first.destroyed).toBe(false);
-      await vi.advanceTimersByTimeAsync(32_000);
+      await vi.advanceTimersByTimeAsync(1_001);
+      window.dispatchEvent(new Event('online'));
+      expect(first.destroyed).toBe(false);
+      await vi.advanceTimersByTimeAsync(8_999);
       window.dispatchEvent(new Event('online'));
       expect(first.destroyed).toBe(true);
       expect(FakePeer.instances).toHaveLength(2);
@@ -470,7 +589,7 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
       if (packet) pending.emit('data', packet);
       else await vi.advanceTimersByTimeAsync(10_000);
       expect(pending.open).toBe(false);
-      expect(pending.sent).toEqual([{ type: 'invite:challenge', nonce: expect.any(String) }]);
+      expect(pending.sent).toEqual([{ type: 'invite:challenge', heartbeat: true, nonce: expect.any(String) }]);
       expect(JSON.stringify(pending.sent)).not.toContain(testInvitation.key);
     }
     expect(adapter.listMetas).not.toHaveBeenCalled();

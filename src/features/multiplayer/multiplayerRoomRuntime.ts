@@ -1,7 +1,7 @@
 import { GameSession, GameTemplate, MultiplayerRoomRecord } from '../../types';
 import { isOfficialTemplateId, localOfficialVersion } from '../official-boards/officialBoards';
 import { MultiplayerDeliveryStore } from './multiplayerDeliveryStore';
-import { MultiplayerParticipantBindingStore, participantBindingKey, saveParticipantBinding } from './multiplayerParticipantBinding';
+import { MultiplayerParticipantBindingStore, participantBindingKey } from './multiplayerParticipantBinding';
 import { MultiplayerBootstrapStore, MultiplayerCompletionReleaseStore, MultiplayerSnapshotStore, createMultiplayerRoomRecord, persistMultiplayerBootstrap, persistMultiplayerBootstrapRecords, releaseMultiplayerRoomOwnership } from './multiplayerPersistence';
 import { BoardSyncStatus, MultiplayerRoomTransport, ParticipantClaimCounts, createMultiplayerPlayerRoomController, createMultiplayerRoomController } from './multiplayerRoomController';
 import { createMultiplayerHostSession, createMultiplayerPlayerSessionFromBootstrap } from './multiplayerSession';
@@ -16,6 +16,7 @@ import { relayFragment, type RelayAccess, type RoomRoutes } from './relay/roomAc
 export interface MultiplayerRoomRuntimeTransport extends MultiplayerRoomTransport {
   localRelay?: RelayAccess;
   getRoutes?(): RoomRoutes;
+  setHostGuard?(ownsRoom: () => Promise<boolean>): void;
   startHost?(roomId: string): unknown;
   joinRoom?(roomId: string): unknown;
   stop?(): void;
@@ -26,7 +27,10 @@ export interface MultiplayerRoomRuntimeTransport extends MultiplayerRoomTranspor
   getConnectionCount?(): number;
 }
 
-export type MultiplayerRoomRuntimeStore = MultiplayerBootstrapStore & MultiplayerSnapshotStore;
+export type MultiplayerRoomRuntimeStore = MultiplayerBootstrapStore & MultiplayerSnapshotStore & {
+  forHost?(roomId: string, previous?: MultiplayerRoomRecord): MultiplayerRoomRuntimeStore;
+  watchHost?(onMoved: () => void): () => void;
+};
 export type MultiplayerPlayerRoomStore = MultiplayerRoomRuntimeStore & Pick<MultiplayerCompletionReleaseStore, 'deleteRoom'>;
 export type MultiplayerRoomRecoveryStore = MultiplayerRoomRuntimeStore & {
   getRoom(roomId: string): Promise<MultiplayerRoomRecord | undefined>;
@@ -62,6 +66,7 @@ const bootstrapStore = (store: MultiplayerBootstrapStore, access?: RelayAccess):
   } : store;
 
 export interface MultiplayerHostRoomRuntime {
+  hostStore?: MultiplayerRoomRuntimeStore;
   getRoutes?(): RoomRoutes;
   inviteFragment?: string;
   role: 'host';
@@ -85,7 +90,7 @@ export interface MultiplayerPlayerRoomRuntime {
   whenIdle?(): Promise<void>;
   leaveRoom(): boolean;
   /** Reclaims the previously selected player; pending edits replay only after acceptance. */
-  restoreParticipantBinding(): Promise<boolean>;
+  restoreParticipantBinding(selection?: string[]): Promise<boolean>;
   receive(message: unknown): Promise<boolean>;
   getConnectionCount(): number;
   getParticipantClaims(): ParticipantClaimCounts;
@@ -99,6 +104,8 @@ export const createMultiplayerHostRoomRuntime = async (options: {
   revision?: number;
   createdAt?: number;
   requireExistingSession?: boolean;
+  restoredFrom?: MultiplayerRoomRecord;
+  onHostSuperseded?: () => void;
   store: MultiplayerRoomRuntimeStore;
   deliveryStore: MultiplayerDeliveryStore;
   transport: MultiplayerRoomRuntimeTransport;
@@ -109,9 +116,10 @@ export const createMultiplayerHostRoomRuntime = async (options: {
 }): Promise<MultiplayerHostRoomRuntime> => {
   const now = options.now ?? Date.now;
   const hostSession = createMultiplayerHostSession(options);
+  const hostStore = options.store.forHost?.(options.roomId, options.restoredFrom) ?? options.store;
   const hasStoredOfficialBoard = isOfficialTemplateId(hostSession.template.id)
     && (options.requireExistingSession || options.session.officialVersion !== undefined);
-  const persisted = await persistMultiplayerBootstrapRecords(bootstrapStore(options.store, options.transport.localRelay), {
+  const persisted = await persistMultiplayerBootstrapRecords(bootstrapStore(hostStore, options.transport.localRelay), {
     template: hasStoredOfficialBoard ? undefined : hostSession.template,
     session: hostSession.session,
     room: createMultiplayerRoomRecord({
@@ -126,19 +134,33 @@ export const createMultiplayerHostRoomRuntime = async (options: {
   if (!persisted) throw new Error('room_session_missing');
   const controller = createMultiplayerRoomController({
     role: 'host', hostSession, deliveryStore: options.deliveryStore,
-    snapshotStore: options.store, transport: options.transport, now,
+    snapshotStore: hostStore, transport: options.transport, now,
     onSnapshot: async (snapshot) => { await options.onSessionSnapshot?.(snapshot.session); },
     onParticipantClaims: options.onParticipantClaims,
     onBoardSyncStatus: options.onBoardSyncStatus,
   });
   options.transport.setMessageReceiver?.(async (message, connection) => { await controller.receive(message, connection); });
   options.transport.setConnectionCloseHandler?.(async (connection) => { await controller.releaseConnection(connection); });
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    unwatch?.();
+    controller.stop();
+    options.transport.stop?.();
+  };
+  if (hostStore.ownsHostRoom) options.transport.setHostGuard?.(hostStore.ownsHostRoom);
+  const unwatch = hostStore.watchHost?.(() => {
+    if (stopped) return;
+    stop();
+    options.onHostSuperseded?.();
+  });
   return {
-    role: 'host', session: hostSession, controller,
+    role: 'host', session: hostSession, controller, hostStore,
     getRoutes: options.transport.getRoutes,
     inviteFragment: relayFragment(options.transport.localRelay),
-    start: () => { options.transport.startHost?.(hostSession.room.roomId); },
-    stop: () => { controller.stop(); options.transport.stop?.(); },
+    start: () => { if (!stopped) options.transport.startHost?.(hostSession.room.roomId); },
+    stop,
     receive: (message, connection) => controller.receive(message, connection),
     whenIdle: controller.whenIdle,
     getConnectionCount: () => options.transport.getConnectionCount?.() ?? 0,
@@ -148,6 +170,7 @@ export const createMultiplayerHostRoomRuntime = async (options: {
 
 /** Rehydrates an existing host room without changing its room identity or revision. */
 export const restoreMultiplayerHostRoomRuntime = async (options: {
+  onHostSuperseded?: () => void;
   roomId: string;
   resumedOfficialTemplate?: GameTemplate;
   store: MultiplayerRoomRecoveryStore;
@@ -158,27 +181,25 @@ export const restoreMultiplayerHostRoomRuntime = async (options: {
   onBoardSyncStatus?: (status: BoardSyncStatus) => void;
   now?: () => number;
 }): Promise<MultiplayerHostRoomRuntime | null> => {
-  const room = await options.store.getRoom(options.roomId);
-  if (!room || room.role !== 'host' || room.status === 'completed') return null;
-  const restored = await loadRoomSession(options.store, room, options.resumedOfficialTemplate);
-  if (!restored) return null;
-  const { session, template } = restored;
-  return createMultiplayerHostRoomRuntime({
-    roomId: room.roomId,
-    hostDeviceId: room.hostDeviceId,
-    template,
-    session,
-    revision: room.revision,
-    createdAt: room.createdAt,
-    requireExistingSession: true,
-    store: options.store,
-    deliveryStore: options.deliveryStore,
-    transport: options.transport,
-    onSessionSnapshot: options.onSessionSnapshot,
-    onParticipantClaims: options.onParticipantClaims,
-    onBoardSyncStatus: options.onBoardSyncStatus,
-    now: options.now,
-  });
+  // A score can commit between reading the room and claiming it. Retry from
+  // the new revision, but never steal back a newer tab's successful claim.
+  let room = await options.store.getRoom(options.roomId);
+  while (room && room.role === 'host' && room.status !== 'completed') {
+    const restored = await loadRoomSession(options.store, room, options.resumedOfficialTemplate);
+    if (!restored) return null;
+    try {
+      return await createMultiplayerHostRoomRuntime({
+        ...options, ...restored, hostDeviceId: room.hostDeviceId, revision: room.revision,
+        createdAt: room.createdAt, requireExistingSession: true, restoredFrom: room,
+      });
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'host_snapshot_changed') throw error;
+      const latest = await options.store.getRoom(options.roomId);
+      if (latest?.localHostGeneration !== room.localHostGeneration) return null;
+      room = latest;
+    }
+  }
+  return null;
 };
 
 export const createMultiplayerPlayerRoomRuntime = async (options: {
@@ -192,7 +213,7 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
   deliveryStore: MultiplayerDeliveryStore;
   transport: MultiplayerRoomRuntimeTransport;
   onOwnershipReturned?: (session: GameSession) => void | Promise<void>;
-  onCompletionReceived?: () => void | Promise<void>;
+  onCompletionReceived?: (hadPending: boolean) => void | Promise<void>;
   onSessionSnapshot?: (session: GameSession) => void | Promise<void>;
   onClaimsAccepted?: (playerIds: string[]) => void | Promise<void>;
   now?: () => number;
@@ -208,7 +229,6 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
     now,
   });
 
-  let pendingReplayClaims = new Set<string>();
   const pendingRuntimeTasks = new Set<Promise<unknown>>();
   let stopped = false;
   // A host completion stops the transport but may still return local ownership.
@@ -217,7 +237,7 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
   const stopRuntime = () => {
     if (stopped) return;
     stopped = true;
-    pendingReplayClaims = new Set();
+    controller.disconnectClaims();
     options.transport.stop?.();
   };
   const controller = createMultiplayerPlayerRoomController({
@@ -229,53 +249,15 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
     bootstrapStore: localStore,
     transport: options.transport,
     now,
-    onClaimAccepted: async (playerId) => {
-      if (stopped) return;
-      const existing = await options.bindingStore.get(participantBindingKey(playerSession.room.roomId, options.deviceId));
-      if (stopped) return;
-      const playerIds = new Set(existing?.playerIds ?? (existing?.playerId ? [existing.playerId] : []));
-      playerIds.add(playerId);
-      await saveParticipantBinding({
-        store: options.bindingStore,
-        roomId: playerSession.room.roomId,
-        sessionId: playerSession.session.id,
-        deviceId: options.deviceId,
-        playerIds: [...playerIds],
-        now,
-      });
-      pendingReplayClaims.delete(playerId);
-      if (!stopped && pendingReplayClaims.size === 0) {
-        await controller.replayPendingPatches();
-      }
-    },
-    onClaimsAccepted: async (playerIds) => {
-      if (stopped) return;
-      const normalizedPlayerIds = [...new Set(playerIds)];
-      const bindingId = participantBindingKey(playerSession.room.roomId, options.deviceId);
-      if (normalizedPlayerIds.length > 0) {
-        await saveParticipantBinding({
-          store: options.bindingStore,
-          roomId: playerSession.room.roomId,
-          sessionId: playerSession.session.id,
-          deviceId: options.deviceId,
-          playerIds: normalizedPlayerIds,
-          now,
-        });
-      } else {
-        await options.bindingStore.delete(bindingId);
-      }
-      if (stopped) return;
-      pendingReplayClaims.clear();
-      await controller.replayPendingPatches();
-      await options.onClaimsAccepted?.(normalizedPlayerIds);
-    },
-    onCompleted: async (message) => {
+    bindingStore: options.bindingStore,
+    onClaimsAccepted: options.onClaimsAccepted,
+    onCompleted: async (message, hadPending) => {
       if (stopped) return;
       // Completion is a terminal transport event. Disconnect before touching
       // IndexedDB so a slow or blocked local write cannot leave the UI looking
       // connected to a room that the host has already closed.
       stopRuntime();
-      await options.onCompletionReceived?.();
+      await options.onCompletionReceived?.(hadPending);
       if (abandoned) return;
       await controller.waitForPendingWrites();
       if (abandoned) return;
@@ -310,19 +292,8 @@ export const createMultiplayerPlayerRoomRuntime = async (options: {
   // Recover local optimistic inputs before the runtime is registered or reconnects.
   // Recovery does not send anything until claims have been accepted.
   await controller.restorePendingPatches();
-  const restoreParticipantBinding = async () => {
-    if (stopped) return false;
-    const binding = await options.bindingStore.get(participantBindingKey(playerSession.room.roomId, options.deviceId));
-    if (stopped) return false;
-    const playerIds = binding?.playerIds ?? (binding?.playerId ? [binding.playerId] : []);
-    if (!binding || binding.sessionId !== playerSession.session.id || !playerIds.length) return false;
-    pendingReplayClaims = new Set(playerIds);
-    for (const playerId of playerIds) {
-      if (stopped) return false;
-      controller.claimPlayer(playerId);
-    }
-    return true;
-  };
+  const restoreParticipantBinding = controller.restoreClaims;
+  options.transport.setConnectionCloseHandler?.(controller.disconnectClaims);
   const receive = (message: unknown): Promise<boolean> => {
     if (stopped) return Promise.resolve(false);
     const task = controller.receive(message);
@@ -380,7 +351,7 @@ export const restoreMultiplayerPlayerRoomRuntime = async (options: {
   deliveryStore: MultiplayerDeliveryStore;
   transport: MultiplayerRoomRuntimeTransport;
   onOwnershipReturned?: (session: GameSession) => void | Promise<void>;
-  onCompletionReceived?: () => void | Promise<void>;
+  onCompletionReceived?: (hadPending: boolean) => void | Promise<void>;
   onSessionSnapshot?: (session: GameSession) => void | Promise<void>;
   onClaimsAccepted?: (playerIds: string[]) => void | Promise<void>;
   now?: () => number;

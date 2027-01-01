@@ -36,6 +36,7 @@ export interface MultiplayerPlayerSession {
   session: GameSession;
   /** Confirmed inputs only; pending inputs are durably held in the outbox. */
   confirmedSession: GameSession;
+  readonly hasPendingInputs: boolean;
   revision: number;
   createScoreValuePatchMessage(input: {
     deviceId: string;
@@ -310,6 +311,7 @@ export const createMultiplayerPlayerSessionFromBootstrap = (options: {
     get room() { return state.room; },
     get template() { return state.template; },
     get session() { return state.session; },
+    get hasPendingInputs() { return state.pending.size > 0; },
     get confirmedSession() { return state.confirmedSession; },
     get revision() { return state.revision; },
 

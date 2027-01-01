@@ -22,6 +22,45 @@ const session: GameSession = {
 describe('multiplayer room runtime', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+  it('keeps a batch on missing claims, retries once and drops only terminal rejections', async () => {
+    const roomId = 'room-1';
+    const host = createMultiplayerHostSession({ roomId, hostDeviceId: 'host', template, session });
+    const deliveryStore = createDeliveryStore();
+    const sent: unknown[] = [];
+    const runtime = await createMultiplayerPlayerRoomRuntime({
+      bootstrapMessage: host.createBootstrapMessage(), deviceId: 'guest',
+      store: createRuntimeStore(), bindingStore: createBindingStore(), deliveryStore,
+      transport: { sendToConnection: () => false, broadcastLocalChanges: async () => undefined,
+        sendToHost: message => { sent.push(message); return true; } },
+    });
+    const confirm = () => runtime.receive({ type: 'room:set-player-claims-result',
+      roomId, sessionId: session.id, accepted: true, playerIds: ['p1'] });
+    runtime.controller.setPlayerClaims(['p1']);
+    await confirm();
+    const patches = await Promise.all([4, 9].map(value => runtime.controller.queueScoreValuePatch({
+      actor: { role: 'player', playerId: 'p1' }, targetPlayerId: 'p1',
+      colId: 'points', scoreValue: { parts: [value] },
+    })));
+    const reject = (reason: string) => Promise.all(patches.map(({ opId }) => runtime.receive({
+      type: 'score:patch-result', roomId, sessionId: session.id, opId, accepted: false, reason,
+    })));
+    expect(sent.slice(1)).toEqual(patches);
+    await reject('participant_not_claimed');
+    expect(sent).toHaveLength(4);
+    expect(sent[3]).toEqual(sent[0]);
+    await confirm();
+    expect(sent.slice(4)).toEqual(patches);
+    await reject('participant_not_claimed');
+    expect(sent).toHaveLength(6);
+    expect(await deliveryStore.listOutbox(roomId, session.id)).toHaveLength(2);
+    expect(runtime.session.session.players[0].totalScore).toBe(9);
+    await reject('column_not_found');
+    expect(await deliveryStore.listOutbox(roomId, session.id)).toHaveLength(0);
+    expect(runtime.session.session.players[0].totalScore).toBe(0);
+    expect(sent).toHaveLength(6);
+    runtime.stop();
+  });
+
   it('relays four-player Sweet Lands UI inputs and locally derives totals across real PeerJS serialization', async () => {
     const board = migrateTemplate(JSON.parse(JSON.stringify(DEFAULT_TEMPLATES.find(row => row.id === 'Built-in-Sweet-Lands'))));
     const boardSession: GameSession = { ...session, templateId: board.id, name: board.name,
@@ -413,6 +452,11 @@ describe('multiplayer room runtime', () => {
     expect(restored.session.session.players[0].totalScore).toBe(10);
     playerOptions.transport.sendToHost.mockClear();
     await restored.controller.replayPendingPatches();
+    expect(playerOptions.transport.sendToHost).not.toHaveBeenCalled();
+    restored.controller.setPlayerClaims(['p1']);
+    playerOptions.transport.sendToHost.mockClear();
+    await restored.receive({ type: 'room:set-player-claims-result', roomId: 'room-1', sessionId: session.id,
+      accepted: true, playerIds: ['p1'] });
     expect(playerOptions.transport.sendToHost).toHaveBeenCalledExactlyOnceWith(patch);
 
     const connection = {};

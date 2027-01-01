@@ -214,7 +214,8 @@ const AppWorkspace: React.FC<AppWorkspaceProps> = ({
             onUpdateSavedPlayer={appData.updateSavedPlayer}
             onUpdateImage={appData.setSessionImage}
             onResetScores={appData.resetSessionScores}
-            onUpdateTemplate={appData.updateActiveTemplate}
+            onUpdateTemplate={activeMultiplayerRoom?.role === 'host'
+              ? template => appData.updateActiveTemplate(template, true) : appData.updateActiveTemplate}
             onExit={actions.handleExitSession}
             onSaveToHistory={actions.handleSaveToHistory}
             onDiscard={actions.handleDiscard}

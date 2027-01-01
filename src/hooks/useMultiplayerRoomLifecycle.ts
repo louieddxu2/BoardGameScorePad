@@ -15,13 +15,8 @@ import { subscribeToSessionDeletion } from '../features/multiplayer/sessionDelet
 import { db } from '../db';
 import { restoreMultiplayerRoomForSession } from '../features/multiplayer/multiplayerRoomRestore';
 import { applyMultiplayerParticipantBootstrap, confirmMultiplayerParticipantJoin, ensureMultiplayerParticipantRuntime } from '../features/multiplayer/multiplayerParticipantJoin';
-import {
-  MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM,
-  clearPendingMultiplayerRoomJoin,
-  createMultiplayerJoinUrl,
-  rememberPendingMultiplayerRoomJoin,
-} from '../features/multiplayer/multiplayerJoinResume';
-
+import { createMultiplayerJoinUrl } from '../features/multiplayer/multiplayerJoinResume';
+import { useMultiplayerJoinUrl } from './useMultiplayerJoinUrl';
 import { useMultiplayerQrJoinLifecycle } from './useMultiplayerQrJoinLifecycle';
 import type { ScorePadWindow, ActiveMultiplayerRoom, PendingMultiplayerJoin } from './multiplayerRoomLifecycleTypes';
 import { openMultiplayerHostRoom, completeMultiplayerHostRoom } from '../features/multiplayer/multiplayerHostRoomLifecycle';
@@ -102,32 +97,7 @@ export const useMultiplayerRoomLifecycle = ({
     multiplayerJoinTimeoutRef.current = null;
   }, []);
 
-  const clearRoomUrlQuery = useCallback(() => {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has('room') && !url.searchParams.has(MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM)) return;
-    if (url.hash.startsWith('#relay=')) url.hash = '';
-    url.searchParams.delete('room');
-    url.searchParams.delete(MULTIPLAYER_UPDATE_ROOM_QUERY_PARAM);
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-  }, []);
-
-  const rememberPendingRoomJoin = useCallback((roomId: string, hash = '') => {
-    try {
-      rememberPendingMultiplayerRoomJoin(sessionStorage, roomId, Date.now(), hash);
-      (window as ScorePadWindow).__boardGameScorePadMultiplayerJoinRoomId = roomId;
-    } catch {
-      // Storage can be unavailable in private or embedded browser contexts.
-    }
-  }, []);
-
-  const clearPendingRoomJoin = useCallback(() => {
-    try {
-      clearPendingMultiplayerRoomJoin(sessionStorage);
-      delete (window as ScorePadWindow).__boardGameScorePadMultiplayerJoinRoomId;
-    } catch {
-      // Storage can be unavailable in private or embedded browser contexts.
-    }
-  }, []);
+  const { clearRoomUrlQuery, rememberPendingRoomJoin, clearPendingRoomJoin } = useMultiplayerJoinUrl();
 
   const resetMultiplayerJoinState = useCallback((roomId: string, options?: { clearActiveRoom?: boolean }) => {
     const ownsStartedJoin = multiplayerJoinStartedRef.current === roomId;
@@ -211,9 +181,21 @@ export const useMultiplayerRoomLifecycle = ({
 
   useEffect(() => multiplayerSessionManager.subscribe(() => setMultiplayerVersion((version) => version + 1)), []);
 
-  const notifyParticipantCompletion = useCallback((roomId: string) => {
+  const onHostSuperseded = useCallback((roomId: string) => {
+    void multiplayerSessionManager.closeRoom(roomId);
+    if (activeMultiplayerRoomRef.current?.roomId !== roomId && !roomOpeningRef.current) return;
+    dismissActiveModalsForViewChange(clearRoomUrlQuery);
+    handleCloseMultiplayerRoomModal();
+    setActiveRoom(null);
+    returnToDashboard();
+    showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_moved_to_new_tab'), type: 'info' });
+  }, [clearRoomUrlQuery, handleCloseMultiplayerRoomModal, returnToDashboard, setActiveRoom]);
+
+  const notifyParticipantCompletion = useCallback((roomId: string, hadPending = false) => {
     multiplayerSessionManager.setConnectionStatus(roomId, 'disconnected');
-    showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_room_ended'), type: 'info' });
+    showToastRef.current(hadPending
+      ? { message: tAppRef.current('app_toast_multiplayer_unconfirmed'), type: 'warning', duration: 10_000 }
+      : { message: tAppRef.current('app_toast_multiplayer_room_ended'), type: 'info' });
   }, []);
 
   useEffect(() => {
@@ -301,7 +283,7 @@ export const useMultiplayerRoomLifecycle = ({
 
   const tryRestoreMultiplayerRoom = useCallback(async (sessionId: string, resumedOfficialTemplate?: GameTemplate): Promise<boolean> => {
     return restoreMultiplayerRoomForSession({
-      sessionId, resumedOfficialTemplate,
+      sessionId, resumedOfficialTemplate, onHostSuperseded,
       onInvitationRequired: () => showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_rescan'), type: 'warning' }),
       claimParticipantTab,
       ownsParticipantClaim: (claim) => activeTabClaimRef.current?.generation === claim.generation,
@@ -312,7 +294,7 @@ export const useMultiplayerRoomLifecycle = ({
       applyRemoteBootstrap: applyRemoteBootstrapToPlayerRuntime,
       onParticipantCompletion: notifyParticipantCompletion,
     });
-  }, [applyRemoteBootstrapToPlayerRuntime, claimParticipantTab, notifyParticipantCompletion, releaseParticipantTabClaim, setActiveRoom]);
+  }, [applyRemoteBootstrapToPlayerRuntime, claimParticipantTab, notifyParticipantCompletion, onHostSuperseded, releaseParticipantTabClaim, setActiveRoom]);
 
   const handleOpenMultiplayerRoom = useCallback(() => {
     if (activeMultiplayerRoomRef.current?.role === 'player' || isMultiplayerTransitioning) return;
@@ -342,7 +324,7 @@ export const useMultiplayerRoomLifecycle = ({
       && !activeMultiplayerRoomRef.current && !pendingMultiplayerJoinRef.current;
     await openMultiplayerHostRoom({
       readBoard: () => appDataRef.current,
-      signal: request.signal,
+      signal: request.signal, onHostSuperseded,
       isCurrentRequest,
       onOpened: (roomId) => setActiveRoom({ roomId, role: 'host' }),
       onOpenError: () => setHasMultiplayerRoomOpenError(true),
@@ -353,7 +335,7 @@ export const useMultiplayerRoomLifecycle = ({
         }
       },
     });
-  }, [isMultiplayerTransitioning, setActiveRoom]);
+  }, [isMultiplayerTransitioning, onHostSuperseded, setActiveRoom]);
 
   const handleConfirmMultiplayerPlayers = useCallback(async (playerIds: string[]) => {
     const pendingJoin = pendingMultiplayerJoinRef.current;

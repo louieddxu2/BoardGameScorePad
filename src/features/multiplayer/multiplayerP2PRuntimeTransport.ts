@@ -28,6 +28,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
   let connectionOpenHandler: (() => void | Promise<void>) | undefined;
   let connectionChangeHandler: ((connectionCount: number) => void | Promise<void>) | undefined;
   let connectionCloseHandler: ((connection: unknown) => void | Promise<void>) | undefined;
+  let ownsRoom: (() => Promise<boolean>) | undefined;
   const endpoint = getRelayEndpoint();
   const ready = { direct: false, relay: false };
   let joining: string | undefined;
@@ -52,6 +53,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
   // winner: stop the other handshake (including its retries), not the adapter.
   const handshake = (route: 'direct' | 'relay', Peer: P2PPeerConstructor): ReturnType<typeof createP2PHandshakeSync> => createP2PHandshakeSync({
     ...options, Peer,
+    directHeartbeat: route === 'direct',
     invitation: { access: options.relay, route },
     reconnectMaxDelayMs: route === 'relay' ? 60_000 : undefined,
     onHostReadyChange: value => {
@@ -84,7 +86,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
     },
   });
   const direct = handshake('direct', options.Peer);
-  const relay = endpoint ? handshake('relay', createRelayPeer(endpoint, options.relay)) : undefined;
+  const relay = endpoint ? handshake('relay', createRelayPeer(endpoint, options.relay, () => ownsRoom?.() ?? true)) : undefined;
   const startDirect = (roomId: string) => {
     try { return direct.joinRoom(roomId); }
     catch (error) {
@@ -98,6 +100,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
       ...webRtc.counts(direct.getConnectionCount()), relay: relay?.getConnectionCount() ?? 0,
       directReady: ready.direct, relayReady: ready.relay, relayEnabled: !!relay,
     }),
+    setHostGuard: guard => { ownsRoom = guard; },
     startHost(roomId) {
       if (stopped) return;
       // Standby registers only a route. No score data flows without a participant.
@@ -114,6 +117,7 @@ export const createMultiplayerP2PRuntimeTransport = (options: {
     stop: () => {
       if (stopped) return;
       stopped = true;
+      ready.direct = ready.relay = false;
       webRtc.clear();
       window.clearTimeout(fallbackTimer);
       receiver = undefined;

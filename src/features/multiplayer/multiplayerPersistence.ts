@@ -43,12 +43,14 @@ export interface MultiplayerCompletionReleaseStore extends MultiplayerHistorySto
 }
 
 export interface MultiplayerSnapshotStore {
+  ownsHostRoom?(): Promise<boolean>;
   putSession(session: GameSession): Promise<unknown>;
   putTemplate?(template: GameTemplate): Promise<unknown>;
   updateRoomRevision(roomId: string, revision: number, updatedAt: number): Promise<unknown>;
   /** Atomic updates may return false when the session owner no longer exists. */
   persistSnapshot?(options: {
     session: GameSession;
+    template?: GameTemplate;
     roomId: string;
     revision: number;
     updatedAt: number;
@@ -192,6 +194,7 @@ export const persistMultiplayerSnapshot = async (
   message: SessionSnapshotMessage,
   store: MultiplayerSnapshotStore,
   shouldPersist?: () => boolean,
+  template?: GameTemplate,
 ): Promise<GameSession | null> => {
   if (!isSessionSnapshotMessage(message)) {
     throw new Error('invalid_session_snapshot');
@@ -203,6 +206,7 @@ export const persistMultiplayerSnapshot = async (
   if (store.persistSnapshot) {
     const persisted = await store.persistSnapshot({
       session,
+      ...(template ? { template } : {}),
       roomId: message.roomId,
       revision: message.revision,
       updatedAt: message.updatedAt,
@@ -210,6 +214,8 @@ export const persistMultiplayerSnapshot = async (
     });
     if (persisted === false) return null; // The local record was retired; never recreate it.
   } else {
+    if (template) await store.putTemplate?.(template);
+    if (shouldPersist?.() === false) return null;
     await store.putSession(session);
     await store.updateRoomRevision(message.roomId, message.revision, message.updatedAt);
   }

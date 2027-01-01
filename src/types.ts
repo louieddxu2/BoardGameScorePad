@@ -289,6 +289,8 @@ export interface MultiplayerRoomRecord {
   localRelay?: { channel: string; key: string; owner?: string };
   /** Local page ownership only; never sent in the multiplayer protocol. */
   localOwnerId?: string;
+  /** A fresh local write token for every host runtime, including same-tab resumes. */
+  localHostGeneration?: string;
   sessionId: string;
   templateId: string;
   hostDeviceId: string;

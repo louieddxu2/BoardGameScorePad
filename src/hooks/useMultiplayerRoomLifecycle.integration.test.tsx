@@ -718,7 +718,7 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     expect(result.current.pendingMultiplayerJoin?.roomId).toBe('room-1');
   });
 
-  it('marks an active participant disconnected and reports room completion immediately', async () => {
+  it.each([false, true])('reports completion and warns about unconfirmed scores when pending = %s', async hadPending => {
     window.history.replaceState({}, '', '/?room=room-1' + testFragment);
     renderLifecycle();
     await waitFor(() => expect(mocks.transport.joinRoom).toHaveBeenCalledWith('room-1'));
@@ -730,10 +730,12 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     });
 
     const runtimeOptions = vi.mocked(createMultiplayerPlayerRoomRuntime).mock.calls[0]?.[0];
-    await act(async () => { await runtimeOptions?.onCompletionReceived?.(); });
+    await act(async () => { await runtimeOptions?.onCompletionReceived?.(hadPending); });
 
     expect(multiplayerSessionManager.setConnectionStatus).toHaveBeenCalledWith('room-1', 'disconnected');
-    expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_room_ended', type: 'info' });
+    expect(showToast).toHaveBeenCalledWith(hadPending
+      ? { message: 'app_toast_multiplayer_unconfirmed', type: 'warning', duration: 10_000 }
+      : { message: 'app_toast_multiplayer_room_ended', type: 'info' });
   });
 
   it('replaces an existing room runtime when the same QR code is scanned again', async () => {
@@ -920,6 +922,12 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     mocks.hostReady(true);
     rerender();
     expect(result.current.multiplayerJoinUrl).toContain('?room=room-1');
+    const restore = vi.mocked(restoreMultiplayerHostRoomRuntime).mock.calls[0][0];
+    act(() => restore.onHostSuperseded?.());
+    expect(result.current.activeMultiplayerRoom).toBeNull();
+    expect(mocks.closeRoom).toHaveBeenCalledWith('room-1');
+    expect(returnToDashboard).toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_moved_to_new_tab', type: 'info' });
   });
 
   it('asks a legacy participant to rescan without connecting by public room ID or deleting their data', async () => {

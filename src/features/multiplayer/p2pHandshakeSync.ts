@@ -1,44 +1,10 @@
 import { ScoreStateSyncAdapter, SyncItem } from './scoreStateSyncAdapter';
 import { createInvitationCheck, type Invitation } from './invitationCheck';
 
-export interface P2PDataConnection {
-  peer?: string;
-  peerConnection?: RTCPeerConnection;
-  open: boolean;
-  send(data: unknown): void;
-  close(): void;
-  on(event: 'open' | 'close' | 'error' | 'data', handler: (value?: unknown) => void): void;
-}
-
-export interface P2PPeer {
-  destroyed?: boolean;
-  disconnected?: boolean;
-  reconnect?(): void;
-  connect(peerId: string): P2PDataConnection;
-  destroy(): void;
-  on(event: 'open' | 'connection' | 'error' | 'disconnected' | 'close', handler: (value?: unknown) => void): void;
-}
-
-export interface P2PLifecycleTarget {
-  visibilityState?: string;
-  addEventListener?(event: 'visibilitychange', handler: () => void): void;
-  removeEventListener?(event: 'visibilitychange', handler: () => void): void;
-}
-
-export type P2PPeerConstructor = new (id?: string, options?: unknown) => P2PPeer;
-
-export interface P2PHandshakeSync {
-  startHost(roomId: string): P2PPeer;
-  joinRoom(roomId: string): P2PPeer;
-  stop(): void;
-  setupConnection(connection: P2PDataConnection): void;
-  closeConnection(connection: P2PDataConnection): boolean;
-  broadcastLocalChanges(item?: SyncItem): Promise<void>;
-  broadcast(message: unknown, exceptConnection?: P2PDataConnection): boolean;
-  sendToHost(message: unknown): boolean;
-  sendToConnection(connection: P2PDataConnection, message: unknown): boolean;
-  getConnectionCount(): number;
-}
+import { createItemSender } from './p2pItemSender';
+import { createDirectHeartbeat } from './directHeartbeat';
+import type { P2PDataConnection, P2PPeer, P2PLifecycleTarget, P2PPeerConstructor, P2PHandshakeSync } from './p2pTypes';
+export type * from './p2pTypes';
 
 type IncomingTransfer = {
   chunks: BlobPart[];
@@ -74,6 +40,7 @@ export const createP2PHandshakeSync = (options: {
   Peer: P2PPeerConstructor;
   adapter: ScoreStateSyncAdapter;
   invitation?: Invitation;
+  directHeartbeat?: boolean;
   peerOptions?: unknown;
   chunkSize?: number;
   incomingTtlMs?: number;
@@ -104,6 +71,12 @@ export const createP2PHandshakeSync = (options: {
   const incoming = new Map<string, IncomingTransfer>();
   const broadcastedVersions = new Map<string, number>();
 
+  const heartbeats = new Map<P2PDataConnection, ReturnType<typeof createDirectHeartbeat>>();
+  let registrationTimer: number | undefined;
+  const clearRegistration = () => {
+    window.clearTimeout(registrationTimer);
+    registrationTimer = undefined;
+  };
   let peer: P2PPeer | null = null;
   let hostConnection: P2PDataConnection | null = null;
   let desiredMode: 'host' | 'client' | null = null;
@@ -144,41 +117,7 @@ export const createP2PHandshakeSync = (options: {
     }
   };
 
-  const itemSendQueues = new Map<P2PDataConnection, Promise<void>>();
-  const transferItem = async (connection: P2PDataConnection, item: SyncItem): Promise<boolean> => {
-    if (stopping || !connections.has(connection) || !connection.open) return false;
-    const buffer = await item.payload.arrayBuffer();
-    const total = Math.max(1, Math.ceil(buffer.byteLength / chunkSize));
-    if (!send(connection, {
-      type: 'ITEM_START',
-      itemId: item.id,
-      totalChunks: total,
-      metadata: { id: item.id, version: item.version, meta: item.meta ?? {} },
-    })) return false;
-
-    for (let index = 0; index < total; index += 1) {
-      const sent = send(connection, {
-        type: 'ITEM_CHUNK',
-        itemId: item.id,
-        index,
-        chunk: buffer.slice(index * chunkSize, Math.min(buffer.byteLength, (index + 1) * chunkSize)),
-      });
-      if (!sent) return false;
-      if (index % 5 === 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 10));
-    }
-    return true;
-  };
-
-  const sendItem = (connection: P2PDataConnection, item: SyncItem): Promise<boolean> => {
-    if (stopping || !connections.has(connection)) return Promise.resolve(false);
-    // Initial/reconnect handshakes and automatic publishing share the same item
-    // ID. Never interleave their chunks on a peer; score messages stay immediate.
-    const task = (itemSendQueues.get(connection) ?? Promise.resolve()).then(() => transferItem(connection, item));
-    const idle = task.then(() => undefined, () => undefined);
-    itemSendQueues.set(connection, idle);
-    void idle.then(() => { if (itemSendQueues.get(connection) === idle) itemSendQueues.delete(connection); });
-    return task;
-  };
+  const { itemSendQueues, sendItem } = createItemSender(connections, send, chunkSize, () => stopping);
 
   const requestMissing = async (connection: P2PDataConnection, remote: Array<{ id: string; version: number }>) => {
     const local = await options.adapter.listMetas();
@@ -226,6 +165,7 @@ export const createP2PHandshakeSync = (options: {
 
   const disposeTransport = () => {
     disposing = true;
+    clearRegistration();
     transportGeneration += 1;
     const oldPeer = peer;
     peer = null;
@@ -271,22 +211,38 @@ export const createP2PHandshakeSync = (options: {
       retryOnWake = peerErrorType(error) === 'host-replaced' ? undefined : retryPeer;
       if (retryOnWake) scheduleReconnect('host-error', retryOnWake);
     };
+    // PeerJS disconnect() closes just the signaling socket. Its synchronous
+    // disconnected event must not schedule another retry during a reset.
+    let resetting = false;
+    const retryRegistration = () => {
+      if (peer !== nextPeer) return;
+      if (nextPeer.destroyed || !nextPeer.reconnect) return hostFailed('Host destroyed');
+      clearRegistration();
+      try {
+        if (!nextPeer.disconnected && nextPeer.disconnect) {
+          resetting = true;
+          try { nextPeer.disconnect(); } finally { resetting = false; }
+        }
+        lastPeerAttempt = Date.now();
+        registrationTimer = window.setTimeout(retryRegistration, 10_000);
+        nextPeer.reconnect();
+      } catch (error) {
+        clearRegistration();
+        if (nextPeer.destroyed) hostFailed(error);
+        else scheduleReconnect('signaling', retryRegistration);
+      }
+    };
+    if (options.invitation?.route !== 'relay' && autoReconnect) {
+      registrationTimer = window.setTimeout(() => hostFailed('Registration timeout'), 10_000);
+    }
     const signalingLost = () => {
-      if (peer !== nextPeer || reconnectTimer !== null) return;
+      if (peer !== nextPeer || resetting || reconnectTimer !== null) return;
+      clearRegistration();
       if (!hasRegistered || nextPeer.destroyed || !nextPeer.reconnect) return hostFailed('Host disconnected');
       options.onHostReadyChange?.(false);
       // The network error precedes the disconnected event. Wait for PeerJS
       // to finish disconnecting and coalesce both notifications into one retry.
-      retryOnWake = () => {
-        if (peer !== nextPeer) return;
-        retryOnWake = undefined; // Wait for open or another failure on this peer.
-        if (nextPeer.destroyed || !nextPeer.reconnect) return hostFailed('Host destroyed');
-        try { nextPeer.reconnect(); }
-        catch (error) {
-          if (nextPeer.disconnected && !nextPeer.destroyed) signalingLost();
-          else hostFailed(error);
-        }
-      };
+      retryOnWake = retryRegistration;
       scheduleReconnect('signaling', retryOnWake);
     };
     nextPeer.on('disconnected', signalingLost);
@@ -304,6 +260,7 @@ export const createP2PHandshakeSync = (options: {
         hostFailed(`Host room id changed unexpectedly: ${String(openedId)}`);
         return;
       }
+      clearRegistration();
       hasRegistered = true;
       retryOnWake = undefined;
       clearReconnectTimer();
@@ -322,7 +279,7 @@ export const createP2PHandshakeSync = (options: {
     nextPeer.on('open', () => {
       if (peer !== nextPeer || hostConnection || reconnectTimer !== null) return;
       try {
-        const connection = nextPeer.connect(roomId);
+        const connection = nextPeer.connect(roomId, { reliable: true });
         hostConnection = connection;
         setupConnection(connection);
       } catch (error) {
@@ -369,6 +326,11 @@ export const createP2PHandshakeSync = (options: {
         reconnectAttempt = 0;
         clearReconnectTimer();
       }
+      if (options.directHeartbeat && (!check || check.heartbeat)) {
+        heartbeats.set(connection, createDirectHeartbeat(connection, () => {
+          try { connection.close(); } finally { cleanup(); }
+        }));
+      }
       void sendHello(connection);
       void options.onConnectionOpen?.(connection);
       void options.onConnectionChange?.(getOpenConnectionCount());
@@ -376,6 +338,7 @@ export const createP2PHandshakeSync = (options: {
     // Only verified connections enter the collection used by broadcasts,
     // metadata exchange, message routing, connection counts and fallback.
     const check = options.invitation ? createInvitationCheck(options.invitation, desiredRoomId!, desiredMode === 'host', {
+      directHeartbeat: options.directHeartbeat,
       send: message => connection.send(message),
       accept,
       reject: () => {
@@ -399,6 +362,7 @@ export const createP2PHandshakeSync = (options: {
           await options.onMessage?.(message, connection);
           return;
         }
+        if (heartbeats.get(connection)?.receive(message)) return;
         if (message.type === 'HELLO') {
           await requestMissing(connection, Array.isArray(message.metas) ? message.metas as Array<{ id: string; version: number }> : []);
           if (closed || stopping || !connections.has(connection)) return;
@@ -458,6 +422,8 @@ export const createP2PHandshakeSync = (options: {
       if (closed) return;
       closed = true;
       check?.cancel();
+      heartbeats.get(connection)?.stop();
+      heartbeats.delete(connection);
       connectionCleanups.delete(connection);
       clearOpenTimeout();
       for (const key of Array.from(incoming.keys())) {
@@ -490,11 +456,14 @@ export const createP2PHandshakeSync = (options: {
   };
 
   const resume = () => {
+    for (const heartbeat of heartbeats.values()) heartbeat.probe();
     if (!retryOnWake || !autoReconnect || stopping || disposing || hostConnection?.open) return;
     // A throttled timer can run just before visibilitychange and online.
     // Coalesce a fresh attempt, but interrupt its backoff if it already failed.
     const now = Date.now();
-    if (now - lastWake < 1_000 || (peer && reconnectTimer === null && now - lastPeerAttempt < 1_000)) return;
+    if (now - lastWake < 1_000) return;
+    // Do not tear down an ordinary first registration or an ICE negotiation.
+    if (peer && reconnectTimer === null && now - lastPeerAttempt < (retryOnWake === retryPeer ? 10_000 : 1_000)) return;
     lastWake = now;
     clearReconnectTimer();
     reconnectAttempt = 0;

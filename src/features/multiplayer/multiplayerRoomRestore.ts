@@ -24,8 +24,9 @@ export const restoreMultiplayerRoomForSession = async (options: {
   releaseParticipantTabClaim: (roomId: string) => void;
   onRoomRestored: (room: RestoredRoom) => void;
   applyRemoteBootstrap: (roomId: string, message: BootstrapPackageMessage) => Promise<boolean>;
-  onParticipantCompletion: (roomId: string) => void;
+  onParticipantCompletion: (roomId: string, hadPending: boolean) => void;
   onInvitationRequired: () => void;
+  onHostSuperseded: (roomId: string) => void;
 }): Promise<boolean> => {
   let participantClaim: MultiplayerTabClaim | null = null;
   const isCurrentParticipantRestore = () => !participantClaim || options.isCurrentParticipantClaim(participantClaim);
@@ -47,7 +48,12 @@ export const restoreMultiplayerRoomForSession = async (options: {
       if (!isCurrentParticipantRestore()) return false;
     }
 
-    const existingManagedRoom = multiplayerSessionManager.get(room.roomId);
+    let existingManagedRoom = multiplayerSessionManager.get(room.roomId);
+    const existing = existingManagedRoom?.runtime;
+    if (existing?.role === 'host' && await existing.hostStore?.ownsHostRoom?.() === false) {
+      await multiplayerSessionManager.closeRoom(room.roomId);
+      existingManagedRoom = null;
+    }
     if (existingManagedRoom?.runtime) {
       if (room.role === 'host') {
         options.onRoomRestored({ roomId: room.roomId, role: 'host' });
@@ -76,14 +82,17 @@ export const restoreMultiplayerRoomForSession = async (options: {
         transport,
         onSessionSnapshot: callbacks.onSessionSnapshot,
         onBoardSyncStatus: callbacks.onBoardSyncStatus,
+        onHostSuperseded: () => options.onHostSuperseded(room.roomId),
         onParticipantClaims: (claims) => multiplayerSessionManager.setParticipantClaims(room.roomId, claims),
       });
-      if (runtime) {
-        multiplayerSessionManager.register(room.roomId, runtime, 'connecting');
-        transport.setConnectionChangeHandler?.((connectionCount) => multiplayerSessionManager.setConnectionCount(room.roomId, connectionCount));
-        runtime.start();
-        options.onRoomRestored({ roomId: room.roomId, role: 'host' });
+      if (!runtime) {
+        transport.stop?.();
+        return false;
       }
+      multiplayerSessionManager.register(room.roomId, runtime, 'connecting');
+      transport.setConnectionChangeHandler?.((connectionCount) => multiplayerSessionManager.setConnectionCount(room.roomId, connectionCount));
+      runtime.start();
+      options.onRoomRestored({ roomId: room.roomId, role: 'host' });
       return true;
     }
 
@@ -116,7 +125,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
       transport,
       onSessionSnapshot: callbacks.onSessionSnapshot,
       onOwnershipReturned: callbacks.onOwnershipReturned,
-      onCompletionReceived: () => options.onParticipantCompletion(room.roomId),
+      onCompletionReceived: hadPending => options.onParticipantCompletion(room.roomId, hadPending),
     });
     if (!isCurrentParticipantRestore()) return rejectSupersededRestore(runtime);
     if (runtime) {
@@ -135,6 +144,6 @@ export const restoreMultiplayerRoomForSession = async (options: {
     if (participantClaim && options.ownsParticipantClaim(participantClaim)) {
       options.releaseParticipantTabClaim(participantClaim.roomId);
     }
-    return participantClaim === null;
+    return false;
   }
 };

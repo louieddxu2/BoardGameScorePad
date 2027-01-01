@@ -865,6 +865,14 @@ describe('SessionView toolbox scroll behavior', () => {
     expect(document.querySelector('#live-totals-bar .player-col-p1')).toHaveTextContent('4');
     expect(putSession).not.toHaveBeenCalled();
     expect(onUpdateSession).not.toHaveBeenCalled();
+    expect(sendToHost).not.toHaveBeenCalled();
+    expect(pending.size).toBe(1);
+    runtime.controller.setPlayerClaims(['p1']);
+    sendToHost.mockClear();
+    await act(async () => {
+      await runtime.receive({ type: 'room:set-player-claims-result', roomId: 'room-1',
+        sessionId: session.id, accepted: true, playerIds: ['p1'] });
+    });
     const patch = sendToHost.mock.calls[0][0] as ScoreValuePatchMessage;
     const result = host.receiveScoreValuePatch(patch);
     expect(result.accepted).toBe(true);

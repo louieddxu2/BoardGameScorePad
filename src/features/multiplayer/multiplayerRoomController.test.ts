@@ -429,7 +429,7 @@ describe('multiplayer room controller', () => {
     const message = await later;
     expect(playerSession.session.players[0].totalScore).toBe(12);
     expect(sendToHost).toHaveBeenCalledExactlyOnceWith(message);
-    await controller.receive({ type: 'score:patch-result', roomId: 'room-1', sessionId: 'session-1', opId: message.opId, accepted: false, reason: 'participant_not_claimed' });
+    await controller.receive({ type: 'score:patch-result', roomId: 'room-1', sessionId: 'session-1', opId: message.opId, accepted: false, reason: 'column_not_found' });
     expect(playerSession.session.players[0].totalScore).toBe(0);
     expect(await delivery.listOutbox('room-1', 'session-1')).toEqual([]);
     expect(putSession).not.toHaveBeenCalled();

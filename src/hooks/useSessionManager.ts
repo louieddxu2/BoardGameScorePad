@@ -91,7 +91,13 @@ export const useSessionManager = ({
         saveTimeoutRef.current = setTimeout(() => {
             saveTimeoutRef.current = null;
             if (generation !== autosaveGenerationRef.current) return;
-            const write = db.sessions.put(currentSession).catch(err => {
+            // A timer scheduled before the room opened must never overwrite
+            // a score already committed by this host or a successor tab.
+            const write = db.transaction('rw', db.sessions, db.multiplayerRooms, async () => {
+                const host = await db.multiplayerRooms.where('sessionId').equals(currentSession.id)
+                    .and(room => room.role === 'host' && room.status !== 'completed').first();
+                if (!host && generation === autosaveGenerationRef.current) await db.sessions.put(currentSession);
+            }).catch(err => {
                 console.error("Failed to autosave:", err);
             });
             autosaveInFlightRef.current = write;
@@ -427,18 +433,19 @@ export const useSessionManager = ({
         }
     };
 
-    const updateActiveTemplate = async (updatedTemplate: GameTemplate) => {
+    const updateActiveTemplate = async (updatedTemplate: GameTemplate, hostManaged = false) => {
         const oldTemplate = activeTemplate;
         const finalTemplate = await prepareTemplateForSave(
             { ...updatedTemplate, updatedAt: Date.now() },
             async (id) => !!(await db.builtins.get(id))
         );
 
-        await db.templates.put(finalTemplate);
+        if (!hostManaged) await db.templates.put(finalTemplate);
         let sessionWithSync: GameSession | null = null;
         if (currentSession) {
             sessionWithSync = applyTemplateToSession(currentSession, oldTemplate, finalTemplate);
 
+            if (hostManaged) persistedSessionRef.current = sessionWithSync;
             setCurrentSession(sessionWithSync);
         }
 

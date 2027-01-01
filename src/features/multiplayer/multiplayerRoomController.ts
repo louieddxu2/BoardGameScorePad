@@ -143,8 +143,11 @@ export const createMultiplayerRoomController = (options: {
     ? { type: 'score:patch-result', roomId: message.roomId, sessionId: message.sessionId, opId: message.opId, accepted: true, snapshot: forPeers(snapshot!) }
     : { type: 'score:patch-result', roomId: message.roomId, sessionId: message.sessionId, opId: message.opId, accepted: false, reason: reason ?? 'rejected' };
 
+  const released = new WeakSet<object>();
   const receiveOne = async (message: unknown, connection: unknown) => {
       if (stopped) return false;
+      if (options.snapshotStore.ownsHostRoom && (!await options.snapshotStore.ownsHostRoom() || stopped)) return false;
+      if (connection && typeof connection === 'object' && released.has(connection)) return false;
       if (isParticipantLeaveMessage(message)) {
         const validRoom = message.roomId === options.hostSession.room.roomId && message.sessionId === options.hostSession.session.id;
         const binding = bindings.get(connection);
@@ -266,6 +269,7 @@ export const createMultiplayerRoomController = (options: {
       return enqueue(() => receiveOne(message, connection));
     },
     async releaseConnection(connection: unknown) {
+      if (connection && typeof connection === 'object') released.add(connection);
       if (!bindings.delete(connection)) return false;
       await publishParticipantClaims();
       return true;
@@ -333,9 +337,9 @@ export const createMultiplayerRoomController = (options: {
         );
         const snapshot = options.hostSession.applyLocalBoard(template, merged);
         if (!snapshot) return null;
-        await options.snapshotStore.putTemplate?.(options.hostSession.template);
-        if (stopped) return null;
-        const persisted = await persistMultiplayerSnapshot(snapshot, options.snapshotStore);
+        const persisted = await persistMultiplayerSnapshot(
+          snapshot, options.snapshotStore, () => !stopped, options.hostSession.template,
+        );
         if (!persisted || stopped) return null;
         await options.onSnapshot?.(snapshot);
         if (stopped) return null;

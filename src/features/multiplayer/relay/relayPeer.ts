@@ -6,7 +6,7 @@ const decoder = new TextDecoder();
 
 /** Expose the same connection events as PeerJS. The relay does not implement
  * the game protocol or decide who can edit a score. */
-export const createRelayPeer = (endpoint: string, access: RelayAccess): P2PPeerConstructor =>
+export const createRelayPeer = (endpoint: string, access: RelayAccess, ownsRoom?: () => boolean | Promise<boolean>): P2PPeerConstructor =>
   class RelayPeer implements P2PPeer {
     destroyed = false;
     private events = new Map<string, (value?: unknown) => void>();
@@ -33,6 +33,9 @@ export const createRelayPeer = (endpoint: string, access: RelayAccess): P2PPeerC
     private async start() {
       if (!!this.hostId !== !!access.owner) throw new Error('relay_wrong_role');
       const [key, proof] = await Promise.all([importRoomKey(access.key), digestSecret(access.key)]);
+      // A suspended predecessor may wake with a pending retry. Do not let
+      // that socket evict the new tab before the database observer runs.
+      if (this.hostId && ownsRoom && !await ownsRoom()) return this.fail(true);
       if (this.destroyed) return;
       const roleProof = access.owner ? proof + '.' + access.owner : proof;
       const socket = new WebSocket(endpoint + '/v1/' + access.channel, ['scorepad-v1', roleProof]);

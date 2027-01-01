@@ -26,6 +26,7 @@ async function deriveSigningKey({ access, route }: Invitation, roomId: string) {
  * ready message keeps application data behind both asynchronous verifications.
  */
 export function createInvitationCheck(invite: Invitation, roomId: string, host: boolean, actions: {
+  directHeartbeat?: boolean;
   send: (message: unknown) => void;
   accept: () => void;
   reject: () => void;
@@ -34,6 +35,8 @@ export function createInvitationCheck(invite: Invitation, roomId: string, host: 
   let state: Stage = 'idle';
   let hostNonce = '', guestNonce = '';
   let key: CryptoKey | undefined;
+  let heartbeat = false;
+  const capabilities = actions.directHeartbeat ? { heartbeat: true } : {};
   const payload = (role: 'host' | 'guest') => encoder.encode(role + ':' + hostNonce + ':' + guestNonce);
   const sign = async (secret: CryptoKey, role: 'host' | 'guest') =>
     hex(new Uint8Array(await crypto.subtle.sign('HMAC', secret, payload(role))));
@@ -55,15 +58,17 @@ export function createInvitationCheck(invite: Invitation, roomId: string, host: 
   };
 
   async function handle(message: unknown) {
-    const packet = message as { type?: string; nonce?: string; proof?: string } | null;
+    const packet = message as { type?: string; nonce?: string; proof?: string; heartbeat?: boolean } | null;
     if (state === 'challenge' && packet?.type === 'invite:challenge' && valid(packet.nonce)) {
       state = 'busy';
+      heartbeat = !!actions.directHeartbeat && packet.heartbeat === true;
       hostNonce = packet.nonce;
       guestNonce = nonce();
       key = await deriveSigningKey(invite, roomId);
-      send('host', { type: 'invite:guest', nonce: guestNonce, proof: await sign(key, 'guest') });
+      send('host', { type: 'invite:guest', nonce: guestNonce, ...capabilities, proof: await sign(key, 'guest') });
     } else if (state === 'guest' && packet?.type === 'invite:guest' && valid(packet.nonce) && valid(packet.proof)) {
       state = 'busy';
+      heartbeat = !!actions.directHeartbeat && packet.heartbeat === true;
       guestNonce = packet.nonce;
       key = await deriveSigningKey(invite, roomId);
       if (!await crypto.subtle.verify('HMAC', key, bytes(packet.proof), payload('guest'))) return reject();
@@ -79,13 +84,14 @@ export function createInvitationCheck(invite: Invitation, roomId: string, host: 
   }
 
   return {
+    get heartbeat() { return heartbeat; },
     start() {
       if (state !== 'idle') return;
       try {
         if (!host) state = 'challenge';
         else {
           hostNonce = nonce();
-          send('guest', { type: 'invite:challenge', nonce: hostNonce });
+          send('guest', { type: 'invite:challenge', nonce: hostNonce, ...capabilities });
         }
       } catch { reject(); }
     },

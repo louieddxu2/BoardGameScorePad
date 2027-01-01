@@ -24,12 +24,13 @@ export const createMultiplayerHostTransport = (roomId: string, relay: RelayAcces
 
 /** Bootstrap and start a host room while honoring the caller's cancellation token. */
 export const openMultiplayerHostRoom = async ({
-  readBoard, signal, isCurrentRequest, onOpened, onOpenError, onSettled,
+  readBoard, signal, isCurrentRequest, onOpened, onOpenError, onSettled, onHostSuperseded,
 }: {
   readBoard: () => { currentSession: GameSession | null; activeTemplate: GameTemplate | null };
   signal: AbortSignal;
   isCurrentRequest: () => boolean;
   onOpened: (roomId: string) => void;
+  onHostSuperseded?: (roomId: string) => void;
   onOpenError: () => void;
   onSettled: () => void;
 }): Promise<void> => {
@@ -54,6 +55,10 @@ export const openMultiplayerHostRoom = async ({
     const runtime = await createMultiplayerHostRoomRuntime({
       roomId,
       hostDeviceId: deviceId,
+      onHostSuperseded: () => {
+        cancelRegistration();
+        onHostSuperseded?.(createdRoomId);
+      },
       template: roomTemplate,
       session: roomSession,
       store: multiplayerLocalStore,
@@ -64,7 +69,7 @@ export const openMultiplayerHostRoom = async ({
       onParticipantClaims: (claims) => multiplayerSessionManager.setParticipantClaims(createdRoomId, claims),
     });
     // Closing or leaving during bootstrap must not start a late room.
-    if (!isCurrentRequest()) return;
+    if (!isCurrentRequest()) { runtime.stop(); return; }
     multiplayerSessionManager.register(roomId, runtime, 'connecting');
     registered = true;
     transport.setConnectionChangeHandler?.((connectionCount) => multiplayerSessionManager.setConnectionCount(createdRoomId, connectionCount));
@@ -109,6 +114,7 @@ export const completeMultiplayerHostRoom = async ({
   const managedRoom = multiplayerSessionManager.get(roomId);
   if (!managedRoom?.runtime || managedRoom.runtime.role !== 'host') return;
   const completed = await managedRoom.runtime.controller.complete();
+  if (await managedRoom.runtime.hostStore?.ownsHostRoom?.() === false) return;
   const roomRecord = await multiplayerLocalStore.getRoom(roomId);
   if (!roomRecord) {
     const localSession = await releaseMultiplayerRoomOwnership({
@@ -123,7 +129,7 @@ export const completeMultiplayerHostRoom = async ({
   }
 
   const relay = await retainMultiplayerCompletionRelay({
-    store: multiplayerLocalStore,
+    store: managedRoom.runtime.hostStore ?? multiplayerLocalStore,
     room: roomRecord,
     template: completed.template,
     session: completed.finalSession,

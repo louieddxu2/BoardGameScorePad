@@ -15,7 +15,7 @@ export const createMultiplayerParticipantRuntime = (options: {
   bootstrapMessage: BootstrapPackageMessage;
   deviceId: string;
   transport: JoinTransport;
-  onParticipantCompletion: (roomId: string) => void;
+  onParticipantCompletion: (roomId: string, hadPending: boolean) => void;
   shouldPersist?: () => boolean;
 }) => {
   const callbacks = multiplayerSessionManager.createRuntimeCallbacks(options.roomId);
@@ -32,7 +32,7 @@ export const createMultiplayerParticipantRuntime = (options: {
     transport: options.transport,
     onSessionSnapshot: callbacks.onSessionSnapshot,
     onOwnershipReturned: callbacks.onOwnershipReturned,
-    onCompletionReceived: () => options.onParticipantCompletion(options.roomId),
+    onCompletionReceived: hadPending => options.onParticipantCompletion(options.roomId, hadPending),
   });
 };
 
@@ -62,7 +62,7 @@ export const ensureMultiplayerParticipantRuntime = (options: {
   bootstrapMessage: BootstrapPackageMessage;
   transport: JoinTransport;
   isStillCurrent: () => boolean;
-  onParticipantCompletion: (roomId: string) => void;
+  onParticipantCompletion: (roomId: string, hadPending: boolean) => void;
 }): Promise<MultiplayerPlayerRoomRuntime | null> => {
   const { creations, roomId, bootstrapMessage, transport, isStillCurrent, onParticipantCompletion } = options;
   const existingRuntime = multiplayerSessionManager.get(roomId)?.runtime;
@@ -113,7 +113,7 @@ export const confirmMultiplayerParticipantJoin = async (options: {
   pendingJoin: { roomId: string; bootstrapMessage: BootstrapPackageMessage; transport: JoinTransport };
   playerIds: string[];
   isCurrent: () => boolean;
-  onParticipantCompletion: (roomId: string) => void;
+  onParticipantCompletion: (roomId: string, hadPending: boolean) => void;
   onRoomSelected: (playerIds: string[]) => void;
   resumeSession: (sessionId: string, shouldActivate?: () => boolean) => Promise<boolean>;
   onJoined: () => void;
@@ -159,7 +159,7 @@ export const confirmMultiplayerParticipantJoin = async (options: {
   }
 
   // Persist the intended claims before sending them, so reconnect can replay them.
-  if (!await runtime.restoreParticipantBinding()) throw new Error('participant_binding_restore_failed');
+  if (!await runtime.restoreParticipantBinding(normalizedPlayerIds)) throw new Error('participant_binding_restore_failed');
   if (!options.isCurrent()) {
     await multiplayerSessionManager.closeRoom(roomId, { deleteLocalRoom: true });
     return;

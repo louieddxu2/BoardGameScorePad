@@ -1,3 +1,5 @@
+import { createPlayerClaims } from './multiplayerPlayerClaims';
+import type { MultiplayerParticipantBindingStore } from './multiplayerParticipantBinding';
 import { GameSession, ScoreValue } from '../../types';
 import { generateId } from '../../utils/idGenerator';
 import type { MultiplayerPlayerSession } from './multiplayerSession';
@@ -21,12 +23,13 @@ export const createMultiplayerPlayerRoomController = (options: {
   playerSession: MultiplayerPlayerSession;
   deviceId: string;
   deliveryStore: MultiplayerDeliveryStore;
+  bindingStore?: MultiplayerParticipantBindingStore;
   snapshotStore: MultiplayerSnapshotStore;
   bootstrapStore?: MultiplayerBootstrapStore;
   transport: MultiplayerRoomTransport;
   onClaimAccepted?: (playerId: string) => void | Promise<void>;
   onClaimsAccepted?: (playerIds: string[]) => void | Promise<void>;
-  onCompleted?: (message: import('./protocol').SessionCompletedMessage) => void | Promise<void>;
+  onCompleted?: (message: import('./protocol').SessionCompletedMessage, hadPending: boolean) => void | Promise<void>;
   onSnapshot?: (snapshot: SessionSnapshotMessage) => void | Promise<void>;
   onLocalSession?: (session: GameSession) => void;
   isActive?: () => boolean;
@@ -35,6 +38,14 @@ export const createMultiplayerPlayerRoomController = (options: {
   const now = options.now ?? Date.now;
   const isActive = () => options.isActive?.() !== false;
   const send = (message: unknown) => isActive() && options.transport.sendToHost(message);
+  const claims = options.bindingStore && createPlayerClaims({
+    roomId: options.playerSession.room.roomId, sessionId: options.playerSession.session.id,
+    deviceId: options.deviceId, store: options.bindingStore, active: isActive, now, send,
+  });
+  const sendInput = (message: ScoreValuePatchMessage | TotalAdjustmentPatchMessage) => {
+    if (claims) claims.sendInput(message);
+    else send(message);
+  };
   const publishLocalChange = (previous: GameSession) => {
     if (isActive() && options.playerSession.session !== previous) options.onLocalSession?.(options.playerSession.session);
   };
@@ -68,7 +79,7 @@ export const createMultiplayerPlayerRoomController = (options: {
       throw error;
     }
     // A transport failure is not a durable-write failure: keep the pending edit for replay.
-    if (options.playerSession.session.status === 'active') send(message);
+    if (options.playerSession.session.status === 'active') sendInput(message);
     return message;
   };
   let unpersistedSnapshot: SessionSnapshotMessage | null = null;
@@ -98,7 +109,7 @@ export const createMultiplayerPlayerRoomController = (options: {
     }
     return Boolean(write);
   };
-  const receiveOne = async (message: unknown) => {
+  const receiveOne = async (message: unknown, generation: number) => {
     if (!isActive()) return false;
     if (isBootstrapPackageMessage(message)) {
       const store = options.bootstrapStore;
@@ -136,11 +147,12 @@ export const createMultiplayerPlayerRoomController = (options: {
       return isActive();
     }
     if (isSessionCompletedMessage(message)) {
+      const hadPending = options.playerSession.hasPendingInputs;
       if (!options.playerSession.applyCompleted(message)) return false;
       unpersistedSnapshot = null;
       settledOutboxIds.clear();
       send({ type: 'session:completed:ack', roomId: message.roomId, sessionId: message.sessionId, deviceId: options.deviceId });
-      await options.onCompleted?.({ ...message, finalSession: options.playerSession.confirmedSession });
+      await options.onCompleted?.({ ...message, finalSession: options.playerSession.confirmedSession }, hadPending);
       return true;
     }
     if (isParticipantClaimResultMessage(message)) {
@@ -150,7 +162,21 @@ export const createMultiplayerPlayerRoomController = (options: {
     }
     if (isParticipantClaimsUpdateResultMessage(message)) {
       if (message.roomId !== options.playerSession.room.roomId || message.sessionId !== options.playerSession.session.id) return false;
-      if (message.accepted && message.playerIds) await options.onClaimsAccepted?.(message.playerIds);
+      if (message.accepted && message.playerIds) {
+        const ids = message.playerIds;
+        if (claims) {
+          // Put the replay between earlier and later durable reservations.
+          const replay = outboxQueue.then(async () => {
+            const pending = await readPendingMessages();
+            if (!claims.confirm(ids, generation)) return false;
+            for (const input of pending) sendInput(input);
+            return true;
+          });
+          outboxQueue = replay.then(() => undefined, () => undefined);
+          if (!await replay) return true;
+        }
+        await options.onClaimsAccepted?.(ids);
+      }
       return true;
     }
     const previous = options.playerSession.session;
@@ -161,7 +187,12 @@ export const createMultiplayerPlayerRoomController = (options: {
       else if (!unpersistedSnapshot || message.roomId !== options.playerSession.room.roomId || message.sessionId !== options.playerSession.session.id) return false;
     } else if (isScorePatchResultMessage(message)) {
       if (message.roomId !== options.playerSession.room.roomId || message.sessionId !== options.playerSession.session.id) return false;
+      if (!message.accepted && message.reason === 'participant_not_claimed') {
+        claims?.notClaimed(message.opId, generation);
+        return true;
+      }
       const result = options.playerSession.applyPatchResult(message);
+      claims?.settle(result.settledOpIds);
       if (result.snapshotApplied && message.accepted) snapshot = message.snapshot;
       settledOpIds = result.settledOpIds;
     } else return false;
@@ -178,7 +209,6 @@ export const createMultiplayerPlayerRoomController = (options: {
   let receiveQueue = Promise.resolve();
   let pendingRestored = false;
   const readPendingMessages = async () => {
-    await outboxQueue;
     const records = await options.deliveryStore.listOutbox(options.playerSession.room.roomId, options.playerSession.session.id);
     return records.filter(record => record.deviceId === options.deviceId)
       .sort((a, b) => a.createdAt - b.createdAt)
@@ -191,6 +221,7 @@ export const createMultiplayerPlayerRoomController = (options: {
         : message);
   };
   const restorePendingPatches = async () => {
+    await outboxQueue;
     const messages = await readPendingMessages();
     if (!pendingRestored) {
       pendingRestored = true;
@@ -213,11 +244,15 @@ export const createMultiplayerPlayerRoomController = (options: {
       return queueOperation(draft, scorePatchSequenceKey(draft));
     },
 
+    restoreClaims: async (selection?: string[]) => claims?.restore(selection) ?? false,
+    disconnectClaims: () => claims?.disconnect(),
     claimPlayer(playerId: string) {
+      if (claims) return claims.add(playerId);
       return send({ type: 'room:claim-player', roomId: options.playerSession.room.roomId, sessionId: options.playerSession.session.id, deviceId: options.deviceId, playerId });
     },
 
     setPlayerClaims(playerIds: string[]) {
+      if (claims) return claims.select(playerIds);
       return send({
         type: 'room:set-player-claims',
         roomId: options.playerSession.room.roomId,
@@ -246,7 +281,8 @@ export const createMultiplayerPlayerRoomController = (options: {
     },
 
     receive(message: unknown) {
-      const task = receiveQueue.then(() => receiveOne(message));
+      const generation = claims?.generation ?? 0;
+      const task = receiveQueue.then(() => receiveOne(message, generation));
       receiveQueue = task.then(() => undefined, () => undefined);
       return task;
     },
@@ -271,11 +307,11 @@ export const createMultiplayerPlayerRoomController = (options: {
     },
 
     restorePendingPatches,
-    waitForPendingWrites: () => outboxQueue,
+    waitForPendingWrites: async () => { await outboxQueue; await claims?.whenSaved(); },
     waitForReceivedWrites: () => receiveQueue,
     async replayPendingPatches() {
       const messages = await restorePendingPatches();
-      for (const message of messages) send(message);
+      for (const message of messages) sendInput(message);
     },
   };
 };

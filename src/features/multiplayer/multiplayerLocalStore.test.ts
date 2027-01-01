@@ -38,6 +38,7 @@ describe('multiplayerLocalStore purgeRoomData & deleteRoom', () => {
   });
 
   it('requires an existing session for live bootstrap and skips all related writes when its owner is missing', async () => {
+    vi.spyOn(db.multiplayerRooms, 'get').mockResolvedValue(undefined);
     const modify = vi.fn().mockResolvedValue(0);
     vi.spyOn(db.sessions, 'where').mockReturnValue({ equals: vi.fn().mockReturnValue({ modify }) } as any);
     const putSession = vi.spyOn(db.sessions, 'put').mockResolvedValue('session-1');
@@ -56,6 +57,7 @@ describe('multiplayerLocalStore purgeRoomData & deleteRoom', () => {
   });
 
   it('does not treat Dexie matched keys as a committed bootstrap if cancellation happens before modification', async () => {
+    vi.spyOn(db.multiplayerRooms, 'get').mockResolvedValue(undefined);
     const row: { value: GameSession } = { value: { id: 'session-1', name: 'Old' } as GameSession };
     const shouldPersist = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
     const modify = vi.fn(async (replace: (this: { value: GameSession }) => unknown) => {
@@ -234,6 +236,7 @@ describe('multiplayerLocalStore purgeRoomData & deleteRoom', () => {
   });
 
   it('persists bootstrap records in one transaction', async () => {
+    vi.spyOn(db.multiplayerRooms, 'get').mockResolvedValue(undefined);
     const putTemplateSpy = vi.spyOn(db.templates, 'put').mockResolvedValue('template-1' as any);
     const putSessionSpy = vi.spyOn(db.sessions, 'put').mockResolvedValue('session-1' as any);
     const putRoomSpy = vi.spyOn(db.multiplayerRooms, 'put').mockResolvedValue('room-1' as any);

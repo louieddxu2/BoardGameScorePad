@@ -23,6 +23,9 @@ const hoisted = vi.hoisted(() => {
         templatePrefStore.set(pref.templateId, pref);
       }),
     },
+    multiplayerRooms: {
+      where: vi.fn(() => ({ equals: () => ({ and: () => ({ first: async (): Promise<unknown> => undefined }) }) })),
+    },
     sessions: {
       get: vi.fn(async (id: string) => sessionStore.get(id)),
       put: vi.fn(async (session: GameSession) => {
@@ -468,6 +471,29 @@ describe('useSessionManager', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('does not let a pre-room autosave overwrite confirmed host scores after takeover', async () => {
+    vi.useFakeTimers();
+    try {
+      const template: GameTemplate = { id: 'tpl_takeover', name: 'Takeover', columns: [], createdAt: 1 };
+      const { result } = renderHook(() => useSessionManager({
+        getTemplate: async () => template, activeSessions: [], isCloudEnabled: () => false, pinnedIds: [],
+      }));
+      await act(async () => { await result.current.startSession(template, 1); });
+      const current = result.current.currentSession!;
+      act(() => result.current.updateSession({ ...current, name: 'stale' }));
+      const confirmed = { ...current, players: [{ ...current.players[0], totalScore: 17 }] };
+      hoisted.sessionStore.set(current.id, confirmed);
+      hoisted.dbMock.multiplayerRooms.where.mockReturnValueOnce({
+        equals: () => ({ and: () => ({ first: async () => ({ role: 'host', sessionId: current.id }) }) }),
+      });
+      hoisted.dbMock.sessions.put.mockClear();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(hoisted.dbMock.multiplayerRooms.where).toHaveBeenCalledWith('sessionId');
+      expect(hoisted.dbMock.sessions.put).not.toHaveBeenCalled();
+      expect(hoisted.sessionStore.get(current.id)).toBe(confirmed);
+    } finally { vi.useRealTimers(); }
   });
 
   it('adopts an already-persisted snapshot without recalculation or autosave, then resumes normal local saves', async () => {
