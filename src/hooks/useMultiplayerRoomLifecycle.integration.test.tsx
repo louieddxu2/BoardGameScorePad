@@ -930,6 +930,21 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
     expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_moved_to_new_tab', type: 'info' });
   });
 
+  it.each([
+    ['is missing something', () => Promise.resolve(null)],
+    ['cannot be read', () => Promise.reject(new Error('storage'))],
+  ])('says so when a hosted room %s, and keeps its sheet closed', async (_, restore) => {
+    mocks.roomRecord = {
+      roomId: 'room-1', sessionId: 'session-1', templateId: 'template-1', hostDeviceId: 'host-1',
+      role: 'host', status: 'active', revision: 2, createdAt: 1, updatedAt: 2,
+    };
+    vi.mocked(restoreMultiplayerHostRoomRuntime).mockImplementationOnce(restore);
+    const { result } = renderLifecycle();
+    await act(async () => { expect(await result.current.tryRestoreMultiplayerRoom('session-1')).toBe(false); });
+    expect(showToast).toHaveBeenCalledWith({ message: 'app_toast_multiplayer_restore_failed', type: 'warning' });
+    expect(result.current.activeMultiplayerRoom).toBeNull();
+  });
+
   it('asks a legacy participant to rescan without connecting by public room ID or deleting their data', async () => {
     mocks.roomRecord = {
       roomId: 'room-1', sessionId: 'session-1', role: 'player', status: 'active',

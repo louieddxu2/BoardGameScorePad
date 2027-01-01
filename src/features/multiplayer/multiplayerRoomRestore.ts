@@ -27,6 +27,8 @@ export const restoreMultiplayerRoomForSession = async (options: {
   onParticipantCompletion: (roomId: string, hadPending: boolean) => void;
   onInvitationRequired: () => void;
   onHostSuperseded: (roomId: string) => void;
+  /** The sheet stays closed: editing it without its room could overwrite players' scores. */
+  onRestoreFailed: () => void;
 }): Promise<boolean> => {
   let participantClaim: MultiplayerTabClaim | null = null;
   const isCurrentParticipantRestore = () => !participantClaim || options.isCurrentParticipantClaim(participantClaim);
@@ -87,6 +89,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
       });
       if (!runtime) {
         transport.stop?.();
+        options.onRestoreFailed();
         return false;
       }
       multiplayerSessionManager.register(room.roomId, runtime, 'connecting');
@@ -141,6 +144,7 @@ export const restoreMultiplayerRoomForSession = async (options: {
     return false;
   } catch (error) {
     console.warn('[multiplayer] Failed to restore multiplayer room:', error);
+    if (isCurrentParticipantRestore()) options.onRestoreFailed();
     if (participantClaim && options.ownsParticipantClaim(participantClaim)) {
       options.releaseParticipantTabClaim(participantClaim.roomId);
     }

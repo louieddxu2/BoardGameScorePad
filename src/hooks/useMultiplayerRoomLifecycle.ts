@@ -285,6 +285,7 @@ export const useMultiplayerRoomLifecycle = ({
     return restoreMultiplayerRoomForSession({
       sessionId, resumedOfficialTemplate, onHostSuperseded,
       onInvitationRequired: () => showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_rescan'), type: 'warning' }),
+      onRestoreFailed: () => showToastRef.current({ message: tAppRef.current('app_toast_multiplayer_restore_failed'), type: 'warning' }),
       claimParticipantTab,
       ownsParticipantClaim: (claim) => activeTabClaimRef.current?.generation === claim.generation,
       isCurrentParticipantClaim: (claim) => activeTabClaimRef.current?.generation === claim.generation
