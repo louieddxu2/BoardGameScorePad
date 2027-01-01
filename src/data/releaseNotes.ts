@@ -22,6 +22,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    date: '2027-01-02',
     items: [
       { kind: 'new', zh: '和諧之森和卡斯卡迪亞可以拍照計分：輸入總分時按「拍照計分」，就會自動填入分數，看錯的地方可以點照片修正。',
         en: 'Score Harmonies and Cascadia from a photo: tap “Photo score” while entering a total to fill in the scores, then tap the photo to correct anything misread.' },
