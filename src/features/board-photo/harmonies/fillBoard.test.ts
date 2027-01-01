@@ -5,6 +5,7 @@ import type { GameSession, GameTemplate, Player } from '../../../types';
 import { calculateScoreSession } from '../../../utils/sessionScoring';
 import { hasScores } from '../games';
 import { fillScores } from './fillBoard';
+import { onSide } from './modules';
 import { totalOf, type ScoreReading } from './scorePicture';
 
 const find = (templates: GameTemplate[]) => templates.find(template => template.bggId === '414317')!;
@@ -37,7 +38,7 @@ describe('scores from a photo', () => {
     it.each([['zh', zh], ['en', en]])('fills the %s scoreboard so that the total is the one on the picture', (_, template) => {
         for (const side of ['A', 'B']) {
             const read = reading(side);
-            const result = fillScores(session(seat('a'), seat('b')), template, 'a', read);
+            const result = fillScores(onSide(session(seat('a'), seat('b')), template, side), template, 'a', read);
             expect(result.players[0].totalScore).toBe(totalOf(read));
             expect(result.players[0].bonusScore).toBe(0);
             expect(result.players[1]).toMatchObject({ scores: {}, totalScore: 0 });
