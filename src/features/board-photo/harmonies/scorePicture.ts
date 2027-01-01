@@ -1,6 +1,6 @@
 import { coloursOf } from './crescendo';
 import { KINDS, TOKENS } from './kinds';
-import { hull, svgOf, text, WARN, WHITE, WIDTH, type Drawing, type Panel, type Point, type Size } from '../pictureParts';
+import { hull, svgOf, text, WARN, WHITE, WIDTH, type Drawing, type Point, type Size } from '../pictureParts';
 import type { BoardReading, Card, Colour, Item } from './rules';
 
 /** A card with its points; those of a spirit card come from the board. */
@@ -45,35 +45,6 @@ interface Placed {
     tiles: { stack: string; quad: Point[] }[];
 }
 
-/** A part of the photo as wide as the picture. */
-interface Frame extends Panel {
-    /** From the photo to the picture. */
-    at: (p: Point) => Point;
-    list: (points: Point[]) => string;
-    /** Pixels of the picture for one of the photo. */
-    k: number;
-}
-
-function frameOf(points: Point[], { w, h }: Placed, margin: number, y = 0): Frame {
-    const xs = points.map(p => p[0]);
-    const ys = points.map(p => p[1]);
-    const x0 = Math.max(0, Math.min(...xs) - margin);
-    const y0 = Math.max(0, Math.min(...ys) - margin);
-    const x1 = Math.min(w, Math.max(...xs) + margin);
-    const y1 = Math.min(h, Math.max(...ys) + margin);
-    const k = WIDTH / (x1 - x0);
-    const at = (p: Point): Point => [(p[0] - x0) * k, (p[1] - y0) * k + y];
-    return {
-        y, k, at, height: Math.round((y1 - y0) * k), place: [-x0 * k, y - y0 * k, w * k, h * k],
-        list: points => points.map(p => at(p).map(v => v.toFixed(1)).join()).join(' '),
-    };
-}
-
-/** With cells smaller than this the scores would cover each other: then the board is shown a second time, large, if it gains this much. */
-const CROWDED = WIDTH * 0.075;
-const WORTH = 1.2;
-const GAP = 14;
-
 /** Whether a place lies in an outline whose corners go round. */
 const isInside = ([x, y]: Point, outline: Point[]) => {
     const sides = outline.map(([ax, ay], n) => {
@@ -93,24 +64,23 @@ const NUMBERS: Record<string, { fill: string; rim: string }> = {
 
 /** Every score written where it was earned. */
 function render(reading: ScoreReading, placed: Placed): Drawing {
-    const { unit, cells, cards, tiles } = placed;
+    const { w, h, unit, cells, cards, tiles } = placed;
     const seen = cards.filter(card => !card.out);
     const corners = cells.flatMap(cell => cell.hex);
     const middle = [0, 1].map(n => corners.reduce((a, p) => a + p[n], 0) / corners.length);
     const board = corners.map(p => [middle[0] + (p[0] - middle[0]) * 1.42, middle[1] + (p[1] - middle[1]) * 1.3] as Point);
-    const margin = unit * 0.5;
-    const table = frameOf([...board, ...seen.flatMap(card => [...card.quad, card.mid]), ...tiles.flatMap(({ quad }) => quad)], placed, margin);
-    const large = frameOf(board, placed, margin, table.height + GAP);
-    const near = unit * table.k < CROWDED && large.k / table.k > WORTH ? large : table;
-    const frames = near === table ? [table] : [table, near];
-    const H = near.y + near.height;
-    const { at } = near;
-    const U = unit * near.k;
+    // The part of the photo with everything that scores, as wide as the picture.
+    const shown = [...board, ...seen.flatMap(card => [...card.quad, card.mid]), ...tiles.flatMap(({ quad }) => quad)];
+    const [x0, y0] = [0, 1].map(n => Math.max(0, Math.min(...shown.map(p => p[n])) - unit * 0.5));
+    const [x1, y1] = [w, h].map((end, n) => Math.min(end, Math.max(...shown.map(p => p[n])) + unit * 0.5));
+    const k = WIDTH / (x1 - x0);
+    const H = Math.round((y1 - y0) * k);
+    const U = unit * k;
+    const at = (p: Point): Point => [(p[0] - x0) * k, (p[1] - y0) * k];
     const top = (cell: number) => at(cells[cell].top);
 
     let doubts = 0; // one question for one doubt
     const taken: Point[] = []; // where a number already is
-    let edge = near.y;
     /** Small and round, so that it is not taken for a number. */
     const question = (x: number, y: number, size: number) => {
         doubts++;
@@ -124,7 +94,7 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
         // Never cut off by the edge of the picture.
         const half = size * ((sure ? 0.2 : 0.5) + 0.3 * written.length);
         x = Math.min(Math.max(x, half), WIDTH - half);
-        y = Math.max(y, edge + size * 0.7);
+        y = Math.max(y, size * 0.7);
         const { fill, rim } = (kind && NUMBERS[kind]) || { fill: WHITE, rim: '#10151f' };
         return `<g stroke="${rim}" stroke-width="${size * 0.24}" stroke-linejoin="round" paint-order="stroke">${text(x, y, written, size, fill)}</g>${sure ? '' : question(x + size * (0.2 + 0.3 * written.length), y - size * 0.42, size)}`;
     };
@@ -220,10 +190,9 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
         if (doubt && !marked.has(i)) high.push(question(...beside(i, 0.25, 0.22), size));
     });
 
-    edge = 0;
     for (const { stack, quad } of tiles) {
         if (!onTiles.has(stack)) continue;
-        const [left, right, , foot] = quad.map(table.at);
+        const [left, right, , foot] = quad.map(at);
         const tall = Math.max(Math.min(Math.hypot(right[0] - left[0], right[1] - left[1]) * 0.3, WIDTH * 0.045), WIDTH * 0.034);
         high.push(note((right[0] + foot[0]) / 2, (right[1] + foot[1]) / 2, onTiles.get(stack)!, 'sanctuary', tall));
     }
@@ -233,33 +202,23 @@ function render(reading: ScoreReading, placed: Placed): Drawing {
             if (card.score == null || !card.sure) doubts++;
             continue;
         }
-        const [x, y] = table.at(card.mid);
-        const tall = Math.max(card.size * table.k * 0.5, WIDTH * 0.034);
-        if (card.score == null) high.push(question(x - card.size * table.k * 0.7, y, tall));
-        else high.push(note(x - card.size * table.k * 0.7, y, card.score, card.spirit ? 'spirit' : 'card', tall, card.sure));
+        const [x, y] = at(card.mid);
+        const tall = Math.max(card.size * k * 0.5, WIDTH * 0.034);
+        if (card.score == null) high.push(question(x - card.size * k * 0.7, y, tall));
+        else high.push(note(x - card.size * k * 0.7, y, card.score, card.spirit ? 'spirit' : 'card', tall, card.sure));
     }
 
-    // What was not read lies in the dark.
-    const shades = frames.map(({ y, height, k, list }, n) => {
-        const cell = unit * k;
-        // Each part lights only what is written in it.
-        const onCards = frames.length > 1 && !n;
-        const lit = n ? [] : [...seen.map(card => card.quad), ...tiles.map(({ quad }) => quad)];
-        return `<filter id="soft${n}"><feGaussianBlur stdDeviation="${cell * 0.16}"/></filter><mask id="out${n}"><rect y="${y}" width="${WIDTH}" height="${height}" fill="${WHITE}"/><g fill="#000" stroke="#000" stroke-linejoin="round" filter="url(#soft${n})">${onCards ? '' : `<polygon points="${list(hull(board))}" stroke-width="${cell * 0.2}"/>`}${lit.map(quad => `<polygon points="${list(quad)}" stroke-width="${cell * 0.1}"/>`).join('')}</g></mask>`;
-    });
-    const svg = svgOf(H, `
-<defs>${shades.join('')}</defs>
-${frames.map(({ y, height }, n) => `<rect y="${y}" width="${WIDTH}" height="${height}" fill="#0b1020" fill-opacity=".62" mask="url(#out${n})"/>`).join('')}${low.concat(high).join('')}`);
+    const svg = svgOf(H, low.concat(high).join(''));
     // A stack can be tapped from its foot to its top; the front ones last, as they cover those behind.
     const stacks = cells.map((cell, i) => {
         const up = cell.top.map((v, n) => v - cell.base[n]);
         return { key: `cell${i}`, y: cell.base[1], doubt: cell.doubt, empty: cell.f === '.', outline: hull([...cell.hex, ...cell.hex.map(([x, y]) => [x + up[0], y + up[1]] as Point)]).map(at) };
     }).sort((a, b) => a.y - b.y);
     const spots = [
-        ...cards.flatMap((card, n) => card.out ? [] : [{ key: `card${n}`, doubt: card.score == null || !card.sure, outline: hull([...card.quad, card.mid]).map(table.at) }]),
+        ...cards.flatMap((card, n) => card.out ? [] : [{ key: `card${n}`, doubt: card.score == null || !card.sure, outline: hull([...card.quad, card.mid]).map(at) }]),
         ...stacks.map(({ y: _, ...spot }) => spot),
     ];
-    return { svg, height: H, doubts, spots, panels: frames.map(({ y, height, place }) => ({ y, height, place })) };
+    return { svg, height: H, doubts, spots, place: [-x0 * k, -y0 * k, w * k, h * k] };
 }
 
 /** Draws the scores on the photo. `tops`: where the top face of every cell was seen, if known. */

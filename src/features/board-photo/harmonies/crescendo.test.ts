@@ -133,29 +133,25 @@ describe('the result picture', () => {
     const hexes = [0.2, 0.26, 0.32].map(x => [[0, -0.03], [0.03, -0.015], [0.03, 0.015], [0, 0.03], [-0.03, 0.015], [-0.03, -0.015]].map(([dx, dy]) => [x + dx, 0.5 + dy] as [number, number]));
     const draw = (more: Partial<BoardReading>) => harmonies.draw({ board: { ...row('G1 S1 B1'), ...more }, views: [{ hexes, tops: null }] }, 0, { width: 1000, height: 1000 }, { session: play(A), template }, true);
     const tile = { stack: 'BBSS', quad: [[0.7, 0.1], [0.9, 0.1], [0.9, 0.3], [0.7, 0.3]] as [number, number][] };
-    const cell = (drawing: ReturnType<typeof draw>) => drawing.spots.find(({ key }) => key === 'cell0')!.outline.map(([, y]) => y);
 
-    it('shows a board that lies small among its cards once more, large, with the scores there', () => {
-        const [table, board] = draw({ tiles: [tile] }).panels;
-        expect(board.y).toBeGreaterThan(table.height);
-        expect(board.place[2]).toBeGreaterThan(table.place[2] * 1.2);
-        expect(Math.min(...cell(draw({ tiles: [tile] })))).toBeGreaterThan(board.y);
+    it('adds the scores to the photo and nothing else, with the whole board and every tile on it', () => {
+        const { svg, height, place, spots } = draw({ tiles: [tile] });
+        expect(svg).not.toMatch(/<(rect|mask|filter)/);
+        const across = [place[0] + 0.9 * place[2], ...spots.flatMap(({ outline }) => outline.map(([x]) => x))];
+        const down = [place[1] + 0.1 * place[3], ...spots.flatMap(({ outline }) => outline.map(([, y]) => y))];
+        expect(Math.min(...across, ...down)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...across)).toBeLessThanOrEqual(1600);
+        expect(Math.max(...down)).toBeLessThanOrEqual(height);
     });
 
     it('writes the points of a sanctuary on its tile, or on the board where the tile is not seen', () => {
         const heightOf = (tiles: BoardReading['tiles']) => {
-            const drawing = draw({ ...row('B1 BBSS G1'), tiles });
-            const [, y] = /<text x="[^"]+" y="([^"]+)"[^>]*>3</.exec(drawing.svg)!;
-            return [Number(y), drawing.panels[0].height];
+            const { svg, place } = draw({ ...row('B1 BBSS G1'), tiles });
+            const [, y] = /<text x="[^"]+" y="([^"]+)"[^>]*>3</.exec(svg)!;
+            return (Number(y) - place[1]) / place[3];
         };
-        const [onTile, table] = heightOf([tile]);
-        expect(onTile).toBeLessThan(table);
-        const [onBoard, foot] = heightOf([{ ...tile, stack: 'SSYY' }]);
-        expect(onBoard).toBeGreaterThan(foot);
-    });
-
-    it('is one photo where the board fills it', () => {
-        expect(draw({}).panels).toHaveLength(1);
+        expect(heightOf([tile])).toBeLessThan(0.3);
+        expect(heightOf([{ ...tile, stack: 'SSYY' }])).toBeGreaterThan(0.45);
     });
 });
 

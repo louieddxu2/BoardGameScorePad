@@ -62,7 +62,7 @@ export default function PhotoCorrector({ game, board, reading: start, photo, vie
     const drawing = useMemo(() => game.draw(reading, view, { width: photo.naturalWidth, height: photo.naturalHeight }, board, true), [game, reading, view, photo, board]);
     const marks = useMemo(() => `data:image/svg+xml,${encodeURIComponent(drawing.svg)}`, [drawing.svg]);
     const sum = game.points(reading, board).reduce((total, [, value]) => total + (value ?? 0), 0);
-    const { height, panels, spots } = drawing;
+    const { height, place, spots } = drawing;
     const chosen = spots.find(({ key }) => key === spot);
     const questions = chosen ? game.ask(reading, chosen, t) : [];
     // A place without likely answers starts with all of them.
@@ -124,11 +124,7 @@ export default function PhotoCorrector({ game, board, reading: start, photo, vie
                 }}>
                 <div className="absolute inset-0" style={layer}>
                     <svg viewBox={`0 0 ${WIDTH} ${height}`} className="absolute inset-0 w-full h-full" aria-hidden="true">
-                        {panels.map(({ y, height, place }) => (
-                            <svg key={y} y={y} width={WIDTH} height={height}>
-                                <image href={photo.src} x={place[0]} y={place[1] - y} width={place[2]} height={place[3]} preserveAspectRatio="none" />
-                            </svg>
-                        ))}
+                        <image href={photo.src} x={place[0]} y={place[1]} width={place[2]} height={place[3]} preserveAspectRatio="none" />
                     </svg>
                     <img src={marks} alt="Full view" draggable={false} className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none" />
                     <svg ref={layerRef} viewBox={`0 0 ${WIDTH} ${height}`} className="absolute inset-0 w-full h-full">
