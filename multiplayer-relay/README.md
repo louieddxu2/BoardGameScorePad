@@ -25,14 +25,14 @@ Remove-Item Env:SCOREPAD_LOCAL_RELAY_TEST
 
 若要啟動前端，設定 `$env:VITE_MULTIPLAYER_RELAY_URL = 'ws://127.0.0.1:8797'` 後執行 `npm run dev`，使用 `http://localhost:5173` 開新房。
 
-## 僅在 V3test 啟用
+## 部署
 
 1. 先在 Cloudflare 確認帳戶使用 Workers Free，並檢查同帳戶其他服務的用量。[Durable Objects 免費額度](https://developers.cloudflare.com/durable-objects/platform/pricing/)耗盡時，中繼可能失效。前端會繼續嘗試原有 WebRTC 連線。
-2. 獨立部署 `scorepad-room-relay`。將下例來源換成實際的 V3test 網站來源，包含通訊協定和必要的連接埠，省略路徑與結尾斜線。預設來源清單為空，所有連線都會被拒絕。
-3. 僅在 V3test 前端建置環境設定 `VITE_MULTIPLAYER_RELAY_URL` 為部署後的 `wss://` 來源，重新建置。未設定時只使用 WebRTC，仍會驗證邀請金鑰。
+2. 部署 `scorepad-room-relay` 時，列出正式站與兩個 V3test 網址。來源須包含通訊協定，省略路徑與結尾斜線。每次部署都要列出完整清單，遺漏的網站會連不上；設定檔的預設清單為空，會拒絕所有連線。
+3. 中繼網址寫在 `.env.production`，正式站與 V3test 建置時都會讀取。建置環境若另外設定 `VITE_MULTIPLAYER_RELAY_URL`，以該設定為準；設成空值時只使用 WebRTC，仍會驗證邀請金鑰。
 
 ```powershell
-wrangler deploy --config multiplayer-relay/wrangler.jsonc --var ALLOWED_ORIGINS:https://v3test.example.com
+wrangler deploy --config multiplayer-relay/wrangler.jsonc --var "ALLOWED_ORIGINS:https://board-game-score-pad.vercel.app,https://board-game-score-pad-v3test.vercel.app,https://board-game-score-pad-git-v3test-ddxu2s-projects.vercel.app"
 ```
 
 ## 安全及用量

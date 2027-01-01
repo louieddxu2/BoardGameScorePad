@@ -8,6 +8,7 @@ import { createMultiplayerP2PRuntimeTransport } from '../src/features/multiplaye
 import { createMultiplayerHostRoomRuntime, createMultiplayerPlayerRoomRuntime } from '../src/features/multiplayer/multiplayerRoomRuntime';
 import { createScoreStateSyncAdapter } from '../src/features/multiplayer/scoreStateSyncAdapter';
 import { createRelayAccess, relayFragment, parseRelayFragment, getRelayEndpoint } from '../src/features/multiplayer/relay/roomAccess';
+import { RelayConnection } from '../src/features/multiplayer/relay/relayConnection';
 import { installRelayFixture } from './workerFixture';
 import { ScoreRoom } from './worker';
 import { restoreMultiplayerHostRoomRuntime } from '../src/features/multiplayer/multiplayerRoomRuntime';
@@ -262,6 +263,7 @@ it('supports a direct guest alongside an encrypted guest, including board transf
 it.each([1, 3, 5])('relays one score change to %i guests without rebroadcasting to the sender', async count => {
   // Count only client-to-Worker frames, including encrypted handshake messages.
   const send = vi.spyOn(WebSocket.prototype, 'send');
+  const queued = vi.spyOn(RelayConnection.prototype, 'send');
   const inbound = () => send.mock.contexts.filter(socket => sockets.includes(socket)).length;
   try {
     const { host, join, session } = await openSheet();
@@ -273,6 +275,11 @@ it.each([1, 3, 5])('relays one score change to %i guests without rebroadcasting 
       await wait(async () => expect(await guest.bindingStore.get(roomId + ':phone-' + i)).toBeDefined());
     }
     await wait(() => expect(host.getParticipantClaims()).toEqual({ p1: count }));
+    // Encryption finishes after a message is queued. Count updates only once the last claim reply has left.
+    await wait(() => {
+      expect(queued.mock.calls.filter(([message]) => message.type === 'room:set-player-claims-result')).toHaveLength(count);
+      expect(inbound()).toBe(queued.mock.calls.length);
+    });
     const setup = inbound();
     const source = guests[0];
     for (const score of [17, 24]) {
@@ -293,6 +300,7 @@ it.each([1, 3, 5])('relays one score change to %i guests without rebroadcasting 
     expect(inbound() - setup - updates).toBeLessThanOrEqual(3 * count);
   } finally {
     send.mockRestore();
+    queued.mockRestore();
   }
 }, 12_000);
 
