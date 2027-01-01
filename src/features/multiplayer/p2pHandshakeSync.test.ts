@@ -96,8 +96,9 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
 
   const openHost = () => {
     vi.useFakeTimers();
+    const lifecycleTarget = Object.assign(new EventTarget(), { visibilityState: 'visible' });
     const onHostReadyChange = vi.fn();
-    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), onHostReadyChange });
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), onHostReadyChange, lifecycleTarget });
     sync.startHost('room-1');
     const peer = FakePeer.instances[0];
     peer.emit('open', 'room-1');
@@ -109,7 +110,7 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
       return link;
     };
     const links = ['a', 'b', 'c'].map(join);
-    return { sync, peer, onHostReadyChange, links, join };
+    return { sync, peer, onHostReadyChange, links, join, lifecycleTarget };
   };
 
   it('recovers the original ID through the installed PeerJS socket lifecycle', async () => {
@@ -167,6 +168,92 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     sync.stop();
     await vi.runAllTimersAsync();
     expect(peer.reconnect).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['visibilitychange', 'online'])('wakes a disconnected host on %s using the same peer and resets signaling backoff', async event => {
+    const { sync, peer, links, lifecycleTarget, onHostReadyChange } = openHost();
+    try {
+      for (const delay of [1_000, 2_000, 4_000, 8_000, 15_000]) {
+        peer.loseSignaling();
+        await vi.advanceTimersByTimeAsync(delay);
+      }
+      peer.loseSignaling();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(peer.reconnect).toHaveBeenCalledTimes(5);
+      (event === 'online' ? window : lifecycleTarget).dispatchEvent(new Event(event));
+      expect(peer.reconnect).toHaveBeenCalledTimes(6);
+      expect(onHostReadyChange).toHaveBeenLastCalledWith(false);
+      peer.loseSignaling();
+      lifecycleTarget.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(999);
+      expect(peer.reconnect).toHaveBeenCalledTimes(6);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(peer.reconnect).toHaveBeenCalledTimes(7);
+      peer.emit('open', 'room-1');
+      await vi.advanceTimersByTimeAsync(60_000);
+      lifecycleTarget.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+      expect(peer.reconnect).toHaveBeenCalledTimes(7);
+      expect(onHostReadyChange).toHaveBeenLastCalledWith(true);
+      expect(FakePeer.instances).toHaveLength(1);
+      expect(sync.getConnectionCount()).toBe(3);
+      sync.broadcast('score');
+      for (const link of links) expect(link.sent).toContain('score');
+    } finally { sync.stop(); }
+  });
+
+  it('interrupts the 60s host relay backoff once and never reclaims a replaced host', async () => {
+    vi.useFakeTimers();
+    const lifecycleTarget = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const sync = createP2PHandshakeSync({
+      Peer: FakePeer, adapter: createAdapter(), lifecycleTarget, reconnectMaxDelayMs: 60_000,
+    });
+    const latest = () => FakePeer.instances[FakePeer.instances.length - 1];
+    const fail = () => latest().emit('error', new Error('relay_disconnected'));
+    try {
+      sync.startHost('room-1');
+      for (let delay = 1_000; delay < 60_000; delay *= 2) {
+        fail();
+        await vi.advanceTimersByTimeAsync(delay);
+      }
+      fail();
+      const before = FakePeer.instances.length;
+      lifecycleTarget.dispatchEvent(new Event('visibilitychange'));
+      expect(FakePeer.instances).toHaveLength(before + 1);
+      expect(latest().id).toBe('room-1');
+      fail();
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(999);
+      expect(FakePeer.instances).toHaveLength(before + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(FakePeer.instances).toHaveLength(before + 2);
+      latest().emit('open', 'room-1');
+      await vi.advanceTimersByTimeAsync(2_000);
+      window.dispatchEvent(new Event('online'));
+      expect(FakePeer.instances).toHaveLength(before + 2);
+      expect(latest().destroyed).toBe(false);
+      latest().emit('error', { type: 'host-replaced' });
+      await vi.advanceTimersByTimeAsync(2_000);
+      window.dispatchEvent(new Event('online'));
+      lifecycleTarget.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(FakePeer.instances).toHaveLength(before + 2);
+    } finally { sync.stop(); }
+  });
+
+  it('restarts stalled initial host registration but leaves a fresh attempt alone', async () => {
+    vi.useFakeTimers();
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter() });
+    try {
+      const first = sync.startHost('room-1');
+      window.dispatchEvent(new Event('online'));
+      expect(first.destroyed).toBe(false);
+      await vi.advanceTimersByTimeAsync(32_000);
+      window.dispatchEvent(new Event('online'));
+      expect(first.destroyed).toBe(true);
+      expect(FakePeer.instances).toHaveLength(2);
+    } finally { sync.stop(); }
   });
 
   it('isolates a WebRTC negotiation error to the connection that actually fails', async () => {
