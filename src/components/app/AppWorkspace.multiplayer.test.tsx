@@ -113,9 +113,13 @@ it('routes the entry to the introduction without a host room, then shows QR in t
   expect(screen.getByText('Direct (P2P) · 1 · Cloud relay · 1')).toBeVisible();
   expect(screen.queryByText('Cloud relay on standby')).toBeNull();
   const previousUrl = props.multiplayer.multiplayerJoinUrl;
-  props.multiplayer = { ...props.multiplayer, multiplayerJoinUrl: '' };
+  props.multiplayer = { ...props.multiplayer, multiplayerJoinUrl: '', activeMultiplayerRoomState: {
+    ...state, routes: { ...routes, directReady: false, relayReady: false },
+  } };
   rerender(workspace());
   expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.getByText('Direct (P2P) · 1')).toBeVisible();
+  expect(screen.getByText('1 connected device(s)')).toBeVisible();
   expect(screen.getByText(/Reconnecting/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Open room' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Close room' })).toBeEnabled();

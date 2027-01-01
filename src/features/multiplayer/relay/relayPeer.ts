@@ -24,9 +24,9 @@ export const createRelayPeer = (endpoint: string, access: RelayAccess): P2PPeerC
       this.events.set(event, callback);
     }
 
-    private fail() {
+    private fail(replaced = false) {
       if (this.destroyed) return;
-      this.events.get('error')?.(new Error('relay_disconnected'));
+      this.events.get('error')?.(replaced ? { type: 'host-replaced' } : new Error('relay_disconnected'));
       this.destroy();
     }
 
@@ -38,7 +38,9 @@ export const createRelayPeer = (endpoint: string, access: RelayAccess): P2PPeerC
       const socket = new WebSocket(endpoint + '/v1/' + access.channel, ['scorepad-v1', roleProof]);
       this.socket = socket;
       socket.binaryType = 'arraybuffer';
-      socket.onerror = socket.onclose = () => this.fail();
+      socket.onerror = () => this.fail();
+      // A newer host tab owns the room. Retrying would evict it in turn.
+      socket.onclose = event => this.fail(!!this.hostId && event.code === 4001);
       socket.onmessage = ({ data }) => {
         if (this.destroyed) return;
         if (typeof data !== 'string') {

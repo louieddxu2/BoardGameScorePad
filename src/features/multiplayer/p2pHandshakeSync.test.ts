@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { util } from 'peerjs';
+import Peer, { util } from 'peerjs';
 import { createInvitationCheck } from './invitationCheck';
 import { installRoomCrypto, testInvitation } from '../../test/roomInvitationFixture';
 import { P2PDataConnection, P2PPeer, createP2PHandshakeSync } from './p2pHandshakeSync';
@@ -34,6 +34,8 @@ class FakeConnection implements P2PDataConnection {
 class FakePeer implements P2PPeer {
   static instances: FakePeer[] = [];
   destroyed = false;
+  disconnected = false;
+  reconnect = vi.fn(() => { this.disconnected = false; });
   connections: FakeConnection[] = [];
   private readonly handlers = new Map<string, (value?: unknown) => void>();
 
@@ -41,12 +43,19 @@ class FakePeer implements P2PPeer {
     FakePeer.instances.push(this);
   }
 
-  on(event: 'open' | 'connection' | 'error', handler: (value?: unknown) => void) {
+  on(event: 'open' | 'connection' | 'error' | 'disconnected' | 'close', handler: (value?: unknown) => void) {
     this.handlers.set(event, handler);
   }
 
-  emit(event: 'open' | 'connection' | 'error', value?: unknown) {
+  emit(event: 'open' | 'connection' | 'error' | 'disconnected' | 'close', value?: unknown) {
     this.handlers.get(event)?.(value);
+  }
+
+  loseSignaling(type = 'network') {
+    // PeerJS emits the error before disconnect() changes its state.
+    this.emit('error', { type });
+    this.disconnected = true;
+    this.emit('disconnected', this.id);
   }
 
   connect(peerId: string) {
@@ -83,6 +92,146 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     FakePeer.instances = [];
+  });
+
+  const openHost = () => {
+    vi.useFakeTimers();
+    const onHostReadyChange = vi.fn();
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), onHostReadyChange });
+    sync.startHost('room-1');
+    const peer = FakePeer.instances[0];
+    peer.emit('open', 'room-1');
+    const join = (id: string) => {
+      const link = new FakeConnection(id);
+      peer.emit('connection', link);
+      link.open = true;
+      link.emit('open');
+      return link;
+    };
+    const links = ['a', 'b', 'c'].map(join);
+    return { sync, peer, onHostReadyChange, links, join };
+  };
+
+  it('recovers the original ID through the installed PeerJS socket lifecycle', async () => {
+    vi.useFakeTimers();
+    const sockets: SignalingSocket[] = [];
+    class SignalingSocket {
+      onmessage?: (event: { data: string }) => void;
+      onclose?: () => void;
+      constructor(readonly url: string) { sockets.push(this); }
+      confirm() { this.onmessage?.({ data: JSON.stringify({ type: 'OPEN' }) }); }
+      close() { this.onclose?.(); }
+    }
+    vi.stubGlobal('WebSocket', SignalingSocket);
+    const supported = util.supports.data;
+    const onHostReadyChange = vi.fn();
+    const sync = createP2PHandshakeSync({ Peer, adapter: createAdapter(), onHostReadyChange });
+    try {
+      util.supports.data = true;
+      const host = sync.startHost('room-1');
+      sockets[0].confirm();
+      sockets[0].close();
+      expect(host.destroyed).toBe(false);
+      expect(host.disconnected).toBe(true);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(sockets).toHaveLength(2);
+      expect(sockets[1].url).toBe(sockets[0].url);
+      sockets[1].confirm();
+      expect(host.disconnected).toBe(false);
+      expect(onHostReadyChange.mock.calls).toEqual([[true], [false], [true]]);
+    } finally {
+      sync.stop();
+      util.supports.data = supported;
+    }
+  });
+
+  it('re-registers the same host after signaling loss without dropping channels or cancelling retries on a late join', async () => {
+    const { sync, peer, onHostReadyChange, links, join } = openHost();
+    peer.loseSignaling();
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(false);
+    expect(sync.getConnectionCount()).toBe(3);
+    sync.broadcast('still live');
+    for (const link of links) expect(link.sent).toContain('still live');
+    join('in-flight');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(peer.reconnect).toHaveBeenCalledOnce();
+    peer.loseSignaling('unavailable-id');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(peer.reconnect).toHaveBeenCalledTimes(2);
+    peer.emit('open', 'room-1');
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(true);
+    join('new');
+    expect(sync.getConnectionCount()).toBe(5);
+    expect(FakePeer.instances).toHaveLength(1);
+    peer.loseSignaling();
+    sync.stop();
+    await vi.runAllTimersAsync();
+    expect(peer.reconnect).toHaveBeenCalledTimes(2);
+  });
+
+  it('isolates a WebRTC negotiation error to the connection that actually fails', async () => {
+    const { sync, peer, onHostReadyChange, links } = openHost();
+    peer.emit('error', { type: 'webrtc' });
+    expect(sync.getConnectionCount()).toBe(3);
+    links[0].close();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(sync.getConnectionCount()).toBe(2);
+    expect(onHostReadyChange.mock.calls).toEqual([[true]]);
+    expect(peer.reconnect).not.toHaveBeenCalled();
+    expect(FakePeer.instances).toHaveLength(1);
+    sync.stop();
+  });
+
+  it('backs off when reconnect throws while the host is still disconnected', async () => {
+    const { sync, peer } = openHost();
+    peer.reconnect.mockImplementationOnce(() => { throw new Error('still offline'); });
+    peer.disconnected = true;
+    peer.emit('disconnected');
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(peer.reconnect).toHaveBeenCalledOnce();
+    expect(sync.getConnectionCount()).toBe(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(peer.reconnect).toHaveBeenCalledTimes(2);
+    expect(FakePeer.instances).toHaveLength(1);
+    sync.stop();
+  });
+
+  it('rebuilds a fatally failed host and ignores late events from the old peer', async () => {
+    const { sync, peer, onHostReadyChange } = openHost();
+    peer.loseSignaling();
+    peer.emit('error', { type: 'invalid-key' });
+    expect(peer.destroyed).toBe(true);
+    expect(sync.getConnectionCount()).toBe(0);
+    peer.emit('open', 'room-1');
+    expect(onHostReadyChange).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(peer.reconnect).not.toHaveBeenCalled();
+    expect(FakePeer.instances).toHaveLength(2);
+    expect(FakePeer.instances[1].id).toBe('room-1');
+    sync.stop();
+  });
+
+  it('keeps a connected player on the same path until its data channel closes', async () => {
+    vi.useFakeTimers();
+    const onClientFailure = vi.fn();
+    const sync = createP2PHandshakeSync({ Peer: FakePeer, adapter: createAdapter(), onClientFailure });
+    sync.joinRoom('room-1');
+    const peer = FakePeer.instances[0];
+    const link = await openClientConnection(peer);
+    peer.loseSignaling();
+    peer.emit('error', { type: 'webrtc' });
+    peer.emit('open');
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(sync.sendToHost('score')).toBe(true);
+    expect(link.sent).toContain('score');
+    expect(onClientFailure).not.toHaveBeenCalled();
+    expect(peer.connections).toHaveLength(1);
+    expect(FakePeer.instances).toHaveLength(1);
+    link.close();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakePeer.instances).toHaveLength(2);
+    sync.stop();
   });
 
   it('advertises only the confirmed room ID and invalidates it during host reconnects', async () => {
@@ -459,6 +608,45 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     sync.stop();
   });
 
+  it.each([
+    { event: 'visibilitychange', maxDelay: 15_000 },
+    { event: 'visibilitychange', maxDelay: 60_000 },
+    { event: 'online', maxDelay: 60_000 },
+  ])('interrupts a $maxDelay ms backoff on $event once and resets the retry delay', async ({ event, maxDelay }) => {
+    vi.useFakeTimers();
+    const lifecycle = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+    const sync = createP2PHandshakeSync({
+      Peer: FakePeer, adapter: createAdapter(), lifecycleTarget: lifecycle, reconnectMaxDelayMs: maxDelay,
+    });
+    sync.joinRoom('room-1');
+    const latest = () => FakePeer.instances[FakePeer.instances.length - 1];
+    const fail = () => latest().emit('error', { type: 'peer-unavailable' });
+    for (let delay = 1_000; delay < maxDelay; delay *= 2) {
+      fail();
+      await vi.advanceTimersByTimeAsync(delay);
+    }
+    fail();
+    await vi.advanceTimersByTimeAsync(500);
+    const before = FakePeer.instances.length;
+    lifecycle.visibilityState = 'visible';
+    (event === 'online' ? window : lifecycle).dispatchEvent(new Event(event));
+    expect(FakePeer.instances).toHaveLength(before + 1);
+    fail();
+    window.dispatchEvent(new Event('online'));
+    lifecycle.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(FakePeer.instances).toHaveLength(before + 1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakePeer.instances).toHaveLength(before + 2);
+    const link = await openClientConnection(latest());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(link.open).toBe(true);
+    sync.stop();
+    window.dispatchEvent(new Event('online'));
+    lifecycle.dispatchEvent(new Event('visibilitychange'));
+    expect(FakePeer.instances).toHaveLength(before + 2);
+  });
+
   it('retries when a suspended client returns to a visible page without a connection', async () => {
     vi.useFakeTimers();
     let visibilityListener: (() => void) | undefined;
@@ -476,6 +664,9 @@ describe('createP2PHandshakeSync reconnect lifecycle', () => {
     });
 
     sync.joinRoom('room-1');
+    window.dispatchEvent(new Event('online'));
+    expect(FakePeer.instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(30_000); // Suspended during initial registration.
     lifecycle.visibilityState = 'visible';
     visibilityListener?.();
     await vi.advanceTimersByTimeAsync(1);

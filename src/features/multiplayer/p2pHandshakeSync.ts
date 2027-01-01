@@ -12,9 +12,11 @@ export interface P2PDataConnection {
 
 export interface P2PPeer {
   destroyed?: boolean;
+  disconnected?: boolean;
+  reconnect?(): void;
   connect(peerId: string): P2PDataConnection;
   destroy(): void;
-  on(event: 'open' | 'connection' | 'error', handler: (value?: unknown) => void): void;
+  on(event: 'open' | 'connection' | 'error' | 'disconnected' | 'close', handler: (value?: unknown) => void): void;
 }
 
 export interface P2PLifecycleTarget {
@@ -46,6 +48,12 @@ type IncomingTransfer = {
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object';
+
+const peerErrorType = (error: unknown) => isRecord(error) && typeof error.type === 'string' ? error.type : '';
+const negotiationErrors = new Set(['webrtc', 'peer-unavailable']);
+// After registration PeerJS disconnects only its socket on these errors. Even
+// the previous ID can still be occupied while the server notices the loss.
+const signalingErrors = new Set(['network', 'disconnected', 'socket-error', 'socket-closed', 'server-error', 'unavailable-id']);
 
 const asBinaryChunk = (value: unknown): BlobPart | null => {
   if (value instanceof ArrayBuffer) return value;
@@ -102,6 +110,8 @@ export const createP2PHandshakeSync = (options: {
   let desiredRoomId: string | null = null;
   let reconnectTimer: number | null = null;
   let reconnectAttempt = 0;
+  let lastWake = -Infinity;
+  let lastClientAttempt = -Infinity;
   let forceInitialSync = options.forceInitialSync === true;
   let stopping = false;
   let transportGeneration = 0;
@@ -192,21 +202,25 @@ export const createP2PHandshakeSync = (options: {
 
   const getOpenConnectionCount = () => Array.from(connections).filter((connection) => connection.open).length;
 
-  const hasUsableTransport = () => {
-    if (!peer || peer.destroyed) return false;
-    return desiredMode === 'host' || getOpenConnectionCount() > 0;
-  };
-
-  const scheduleReconnect = (reason: string) => {
-    if (stopping || disposing || !autoReconnect || desiredMode !== 'client' || reconnectTimer !== null) return;
-    if (hasUsableTransport()) return;
+  const scheduleReconnect = (reason: string, retry: () => void) => {
+    if (stopping || disposing || !autoReconnect || reconnectTimer !== null) return;
     const delay = Math.min(reconnectBaseDelayMs * (2 ** reconnectAttempt), reconnectMaxDelayMs);
     reconnectAttempt += 1;
     log(`Reconnect scheduled in ${delay}ms (${reason})`);
     reconnectTimer = window.setTimeout(() => {
       reconnectTimer = null;
-      if (!stopping && desiredMode === 'client' && desiredRoomId && !hasUsableTransport()) createClientPeer(desiredRoomId);
+      if (!stopping) retry();
     }, delay);
+  };
+
+  const retryClient = () => {
+    if (desiredMode !== 'client' || !desiredRoomId || getOpenConnectionCount()) return;
+    try { createClientPeer(desiredRoomId); }
+    catch (error) {
+      log(`Retry failed: ${String(error)}`, 'error');
+      scheduleReconnect('join-error', retryClient);
+      options.onClientFailure?.();
+    }
   };
 
   const disposeTransport = () => {
@@ -240,29 +254,48 @@ export const createP2PHandshakeSync = (options: {
     disposeTransport();
     const nextPeer = new options.Peer(roomId, options.peerOptions);
     peer = nextPeer;
+    let hasRegistered = false;
     const hostFailed = (error: unknown) => {
       if (peer !== nextPeer) return;
       log(`Peer error: ${String(error)}`, 'error');
+      clearReconnectTimer();
       options.onHostReadyChange?.(false);
       disposeTransport();
-      // A host stays reachable while its Peer is alive; retry only when that Peer fails.
-      if (!stopping && autoReconnect && desiredMode === 'host' && desiredRoomId) {
-        const delay = Math.min(reconnectBaseDelayMs * (2 ** reconnectAttempt), reconnectMaxDelayMs);
-        reconnectAttempt += 1;
-        clearReconnectTimer();
-        reconnectTimer = window.setTimeout(() => {
-          reconnectTimer = null;
-          if (!stopping && desiredMode === 'host' && desiredRoomId) createHostPeer(desiredRoomId);
-        }, delay);
-      }
+      if (peerErrorType(error) !== 'host-replaced') scheduleReconnect('host-error', () => createHostPeer(roomId));
     };
-    nextPeer.on('error', hostFailed);
+    const signalingLost = () => {
+      if (peer !== nextPeer || reconnectTimer !== null) return;
+      if (!hasRegistered || nextPeer.destroyed || !nextPeer.reconnect) return hostFailed('Host disconnected');
+      options.onHostReadyChange?.(false);
+      // The network error precedes the disconnected event. Wait for PeerJS
+      // to finish disconnecting and coalesce both notifications into one retry.
+      scheduleReconnect('signaling', () => {
+        if (peer !== nextPeer) return;
+        if (nextPeer.destroyed || !nextPeer.reconnect) return hostFailed('Host destroyed');
+        try { nextPeer.reconnect(); }
+        catch (error) {
+          if (nextPeer.disconnected && !nextPeer.destroyed) signalingLost();
+          else hostFailed(error);
+        }
+      });
+    };
+    nextPeer.on('disconnected', signalingLost);
+    nextPeer.on('close', () => hostFailed('Host closed'));
+    nextPeer.on('error', error => {
+      if (peer !== nextPeer) return;
+      const type = peerErrorType(error);
+      if (!nextPeer.destroyed && negotiationErrors.has(type)) return;
+      if (signalingErrors.has(type)) return signalingLost();
+      hostFailed(error);
+    });
     nextPeer.on('open', (openedId) => {
       if (peer !== nextPeer) return;
       if (openedId !== roomId) {
         hostFailed(`Host room id changed unexpectedly: ${String(openedId)}`);
         return;
       }
+      hasRegistered = true;
+      clearReconnectTimer();
       reconnectAttempt = 0;
       options.onHostReadyChange?.(true);
     });
@@ -274,10 +307,11 @@ export const createP2PHandshakeSync = (options: {
 
   const createClientPeer = (roomId: string): P2PPeer => {
     disposeTransport();
+    lastClientAttempt = Date.now();
     const nextPeer = new options.Peer(undefined, options.peerOptions);
     peer = nextPeer;
     nextPeer.on('open', () => {
-      if (peer !== nextPeer) return;
+      if (peer !== nextPeer || hostConnection || reconnectTimer !== null) return;
       try {
         const connection = nextPeer.connect(roomId);
         hostConnection = connection;
@@ -285,17 +319,24 @@ export const createP2PHandshakeSync = (options: {
       } catch (error) {
         log(`Join failed: ${String(error)}`, 'error');
         disposeTransport();
-        scheduleReconnect('join-error');
+        scheduleReconnect('join-error', retryClient);
         options.onClientFailure?.();
       }
     });
-    nextPeer.on('error', (error) => {
+    const clientFailed = (error: unknown) => {
       if (peer !== nextPeer) return;
+      const type = peerErrorType(error);
+      // An open data channel (including one proving its invitation) needs
+      // no signaling. Its own close/error/timeout drives the next join.
+      if (hostConnection?.open && !nextPeer.destroyed && (signalingErrors.has(type) || negotiationErrors.has(type))) return;
       log(`Join error: ${String(error)}`, 'error');
       disposeTransport();
-      scheduleReconnect('peer-error');
+      scheduleReconnect('peer-error', retryClient);
       options.onClientFailure?.();
-    });
+    };
+    nextPeer.on('error', clientFailed);
+    nextPeer.on('close', () => clientFailed('Peer closed'));
+    nextPeer.on('disconnected', () => clientFailed({ type: 'disconnected' }));
     return nextPeer;
   };
 
@@ -315,8 +356,10 @@ export const createP2PHandshakeSync = (options: {
       accepted = true;
       connections.add(connection);
       clearOpenTimeout();
-      reconnectAttempt = 0;
-      clearReconnectTimer();
+      if (desiredMode === 'client') {
+        reconnectAttempt = 0;
+        clearReconnectTimer();
+      }
       void sendHello(connection);
       void options.onConnectionOpen?.(connection);
       void options.onConnectionChange?.(getOpenConnectionCount());
@@ -418,7 +461,7 @@ export const createP2PHandshakeSync = (options: {
         void options.onConnectionChange?.(getOpenConnectionCount());
       }
       if (!disposing && !stopping && desiredMode === 'client' && getOpenConnectionCount() === 0) {
-        scheduleReconnect('connection-closed');
+        scheduleReconnect('connection-closed', retryClient);
         if (check && !accepted) options.onClientFailure?.();
       }
     };
@@ -437,14 +480,25 @@ export const createP2PHandshakeSync = (options: {
     }, connectionOpenTimeoutMs);
   };
 
+  const resumeClient = () => {
+    if (!autoReconnect || desiredMode !== 'client' || stopping || disposing || hostConnection?.open) return;
+    // A throttled timer can run just before visibilitychange and online.
+    // Coalesce a fresh attempt, but interrupt its backoff if it already failed.
+    const now = Date.now();
+    if (now - lastWake < 1_000 || (peer && reconnectTimer === null && now - lastClientAttempt < 1_000)) return;
+    lastWake = now;
+    clearReconnectTimer();
+    reconnectAttempt = 0;
+    retryClient();
+  };
   const handleVisibilityChange = () => {
-    if (lifecycleTarget?.visibilityState !== 'visible' || !desiredMode || hasUsableTransport()) return;
-    scheduleReconnect('page-visible');
+    if (lifecycleTarget?.visibilityState === 'visible') resumeClient();
   };
 
   const ensureVisibilityBinding = () => {
     if (visibilityBound || options.bindVisibility === false || !lifecycleTarget?.addEventListener) return;
     lifecycleTarget.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', resumeClient);
     visibilityBound = true;
   };
 
@@ -464,6 +518,7 @@ export const createP2PHandshakeSync = (options: {
       stopping = false;
       desiredMode = 'client';
       desiredRoomId = roomId;
+      lastWake = -Infinity;
       reconnectAttempt = 0;
       clearReconnectTimer();
       ensureVisibilityBinding();
@@ -475,6 +530,7 @@ export const createP2PHandshakeSync = (options: {
       desiredRoomId = null;
       clearReconnectTimer();
       if (visibilityBound && lifecycleTarget?.removeEventListener) lifecycleTarget.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (visibilityBound) window.removeEventListener('online', resumeClient);
       visibilityBound = false;
       disposeTransport();
       broadcastedVersions.clear();

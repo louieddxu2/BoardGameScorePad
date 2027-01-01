@@ -61,6 +61,9 @@ export const isMultiplayerRoomReusableForQrScan = (room: MultiplayerRoomState | 
 
 const snapshot = (state: MultiplayerRoomState): MultiplayerRoomState => ({
   ...state,
+  // Keep the underlying registration state for when the last channel closes.
+  status: state.role === 'host' && state.status === 'reconnecting' && state.connectionCount > 0
+    ? 'connected' : state.status,
   routes: state.runtime?.getRoutes?.(),
   returnedSession: state.returnedSession ? JSON.parse(JSON.stringify(state.returnedSession)) as GameSession : undefined,
   session: state.session ? JSON.parse(JSON.stringify(state.session)) as GameSession : undefined,

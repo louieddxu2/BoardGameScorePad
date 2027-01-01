@@ -116,6 +116,8 @@ describe('multiplayer session manager', () => {
     manager.setConnectionCount('room-1', 0);
     expect(manager.get('room-1')?.status).toBe('connected');
     manager.setConnectionStatus('room-1', 'reconnecting');
+    manager.setConnectionCount('room-1', 2);
+    expect(manager.get('room-1')?.status).toBe('connected');
     manager.setConnectionCount('room-1', 0);
     expect(manager.get('room-1')?.status).toBe('reconnecting');
   });

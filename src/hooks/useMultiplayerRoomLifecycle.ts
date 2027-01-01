@@ -441,10 +441,10 @@ export const useMultiplayerRoomLifecycle = ({
     setIsMultiplayerTransitioning(false);
   }, [setActiveRoom]);
 
-  const multiplayerRoomState = activeMultiplayerRoom
-    ? multiplayerSessionManager.get(activeMultiplayerRoom.roomId)
-    : null;
+  const multiplayerRoomState = activeMultiplayerRoom ? multiplayerSessionManager.get(activeMultiplayerRoom.roomId) : null;
+  const routes = multiplayerRoomState?.routes;
   const multiplayerJoinUrl = activeMultiplayerRoom?.role === 'host' && multiplayerRoomState?.status === 'connected'
+    && (!routes || routes.directReady || routes.relayReady)
     ? createMultiplayerJoinUrl(window.location.origin, window.location.pathname, activeMultiplayerRoom.roomId)
       + (multiplayerRoomState.runtime?.role === 'host' ? multiplayerRoomState.runtime.inviteFragment ?? '' : '')
     : '';

@@ -28,7 +28,8 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ routes, isO
   const { t } = useSessionTranslation();
   const { t: tCommon } = useCommonTranslation();
   const { zIndex } = useModalBackHandler(isOpen, onClose, 'multiplayer-room');
-  const description = joinUrl ? 'multiplayer_room_desc' : isReconnecting ? 'multiplayer_reconnecting' : 'multiplayer_intro_desc';
+  const description = joinUrl ? 'multiplayer_room_desc' : !isReconnecting ? 'multiplayer_intro_desc'
+    : connectionCount > 0 ? 'multiplayer_invite_reconnecting' : 'multiplayer_reconnecting';
   const routeLabel = describeRoutes(t, routes, true);
   const readiness = routes?.relayEnabled && (
     !routes.relayReady ? t('multiplayer_relay_unavailable') :
@@ -80,7 +81,7 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ routes, isO
                 )}
               </div>
             )}
-            {joinUrl && (
+            {(joinUrl || connectionCount > 0) && (
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2.5 text-sm font-medium text-txt-secondary">
                 <UsersRound size={17} className="shrink-0 text-brand-primary" />
                 <div aria-live="polite" aria-atomic="true">

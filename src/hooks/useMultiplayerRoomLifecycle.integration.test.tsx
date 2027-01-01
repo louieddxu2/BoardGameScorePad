@@ -327,6 +327,12 @@ describe('useMultiplayerRoomLifecycle QR integration', () => {
       await act(async () => { mocks.hostReady(true); await opening; });
       const url = result.current.multiplayerJoinUrl;
       expect(new URL(url).searchParams.get('room')).toBe(result.current.activeMultiplayerRoom?.roomId);
+      mocks.managedRoom.routes = { directReady: false, relayReady: false };
+      rerender();
+      expect(result.current.multiplayerJoinUrl).toBe('');
+      mocks.managedRoom.routes.relayReady = true;
+      rerender();
+      expect(result.current.multiplayerJoinUrl).toBe(url);
       mocks.hostReady(false);
       rerender();
       expect(result.current.multiplayerJoinUrl).toBe('');

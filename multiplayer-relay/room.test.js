@@ -9,6 +9,7 @@ import { createMultiplayerHostRoomRuntime, createMultiplayerPlayerRoomRuntime } 
 import { createScoreStateSyncAdapter } from '../src/features/multiplayer/scoreStateSyncAdapter';
 import { createRelayAccess, relayFragment, parseRelayFragment, getRelayEndpoint } from '../src/features/multiplayer/relay/roomAccess';
 import { installRelayFixture } from './workerFixture';
+import { ScoreRoom } from './worker';
 
 const locally = process.env.SCOREPAD_LOCAL_RELAY_TEST === '1';
 const roomId = 'scorepad-test-room';
@@ -276,6 +277,42 @@ it('can open the room without PeerJS, does not count standby and reconnects afte
   await wait(() => expect(player.getRoutes().relay).toBe(1));
   expect(connections.mock.calls.map(([count]) => count)).toEqual([0, 1, 0, 1]);
 }, 12_000);
+
+it.runIf(!locally)('lets a verified host replace an OPEN socket and retires only the previous generation without a retry loop', async () => {
+  const start = relay => {
+    const host = makeTransport({ Peer: noRoute, relay, adapter: adapter() });
+    host.startHost(roomId);
+    return host;
+  };
+  const first = start(access);
+  await wait(() => expect(first.getRoutes().relayReady).toBe(true));
+  const guest = makeTransport({ Peer: noRoute, relay: guestAccess(), adapter: adapter() });
+  guest.joinRoom(roomId);
+  await wait(() => expect(first.getConnectionCount()).toBe(1));
+  const [oldHost, oldGuest] = sockets.map(socket => socket.server);
+  const wrongKey = start({ ...access, key: '0'.repeat(64) });
+  await wait(() => expect(sockets[2]?.readyState).toBe(3));
+  wrongKey.stop();
+  expect(oldHost.readyState).toBe(WebSocket.OPEN);
+  expect(oldGuest.readyState).toBe(WebSocket.OPEN);
+
+  const second = start(access);
+  await wait(() => expect(second.getRoutes().relayReady).toBe(true));
+  await wait(() => expect(first.getRoutes().relayReady).toBe(false));
+  expect(oldHost.readyState).not.toBe(WebSocket.OPEN);
+  expect(oldGuest.readyState).not.toBe(WebSocket.OPEN);
+  await wait(() => expect(second.getConnectionCount()).toBe(1));
+  await wait(() => expect(guest.getConnectionCount()).toBe(1));
+  const room = new ScoreRoom(fixture.rooms.get(access.channel));
+  room.webSocketClose(oldHost);
+  room.webSocketClose(oldGuest);
+  const receive = vi.fn();
+  second.setMessageReceiver(receive);
+  expect(guest.sendToHost({ type: 'test:after-takeover' })).toBe(true);
+  await wait(() => expect(receive).toHaveBeenCalledOnce());
+  expect(first.getConnectionCount()).toBe(0);
+  expect(sockets).toHaveLength(5); // Two hosts, rejected key, guest before and after.
+}, 10_000);
 
 it('keeps the direct path when a relay is unavailable and rejects bogus owner and guest credentials', async () => {
   const host = makeTransport({ Peer: network.Peer, adapter: adapter(), relay: access });

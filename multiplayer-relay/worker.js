@@ -43,24 +43,39 @@ export class ScoreRoom {
     return this.ctx.getWebSockets(tag).find(socket => socket.readyState === 1);
   }
 
+  closeGuests(generation) {
+    for (const guest of this.ctx.getWebSockets('guest')) {
+      if (guest.readyState === 1 && guest.deserializeAttachment().generation === generation) guest.close(1001, 'Host offline');
+    }
+  }
+
   fetch(request) {
     const host = this.find('host');
     const isHost = request.headers.get('X-Role') === 'host';
     const access = request.headers.get('X-Access');
-    if (isHost) {
-      if (host) return reject(409);
-    } else {
-      if (!host || host.deserializeAttachment().access !== access) return reject(403);
-      if (this.ctx.getWebSockets('guest').length >= MAX_PLAYERS) return reject(429);
+    const current = host?.deserializeAttachment();
+    if (current && current.access !== access) return reject(403);
+    if (!isHost) {
+      if (!current) return reject(403);
+      const guests = this.ctx.getWebSockets('guest').filter(guest =>
+        guest.readyState === 1 && guest.deserializeAttachment().generation === current.id);
+      if (guests.length >= MAX_PLAYERS) return reject(429);
     }
 
     const [client, socket] = Object.values(new WebSocketPair());
     const id = crypto.randomUUID().replaceAll('-', '');
-    const generation = isHost ? id : host.deserializeAttachment().id;
+    const generation = isHost ? id : current.id;
     this.ctx.acceptWebSocket(socket, isHost ? ['host'] : ['guest', id]);
     socket.serializeAttachment({ id, generation, isHost, access: isHost ? access : null, since: Date.now(), count: 0, bytes: 0 });
-    if (isHost) socket.send('ready');
-    else {
+    if (isHost) {
+      // The outer Worker already verified the owner. A half-open socket
+      // may never send a close, so retire its generation synchronously.
+      if (host) {
+        host.close(4001, 'Host replaced');
+        this.closeGuests(current.id);
+      }
+      socket.send('ready');
+    } else {
       socket.send('open:' + id);
       host.send('open:' + id);
     }
@@ -86,7 +101,8 @@ export class ScoreRoom {
     if (typeof frame === 'string') {
       const target = state.isHost && /^close:([a-f0-9]{32})$/.exec(frame)?.[1];
       if (!target) return socket.close(1008, 'Invalid control');
-      this.find(target)?.close(1000, 'Left');
+      const guest = this.find(target);
+      if (guest?.deserializeAttachment().generation === state.generation) guest.close(1000, 'Left');
       return;
     }
     if (size < 60) return socket.close(1008, 'Invalid packet');
@@ -102,9 +118,7 @@ export class ScoreRoom {
   webSocketClose(socket) {
     const state = socket.deserializeAttachment();
     if (state.isHost) {
-      for (const guest of this.ctx.getWebSockets('guest')) {
-        if (guest.deserializeAttachment().generation === state.id) guest.close(1001, 'Host offline');
-      }
+      this.closeGuests(state.id);
     } else {
       const host = this.find('host');
       if (host?.deserializeAttachment().id === state.generation) host.send('close:' + state.id);

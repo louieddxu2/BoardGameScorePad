@@ -66,17 +66,17 @@ export function installRelayFixture() {
       }, 0);
     }
 
-    close() {
+    close(code = 1000, reason = '') {
       if (this.readyState === 3) return;
       this.readyState = 3;
       if (this.ctx) {
         this.ctx.sockets.delete(this);
         setTimeout(() => {
           new ScoreRoom(this.ctx).webSocketClose(this);
-          this.browser?.close();
+          this.browser?.close(code, reason);
         }, 0);
       } else {
-        this.onclose?.();
+        this.onclose?.({ code, reason });
         if (this.server) setTimeout(() => this.server.close(), 0);
       }
     }
