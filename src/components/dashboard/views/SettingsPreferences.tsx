@@ -4,7 +4,8 @@ import { useTranslation, type Language } from '../../../i18n';
 import { useSettingsTranslation } from '../../../i18n/settings';
 import { useDashboardTranslation } from '../../../i18n/dashboard';
 import { MOBILE_ZOOM_MIN, MOBILE_ZOOM_MAX } from '../../../hooks/useMobileZoom';
-import { Segmented, SettingsGroup } from './SettingsRows';
+import { Segmented } from '../../ui/Segmented';
+import { SettingsGroup } from './SettingsRows';
 
 interface SettingsPreferencesProps {
   themeMode: AppTheme;

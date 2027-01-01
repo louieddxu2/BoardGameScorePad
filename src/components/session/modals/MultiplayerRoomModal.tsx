@@ -6,6 +6,8 @@ import { useSessionTranslation } from '../../../i18n/session';
 import { useCommonTranslation } from '../../../i18n/common';
 import type { BoardSyncStatus } from '../../../features/multiplayer/multiplayerRoomController';
 
+import { Segmented } from '../../ui/Segmented';
+import { useInviteSite } from '../../../features/multiplayer/inviteSite';
 import { describeRoutes } from '../parts/multiplayerRoutes';
 import { getRelayEndpoint, type RoomRoutes } from '../../../features/multiplayer/relay/roomAccess';
 
@@ -36,6 +38,7 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ routes, isO
     !routes.directReady ? t('multiplayer_relay_only') :
     !routes.relay ? t('multiplayer_relay_standby') : ''
   );
+  const invite = useInviteSite(joinUrl);
   const handlePublish = async () => {
     if (boardSyncStatus !== 'error') return;
     try {
@@ -63,8 +66,12 @@ const MultiplayerRoomModal: React.FC<MultiplayerRoomModalProps> = ({ routes, isO
           <>
             {joinUrl && (
               <div className="flex justify-center rounded-lg bg-white p-4">
-                <QRCodeSVG value={joinUrl} size={224} level="M" includeMargin className="h-auto w-full max-w-[224px]" role="img" aria-label={t('multiplayer_room_desc')} />
+                <QRCodeSVG value={invite.url} size={224} level="M" includeMargin className="h-auto w-full max-w-[224px]" role="img" aria-label={t('multiplayer_room_desc')} />
               </div>
+            )}
+            {joinUrl && invite.canChoose && (
+              <Segmented label={t('multiplayer_invite_site')} value={invite.site} onChange={invite.setSite} className="mt-3"
+                options={[{ value: 'release', label: t('multiplayer_invite_release') }, { value: 'current', label: t('multiplayer_invite_current') }]} />
             )}
             {boardSyncStatus !== 'synced' && (
               <div className="mt-3">
